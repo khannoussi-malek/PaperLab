@@ -116,6 +116,11 @@ def fake_section_review_reply(prompt: str) -> str:
     return "\n".join(lines)
 
 
+def fake_quiz_question_reply(prompt: str) -> list[str]:
+    """One question whatever the section: it copies no passage, so the copy rule keeps it."""
+    return ["Question: What problem does this section address?"]
+
+
 def fake_diagram_reply(prompt: str) -> str:
     """One node per double-quoted phrase of the description (else its first three words), left to right with arrows."""
     description = prompt.split("Description:\n", 1)[-1].split("\n\nLibraries you may load:", 1)[0]
@@ -269,6 +274,7 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.evidence_cards import SYSTEM_PROMPT as EVIDENCE_CARD_SYSTEM_PROMPT
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
+    from app.core.notes.quiz import QUESTION_SYSTEM
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
 
@@ -276,6 +282,7 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
     fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
         (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)),
+        (QUESTION_SYSTEM, fake_quiz_question_reply),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)),
         (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.
@@ -296,7 +303,4 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
         (DRAFT_VERIFY_SYSTEM_PROMPT,
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
-    replies: dict[str, Callable[[str], list[str]]] = {}
-    for system, reply in pairs:
-        replies.setdefault(system, reply)  # the first match wins, as an if/elif chain would
-    return CHECK_SYSTEM_PROMPT, replies
+    return CHECK_SYSTEM_PROMPT, dict(reversed(pairs))  # reversed: the first match wins, as an if/elif chain would
