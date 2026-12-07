@@ -253,16 +253,16 @@ class FakeLLM:
 
 
 def fake_tokens(system: str, prompt: str) -> list[str]:
-    """The fake reply to one call. The check comes first: a reader's note in its prompt may say "notes"."""
-    check, replies = _replies()
-    if system != check and asks_for_notes(prompt):
+    """The fake reply to one call. Checks come first: a reader's note or answer in their prompt may say "notes"."""
+    checks, replies = _replies()
+    if system not in checks and asks_for_notes(prompt):
         return FAKE_NOTES_TOKENS
     reply = replies.get(system)
     return reply(prompt) if reply else FAKE_TOKENS
 
 
-def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
-    """Each feature's system prompt and the fake reply to it. A new AI feature adds one line here.
+def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
+    """The checks (never given the notes reply) and each feature's reply; the first pair wins. One line per feature.
 
     Imported here, not at module level: core.chat → retrieval → embedding → http_embedders → providers.
     """
@@ -310,4 +310,4 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
         (DRAFT_VERIFY_SYSTEM_PROMPT,
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
-    return CHECK_SYSTEM_PROMPT, dict(reversed(pairs))  # reversed: the first match wins, as an if/elif chain would
+    return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM}), dict(reversed(pairs))

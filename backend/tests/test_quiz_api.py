@@ -221,6 +221,16 @@ async def test_answer_is_stored_then_checked(client, session, quiz_llm):
     assert round_.check_id == check.id
 
 
+async def test_an_answer_that_mentions_notes_still_gets_the_quiz_check(client, session, quiz_llm):
+    """The fake model's "asks for notes" shortcut must not swallow a quiz check whose answer says "notes"."""
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    round_ = await asked(client, session, paper, chunks[METHOD])
+
+    events = parse_sse((await answer(client, round_.id, answer="Highlights anchor notes to passages.")).text)
+
+    assert [name for name, _ in events] == ["sources", "token", "token", "done"]
+
+
 async def test_the_answer_survives_a_failed_check(client, session, app, quiz_llm):
     paper, chunks = await paper_with_headings(session, HEADINGS)
     round_ = await asked(client, session, paper, chunks[METHOD])
