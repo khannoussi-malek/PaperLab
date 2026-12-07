@@ -121,6 +121,13 @@ def fake_quiz_question_reply(prompt: str) -> list[str]:
     return ["Question: What problem does this section address?"]
 
 
+def fake_quiz_check_reply(prompt: str) -> str:
+    """A Got and a Missed line quoting the first six words of [C1], and a junk line: two kept, one dropped."""
+    passage = re.search(r"\[C1\] \([^\n]*\)\n(.*?)(?:\n\n|\Z)", prompt, re.DOTALL)
+    quote = " ".join(passage.group(1).split()[:6]) if passage else ""
+    return f'Got: you named it [C1] "{quote}"\nMissed: why it matters [C1] "{quote}"\nJunk line'
+
+
 def fake_diagram_reply(prompt: str) -> str:
     """One node per double-quoted phrase of the description (else its first three words), left to right with arrows."""
     description = prompt.split("Description:\n", 1)[-1].split("\n\nLibraries you may load:", 1)[0]
@@ -274,7 +281,7 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.evidence_cards import SYSTEM_PROMPT as EVIDENCE_CARD_SYSTEM_PROMPT
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
-    from app.core.notes.quiz import QUESTION_SYSTEM
+    from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
 
@@ -282,7 +289,7 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
     fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
         (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)),
-        (QUESTION_SYSTEM, fake_quiz_question_reply),
+        (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)),
         (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.

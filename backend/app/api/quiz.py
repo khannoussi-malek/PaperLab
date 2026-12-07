@@ -10,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.chat import STREAM_RESPONSES
 from app.api.chat_stream import stream_output
-from app.api.deps import CheckLLMDep, SessionDep
+from app.api.deps import CheckLLMDep, QuizAnswerLLMDep, SessionDep
 from app.core.notes import quiz
+from app.schemas.quiz import QuizAnswerRequest
 
 router = APIRouter(tags=["quiz"])
 
@@ -43,4 +44,35 @@ async def ask_question(
         return await quiz.save_question(session, question, line.raw, llm.model, llm.connection_name)
 
     async for event in stream_output(question.prepared, line, save, "question", "quiz question", f"section {chunk_id}"):
+        yield event
+
+
+async def prepare_answer(
+    round_id: uuid.UUID, payload: QuizAnswerRequest, session: SessionDep
+) -> quiz.PreparedQuizCheck:
+    """Stores the answer (or re-reads the stored one) before the stream starts: a failed check loses only the check."""
+    round_ = await quiz.record_answer(session, round_id, payload.answer, payload.retry)
+    check = await quiz.prepare_answer_check(session, round_)
+    await session.commit()
+    return check
+
+
+AnswerPreparedDep = Annotated[quiz.PreparedQuizCheck, Depends(prepare_answer)]
+
+
+@router.post(
+    "/api/quiz/rounds/{round_id}/answer", response_class=EventSourceResponse, responses=STREAM_RESPONSES,
+)  # fmt: skip
+async def answer_round(
+    round_id: uuid.UUID, payload: QuizAnswerRequest, llm: QuizAnswerLLMDep, check: AnswerPreparedDep
+) -> AsyncIterable[ServerSentEvent]:
+    """Stores the reader's answer, then checks it: kept lines stream as tokens, and done's output_id is the check's.
+    Checked before streaming: 409 no_model / 409 remote_model_needs_confirm, 404 round, 422 empty_answer, 422
+    answer_too_long, 409 already_answered, 409 section_not_read. An answer stays stored when its check fails."""
+    kept = quiz.QuizKeptLines(llm, check.passages, check.cut)
+
+    async def save(session: AsyncSession, _content: str) -> uuid.UUID:
+        return await quiz.save_quiz_check(session, check, kept.raw, llm.model, llm.connection_name)
+
+    async for event in stream_output(check.prepared, kept, save, "check", "quiz check", f"round {round_id}"):
         yield event

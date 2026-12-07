@@ -14,6 +14,7 @@ from app.providers.llm import build_llm
 from app.providers.speech import build_speech
 from app.schemas.chat import ChatRequest
 from app.schemas.checks import CheckRequest
+from app.schemas.quiz import QuizAnswerRequest
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
@@ -65,6 +66,18 @@ async def resolve_check_llm(payload: CheckRequest, session: SessionDep, transpor
 
 
 CheckLLMDep = Annotated[LLM, Depends(resolve_check_llm)]
+
+
+async def resolve_quiz_answer_llm(payload: QuizAnswerRequest, session: SessionDep, transport: TransportDep) -> LLM:
+    """The check's model for a quiz answer: resolve_check_llm's rules, typed on the answer's body (FastAPI shares one
+    JSON body between dependencies only when the name and the type match)."""
+    connection, model = await llm_connections.refuse_unconfirmed_remote(
+        session, payload.confirm_remote, payload.model_id
+    )
+    return build_llm(connection, model.name, transport=transport)
+
+
+QuizAnswerLLMDep = Annotated[LLM, Depends(resolve_quiz_answer_llm)]
 
 
 async def get_discovery(session: SessionDep) -> AsyncIterator[source_clients.Providers]:

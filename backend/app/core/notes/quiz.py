@@ -2,18 +2,26 @@
 
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chat.chat import Prepared, chunk_sources, cut_to_budget
 from app.core.chat.chat_context import format_context
-from app.core.notes.quiz_rules import LADDER, Step, ladder_step, parse_question
+from app.core.notes.quiz_rules import (
+    LADDER,
+    MAX_LINES,
+    Step,
+    ladder_step,
+    parse_question,
+    parse_quiz_check,
+    parse_quiz_line,
+)
 from app.core.papers import section_reads
 from app.core.papers.papers import get_paper
 from app.core.platform import prompts
-from app.domain.errors import Conflict, InvalidInput
+from app.domain.errors import Conflict, InvalidInput, NotFound
 from app.models import Chunk, LLMOutput, PaperStatus, QuizRound
 from app.providers.base import LLMError
 
@@ -21,6 +29,9 @@ QUESTION_PROMPT_VERSION = 1
 QUESTION_OUTPUT_KIND = "quiz_question"
 EARLIER_ROUNDS = 4  # the section's last answered rounds the next question is told about
 REJECTED = "question_rejected"
+CHECK_PROMPT_VERSION = 1
+CHECK_OUTPUT_KIND = "quiz_check"
+MAX_ANSWER_CHARS = 2_000
 
 
 def _load(version: int) -> tuple[str, str, dict[str, str]]:
@@ -150,3 +161,133 @@ async def save_question(
     session.add(round_)
     await session.commit()
     return round_.id
+
+
+_check_system, _check_template = prompts.load("quiz_check", CHECK_PROMPT_VERSION).split("\n<!-- prompt -->\n")
+QUIZ_CHECK_SYSTEM, QUIZ_CHECK_TEMPLATE = _check_system.strip(), _check_template.strip()
+
+
+def _answer_text(round_: QuizRound, answer: str | None, retry: bool) -> str:
+    """The answer to store, or with retry the one stored. Raises InvalidInput(empty_answer | answer_too_long)."""
+    if retry:
+        if round_.answer is None:
+            raise InvalidInput("empty_answer")
+        return round_.answer
+    text = (answer or "").strip()
+    if not text:
+        raise InvalidInput("empty_answer")
+    if len(text) > MAX_ANSWER_CHARS:
+        raise InvalidInput("answer_too_long")
+    return text
+
+
+async def record_answer(session: AsyncSession, round_id: uuid.UUID, answer: str | None, retry: bool) -> QuizRound:
+    """Stores the reader's answer and commits it before any model call; with retry, checks the stored answer again.
+
+    Raises NotFound(round_not_found), InvalidInput(empty_answer | answer_too_long), Conflict(already_answered |
+    section_not_read). A refused answer is not stored."""
+    round_ = await session.get(QuizRound, round_id)
+    if round_ is None:
+        raise NotFound("round_not_found")
+    text = _answer_text(round_, answer, retry)
+    if round_.check_id is not None or (round_.answer is not None and not retry):
+        raise Conflict("already_answered")
+    if round_.section_chunk_id not in await section_reads.list_reads(session, round_.paper_id):
+        raise Conflict("section_not_read")
+    if not retry:
+        round_.answer = text
+        round_.answered_at = func.now()
+        await session.commit()
+        await session.refresh(round_)
+    return round_
+
+
+@dataclass(frozen=True)
+class PreparedQuizCheck:
+    prepared: Prepared
+    round_id: uuid.UUID
+    question_id: uuid.UUID
+    paper_id: uuid.UUID
+    passages: list[str]
+    cut: bool
+
+
+async def prepare_answer_check(session: AsyncSession, round_: QuizRound) -> PreparedQuizCheck:
+    """The passages the question was asked over, in the order they were sent, numbered [C1]…, with the reader's answer.
+
+    Raises NotFound; Conflict(section_empty) when none of those passages still exists (a re-ingest)."""
+    question = await session.get(LLMOutput, round_.question_id)
+    paper = await get_paper(session, round_.paper_id)
+    found = {c.id: c for c in await chunk_sources(session, Chunk.id.in_(question.source_chunks))}
+    passages = [found[i] for i in question.source_chunks if i in found]
+    if not passages:
+        raise Conflict("section_empty")
+    prompt = QUIZ_CHECK_TEMPLATE.format(
+        question=question.question, context=format_context(paper, passages), answer=round_.answer
+    )
+    prepared = Prepared(
+        sources=passages, system=QUIZ_CHECK_SYSTEM, prompt=prompt, whole_paper=False,
+        prompt_version=CHECK_PROMPT_VERSION,
+    )  # fmt: skip
+    return PreparedQuizCheck(prepared, round_.id, question.id, paper.id, [c.text for c in passages], round_.cut)
+
+
+class QuizKeptLines:
+    """The model's reply as the lines that pass §5.2, one token each as "Verdict: text" (D118). The raw reply stays on
+    the server in `raw`; a line's quote and page are saved, and the UI reads them after `done`."""
+
+    def __init__(self, llm, passages: list[str], cut: bool):
+        self.llm, self.passages, self.cut = llm, passages, cut
+        self.model, self.connection_name, self.host = llm.model, llm.connection_name, llm.host
+        self.raw = ""
+        self.kept = 0
+
+    def _keep(self, raw_line: str) -> str | None:
+        line = parse_quiz_line(raw_line, self.passages, self.cut)
+        if line is None or self.kept >= MAX_LINES:
+            return None
+        self.kept += 1
+        return f"{line.verdict.capitalize()}: {line.text}\n"
+
+    async def stream(self, system: str, prompt: str):
+        buffer = ""
+        async for token in self.llm.stream(system, prompt):
+            self.raw += token
+            buffer += token
+            *done, buffer = buffer.split("\n")
+            for raw_line in done:
+                if (text := self._keep(raw_line)) is not None:
+                    yield text
+        if (text := self._keep(buffer)) is not None:
+            yield text
+
+
+async def save_quiz_check(
+    session: AsyncSession, c: PreparedQuizCheck, content: str, model: str, connection_name: str | None
+) -> uuid.UUID:
+    """Stores the raw reply with its kept lines, cites the passages their quotes came from, and sets the round's
+    check. Raises NotFound when the round was deleted meanwhile."""
+    round_ = await session.get(QuizRound, c.round_id)
+    if round_ is None:
+        raise NotFound("round_not_found")
+    source_ids = [s.id for s in c.prepared.sources]
+    reply = parse_quiz_check(content, c.passages, c.cut)
+    cited = dict.fromkeys(line.passage for line in reply.lines if line.passage is not None)
+    output = LLMOutput(
+        paper_id=c.paper_id,
+        kind=CHECK_OUTPUT_KIND,
+        content=content,
+        check_result={"lines": [asdict(line) for line in reply.lines], "dropped": reply.dropped},
+        source_chunks=source_ids,
+        cited_chunks=[source_ids[index] for index in cited],
+        parent_id=c.question_id,
+        whole_paper=False,
+        model=model,
+        connection_name=connection_name,
+        prompt_version=CHECK_PROMPT_VERSION,
+    )
+    session.add(output)
+    await session.flush()
+    round_.check_id = output.id
+    await session.commit()
+    return output.id

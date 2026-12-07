@@ -10,10 +10,12 @@ from sqlalchemy import select
 from test_briefs_api import HEADINGS
 from test_sections import paper_with_headings
 
-from app.api.deps import resolve_check_llm
-from app.core.notes import quiz
+from app.api.deps import resolve_check_llm, resolve_quiz_answer_llm
+from app.core.notes import ai_notes, quiz
 from app.core.papers import section_reads
+from app.domain.errors import InvalidInput
 from app.models import LLMOutput, QuizRound
+from app.providers.llm_fake import FakeLLM
 
 pytestmark = pytest.mark.anyio
 
@@ -38,26 +40,27 @@ def ask(client, paper_id, chunk_id):
     return client.post(f"/api/papers/{paper_id}/quiz/sections/{chunk_id}/rounds", json={})
 
 
-async def seed_round(session, paper, chunk, n, answer="An answer.", step="key_idea"):
-    """An earlier round with question 'Question {n}?', made at BASE + n minutes so the order is set."""
+async def seed_round(session, paper, chunk, n, answer="An answer.", step="key_idea", cut=False) -> QuizRound:
+    """An earlier round with question 'Question {n}?' over the chunk, made at BASE + n minutes so the order is set."""
     question = LLMOutput(
         paper_id=paper.id, kind="quiz_question", question=f"Question {n}?", content=f"Question: Question {n}?",
-        model="fake", prompt_version=1,
+        source_chunks=[chunk.id], model="fake", prompt_version=1,
     )  # fmt: skip
     session.add(question)
     await session.flush()
-    session.add(
-        QuizRound(
-            paper_id=paper.id,
-            section_chunk_id=chunk.id,
-            step=step,
-            question_id=question.id,
-            answer=answer,
-            answered_at=BASE if answer else None,
-            created_at=BASE + timedelta(minutes=n),
-        )
+    round_ = QuizRound(
+        paper_id=paper.id,
+        section_chunk_id=chunk.id,
+        step=step,
+        cut=cut,
+        question_id=question.id,
+        answer=answer,
+        answered_at=BASE if answer else None,
+        created_at=BASE + timedelta(minutes=n),
     )
+    session.add(round_)
     await session.commit()
+    return round_
 
 
 async def rounds(session, paper):
@@ -178,3 +181,113 @@ async def test_a_long_section_is_cut_and_flagged(client, session, fake_llm):
 
     [round_] = await rounds(session, paper)
     assert round_.cut is True
+
+
+# --- Task 5: checking the reader's answer (POST /api/quiz/rounds/{id}/answer) ---
+
+NEVER_SAYS = "Wrong: x (the section never says this)"
+
+
+@pytest.fixture
+def quiz_llm(app, fake_llm):
+    """The fake model answers the question and the answer's check alike."""
+    app.dependency_overrides[resolve_quiz_answer_llm] = lambda: fake_llm
+    return fake_llm
+
+
+def answer(client, round_id, **body):
+    return client.post(f"/api/quiz/rounds/{round_id}/answer", json=body)
+
+
+async def asked(client, session, paper, chunk) -> QuizRound:
+    """The chunk's section ticked and one question asked on it."""
+    await section_reads.set_read(session, paper.id, chunk.id, True)
+    await ask(client, paper.id, chunk.id)
+    [round_] = await rounds(session, paper)
+    return round_
+
+
+async def test_answer_is_stored_then_checked(client, session, quiz_llm):
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    round_ = await asked(client, session, paper, chunks[METHOD])
+
+    events = parse_sse((await answer(client, round_.id, answer="It removes recurrence.")).text)
+
+    assert [name for name, _ in events] == ["sources", "token", "token", "done"]
+    assert round_.answer == "It removes recurrence." and round_.answered_at is not None
+    [check] = await session.scalars(select(LLMOutput).where(LLMOutput.kind == "quiz_check"))
+    assert check.check_result["dropped"] == 1
+    assert check.parent_id == round_.question_id
+    assert round_.check_id == check.id
+
+
+async def test_the_answer_survives_a_failed_check(client, session, app, quiz_llm):
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    round_ = await asked(client, session, paper, chunks[METHOD])
+    # The fake check replies in one token, so the failure must come before it (fail_after=0).
+    app.dependency_overrides[resolve_quiz_answer_llm] = lambda: FakeLLM(fail_after=0)
+
+    events = parse_sse((await answer(client, round_.id, answer="It removes recurrence.")).text)
+
+    assert [name for name, _ in events] == ["sources", "error"]
+    assert round_.answer == "It removes recurrence." and round_.check_id is None
+    app.dependency_overrides[resolve_quiz_answer_llm] = lambda: quiz_llm
+    retried = parse_sse((await answer(client, round_.id, retry=True)).text)
+    assert retried[-1][0] == "done"
+    assert round_.check_id is not None
+
+
+async def test_answer_after_untick_is_refused_but_kept(client, session, quiz_llm):
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    round_ = await asked(client, session, paper, chunks[METHOD])
+    await section_reads.set_read(session, paper.id, chunks[METHOD].id, False)
+
+    response = await answer(client, round_.id, answer="Too late?")
+
+    assert (response.status_code, response.json()["detail"]) == (409, "section_not_read")
+    assert round_.answer is None
+
+
+async def test_answer_refusals(client, session, quiz_llm):
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    round_ = await asked(client, session, paper, chunks[METHOD])
+
+    assert (await answer(client, round_.id, answer="   ")).status_code == 422
+    retry = await answer(client, round_.id, retry=True)
+    assert (retry.status_code, retry.json()["detail"]) == (422, "empty_answer")
+    long = await answer(client, round_.id, answer="a" * 2_001)
+    assert (long.status_code, long.json()["detail"]) == (422, "answer_too_long")
+    unknown = await answer(client, uuid.uuid4(), answer="x")
+    assert unknown.status_code == 404
+
+    assert (await answer(client, round_.id, answer="A reply.")).status_code == 200
+    second = await answer(client, round_.id, answer="A second reply.")
+    assert (second.status_code, second.json()["detail"]) == (409, "already_answered")
+
+
+async def test_quiz_outputs_are_not_promotable(client, session, quiz_llm):
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    round_ = await asked(client, session, paper, chunks[METHOD])
+    await answer(client, round_.id, answer="A reply.")
+    question = await session.get(LLMOutput, round_.question_id)
+    check = await session.get(LLMOutput, round_.check_id)
+
+    for output in (question, check):
+        with pytest.raises(InvalidInput, match="check_not_promotable"):
+            await ai_notes.promote_llm_fragment(session, output.id, "x", [])
+
+
+async def test_a_cut_round_drops_never_says_lines(client, session, app, quiz_llm):
+    paper, chunks = await paper_with_headings(session, HEADINGS)
+    await section_reads.set_read(session, paper.id, chunks[METHOD].id, True)
+    app.dependency_overrides[resolve_quiz_answer_llm] = lambda: ScriptedLLM(NEVER_SAYS)
+    cut = await seed_round(session, paper, chunks[METHOD], 0, answer=None, cut=True)
+    uncut = await seed_round(session, paper, chunks[METHOD], 1, answer=None, cut=False)
+
+    cut_events = parse_sse((await answer(client, cut.id, answer="It is a gated loop.")).text)
+    uncut_events = parse_sse((await answer(client, uncut.id, answer="It is a gated loop.")).text)
+
+    assert [name for name, _ in cut_events] == ["sources", "done"]
+    assert [name for name, _ in uncut_events] == ["sources", "token", "done"]
+    cut_check = await session.get(LLMOutput, cut.check_id)
+    assert (cut_check.check_result["lines"], cut_check.check_result["dropped"]) == ([], 1)
