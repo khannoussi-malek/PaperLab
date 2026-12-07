@@ -1,4 +1,6 @@
 import type { Paper, Section } from '@/entities'
+import { Switch } from '@/components/ui/switch'
+import { useGuidedReading } from '@/lib/guidedGate'
 import { useQuiz, useSaveQuizNote, useSectionReads, useSetSectionRead } from '@/services/queries/quiz'
 import { LoadError } from '@/components/ErrorAlert'
 import { quizEmptyText, quizSections } from './quiz'
@@ -16,6 +18,7 @@ type Props = {
 
 /** The reader's Quiz tab (spec §3): every section but back matter, ticked as read, each with its questions. */
 export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAskYourOwn }: Props) {
+  const [guided, setGuided] = useGuidedReading()
   const quiz = useQuiz(paperId)
   const reads = useSectionReads(paperId)
   const setRead = useSetSectionRead(paperId)
@@ -25,7 +28,13 @@ export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAsk
   const roundsOf = (chunkId: string) => quiz.data?.sections.find((section) => section.chunk_id === chunkId)?.rounds ?? []
   return (
     <aside aria-label="Quiz" className="quiz-panel flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-4">
-      <p className="text-sm text-muted-foreground">Read a section in the PDF, then tick it. I'll ask you about it.</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Read a section in the PDF, then tick it. I'll ask you about it.</p>
+        <label className="flex shrink-0 items-center gap-2 text-sm">
+          Guided reading
+          <Switch aria-label="Guided reading" checked={guided} onCheckedChange={setGuided} />
+        </label>
+      </div>
       {empty && <p className="text-sm text-muted-foreground">{empty}</p>}
       {!empty && quiz.error && <LoadError message={quiz.error.message} onRetry={() => void quiz.refetch()} />}
       {!empty && !quiz.error && (

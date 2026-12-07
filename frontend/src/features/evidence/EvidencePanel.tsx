@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useChunksOnPage, useEvidenceCard, useGenerateEvidenceCard } from '@/services/queries'
+import { usePaperSections } from '@/services/queries/lenses'
+import { useSectionReads } from '@/services/queries/quiz'
+import { usePaperChecks } from '@/services/queries/noteChecks'
+import { useNotes } from '@/services/queries/notes'
+import { evidenceGate, useGuidedReading } from '@/lib/guidedGate'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Term } from '@/components/Term'
@@ -21,6 +26,16 @@ export function EvidencePanel({ paperId, hasPdf = true, onShowRegion }: Props) {
   const generate = useGenerateEvidenceCard()
   const [jump, setJump] = useState<{ page: number; chunkId: string | null; id: number } | null>(null)
   const chunks = useChunksOnPage(paperId, jump?.page ?? null)
+  // Guided reading: the card waits until the sections are ticked, or the summary note has a check (spec §8).
+  const [guided] = useGuidedReading()
+  const [showAnyway, setShowAnyway] = useState(false)
+  const sections = usePaperSections(paperId)
+  const reads = useSectionReads(paperId)
+  const notes = useNotes(paperId)
+  const checks = usePaperChecks(paperId)
+  const summaryIds = new Set((notes.data ?? []).filter((note) => note.kind === 'summary').map((note) => note.id))
+  const summaryChecked = (checks.data ?? []).some((check) => summaryIds.has(check.note_id))
+  const gate = evidenceGate(guided, sections.data?.sections ?? [], new Set(reads.data ?? []), summaryChecked)
 
   // The chunk's rects arrive after the click; flash the page once they do (a page alone still jumps, rect-less).
   useEffect(() => {
@@ -37,6 +52,19 @@ export function EvidencePanel({ paperId, hasPdf = true, onShowRegion }: Props) {
         <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-glass-border px-4 py-10 text-center">
           <NeedsFullText />
         </div>
+      </aside>
+    )
+  }
+  if (gate.folded && !showAnyway) {
+    return (
+      <aside className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4" aria-label="Evidence card">
+        <p className="rounded-xl border border-dashed border-glass-border px-4 py-10 text-center text-sm text-muted-foreground">
+          Read the paper first ({gate.left} sections left), or{' '}
+          <Button variant="link" size="sm" className="h-auto p-0 text-sm" onClick={() => setShowAnyway(true)}>
+            Show anyway
+          </Button>
+          .
+        </p>
       </aside>
     )
   }

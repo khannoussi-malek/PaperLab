@@ -67,6 +67,13 @@ beforeEach(() => {
 })
 
 describe('QuizPanel', () => {
+  it('the Guided reading switch stores its setting', () => {
+    localStorage.clear()
+    renderPanel()
+    fireEvent.click(screen.getByRole('switch', { name: 'Guided reading' }))
+    expect(localStorage.getItem('paperlab.guidedReading')).toBe('on')
+  })
+
   it('lists every section but back matter, with the header line', () => {
     renderPanel()
     expect(screen.getByText("Read a section in the PDF, then tick it. I'll ask you about it.")).toBeTruthy()
