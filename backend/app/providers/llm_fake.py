@@ -116,6 +116,18 @@ def fake_section_review_reply(prompt: str) -> str:
     return "\n".join(lines)
 
 
+def fake_quiz_question_reply(prompt: str) -> list[str]:
+    """One question whatever the section: it copies no passage, so the copy rule keeps it."""
+    return ["Question: What problem does this section address?"]
+
+
+def fake_quiz_check_reply(prompt: str) -> str:
+    """A Got and a Missed line quoting the first six words of [C1], and a junk line: two kept, one dropped."""
+    passage = re.search(r"\[C1\] \([^\n]*\)\n(.*?)(?:\n\n|\Z)", prompt, re.DOTALL)
+    quote = " ".join(passage.group(1).split()[:6]) if passage else ""
+    return f'Got: you named it [C1] "{quote}"\nMissed: why it matters [C1] "{quote}"\nJunk line'
+
+
 def fake_diagram_reply(prompt: str) -> str:
     """One node per double-quoted phrase of the description (else its first three words), left to right with arrows."""
     description = prompt.split("Description:\n", 1)[-1].split("\n\nLibraries you may load:", 1)[0]
@@ -241,16 +253,16 @@ class FakeLLM:
 
 
 def fake_tokens(system: str, prompt: str) -> list[str]:
-    """The fake reply to one call. The check comes first: a reader's note in its prompt may say "notes"."""
-    check, replies = _replies()
-    if system != check and asks_for_notes(prompt):
+    """The fake reply to one call. Checks come first: a reader's note or answer in their prompt may say "notes"."""
+    checks, replies = _replies()
+    if system not in checks and asks_for_notes(prompt):
         return FAKE_NOTES_TOKENS
     reply = replies.get(system)
     return reply(prompt) if reply else FAKE_TOKENS
 
 
-def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
-    """Each feature's system prompt and the fake reply to it. A new AI feature adds one line here.
+def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
+    """The checks (never given the notes reply) and each feature's reply; the first pair wins. One line per feature.
 
     Imported here, not at module level: core.chat → retrieval → embedding → http_embedders → providers.
     """
@@ -269,6 +281,7 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.evidence_cards import SYSTEM_PROMPT as EVIDENCE_CARD_SYSTEM_PROMPT
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
+    from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
 
@@ -276,6 +289,7 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
     fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
         (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)),
+        (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)),
         (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.
@@ -296,7 +310,4 @@ def _replies() -> tuple[str, dict[str, Callable[[str], list[str]]]]:
         (DRAFT_VERIFY_SYSTEM_PROMPT,
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
-    replies: dict[str, Callable[[str], list[str]]] = {}
-    for system, reply in pairs:
-        replies.setdefault(system, reply)  # the first match wins, as an if/elif chain would
-    return CHECK_SYSTEM_PROMPT, replies
+    return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM}), dict(reversed(pairs))

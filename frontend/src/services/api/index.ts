@@ -8,6 +8,7 @@ import { llmApi } from './llm'
 import { manuscriptsApi } from './manuscripts'
 import { notesApi } from './notes'
 import { papersApi } from './papers'
+import { quizApi } from './quiz'
 import { referencesApi } from './references'
 import { searchApi } from './search'
 import { settingsApi } from './settings'
@@ -27,6 +28,7 @@ export const api = {
   ...manuscriptsApi,
   ...notesApi,
   ...papersApi,
+  ...quizApi,
   ...referencesApi,
   ...searchApi,
   ...settingsApi,

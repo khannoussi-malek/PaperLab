@@ -54,6 +54,7 @@ vi.mock('@/services/queries/lenses', () => ({
   usePaperChunks: () => ({ data: undefined }),
 }))
 vi.mock('@/features/lenses/LensPanel', () => ({ LensPanel: () => null }))
+vi.mock('@/features/quiz/QuizPanel', () => ({ QuizPanel: () => null }))
 vi.mock('@/features/discovery/SimilarTab', () => ({ SimilarTab: () => null }))
 vi.mock('@/features/references/ReferencesTab', () => ({ ReferencesTab: () => null }))
 vi.mock('@/features/evidence/EvidencePanel', () => ({ EvidencePanel: () => null }))

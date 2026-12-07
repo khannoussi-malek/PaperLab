@@ -48,6 +48,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/from-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add From Link
+         * @description A paper from a link to its PDF (or to a DOI or arXiv page): downloaded, stored and queued as an upload is, or
+         *     the library's copy when it's already there. 409 with why when no PDF could be had; 422 for a malformed link.
+         */
+        post: operations["add_from_link_api_papers_from_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/brief": {
         parameters: {
             query?: never;
@@ -465,6 +486,135 @@ export interface paths {
          */
         put: operations["set_section_role_api_papers__paper_id__section_roles_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/section-reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Section Reads
+         * @description The ticked sections, by first chunk. 404 for an unknown paper.
+         */
+        get: operations["get_section_reads_api_papers__paper_id__section_reads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/section-reads/{chunk_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tick Section
+         * @description Ticks a section (idempotent). 422 not_a_section_start or back_matter; 404 for an unknown paper.
+         */
+        put: operations["tick_section_api_papers__paper_id__section_reads__chunk_id__put"];
+        post?: never;
+        /**
+         * Untick Section
+         * @description Unticks a section (idempotent). The same 422s and 404 as PUT.
+         */
+        delete: operations["untick_section_api_papers__paper_id__section_reads__chunk_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/quiz/sections/{chunk_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Question
+         * @description A question about the section, streamed as one line. The done event's output_id is the round's id.
+         *     Checked before streaming, in order: 404 model_not_found / 409 no_model / 409 remote_model_needs_confirm, 404 paper,
+         *     409 needs_full_text, 409 paper_not_ready, 422 not_a_section_start, 422 back_matter, 409 section_not_read,
+         *     409 section_empty. A reply with no question ends in the error question_rejected, and nothing is saved.
+         */
+        post: operations["ask_question_api_papers__paper_id__quiz_sections__chunk_id__rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/rounds/{round_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Round
+         * @description Stores the reader's answer, then checks it: kept lines stream as tokens, and done's output_id is the check's.
+         *     Checked before streaming: 409 no_model / 409 remote_model_needs_confirm, 404 round, 422 empty_answer, 422
+         *     answer_too_long, 409 already_answered, 409 section_not_read. An answer stays stored when its check fails.
+         */
+        post: operations["answer_round_api_quiz_rounds__round_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quiz
+         * @description The paper's rounds by section, in reading order. Raw model text never leaves the server. 404: unknown paper.
+         */
+        get: operations["get_quiz_api_papers__paper_id__quiz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/quiz/sections/{chunk_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Section Note
+         * @description The section's answered rounds not saved yet, as one Q&A note. 409 nothing_to_save; 404 for an unknown paper.
+         */
+        post: operations["save_section_note_api_papers__paper_id__quiz_sections__chunk_id__note_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5434,6 +5584,11 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** FromLinkIn */
+        FromLinkIn: {
+            /** Link */
+            link: string;
+        };
         /** GenerateIn */
         GenerateIn: {
             /**
@@ -6345,7 +6500,7 @@ export interface components {
          * NoteKind
          * @enum {string}
          */
-        NoteKind: "five_cs" | "summary" | "reconstruction" | "assumption" | "future_work" | "figure";
+        NoteKind: "five_cs" | "summary" | "reconstruction" | "assumption" | "future_work" | "figure" | "qa";
         /** NoteOut */
         NoteOut: {
             /**
@@ -7084,6 +7239,94 @@ export interface components {
         QueueOut: {
             /** Queued At */
             queued_at: string | null;
+        };
+        /** QuizAnswerRequest */
+        QuizAnswerRequest: {
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Confirm Remote
+             * @default false
+             */
+            confirm_remote: boolean;
+            /** Answer */
+            answer?: string | null;
+            /**
+             * Retry
+             * @default false
+             */
+            retry: boolean;
+        };
+        /** QuizCheckOut */
+        QuizCheckOut: {
+            /** Lines */
+            lines: components["schemas"]["QuizLineOut"][];
+            /** Dropped */
+            dropped: number;
+            /** Model */
+            model: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** QuizLineOut */
+        QuizLineOut: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "got" | "missed" | "wrong";
+            /** Text */
+            text: string;
+            /** Quote */
+            quote: string | null;
+            /** Chunk Id */
+            chunk_id: string | null;
+            /** Page */
+            page: number | null;
+        };
+        /** QuizOut */
+        QuizOut: {
+            /** Sections */
+            sections: components["schemas"]["QuizSectionOut"][];
+        };
+        /** QuizRoundOut */
+        QuizRoundOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "problem" | "why_hard" | "key_idea" | "evidence" | "assumed";
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            check: components["schemas"]["QuizCheckOut"] | null;
+            /** Saved */
+            saved: boolean;
+            /** Skipped */
+            skipped: boolean;
+            /** Cut */
+            cut: boolean;
+        };
+        /** QuizSectionOut */
+        QuizSectionOut: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /** Rounds */
+            rounds: components["schemas"]["QuizRoundOut"][];
         };
         /** RankIn */
         RankIn: {
@@ -8150,6 +8393,11 @@ export interface components {
             /** Paths */
             paths: string[];
         };
+        /** SectionReadsOut */
+        SectionReadsOut: {
+            /** Chunk Ids */
+            chunk_ids: string[];
+        };
         /** SectionReviewIn */
         SectionReviewIn: {
             /** File */
@@ -9111,6 +9359,39 @@ export interface operations {
             };
         };
     };
+    add_from_link_api_papers_from_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_paper_briefs_api_papers_brief_get: {
         parameters: {
             query?: never;
@@ -9846,6 +10127,231 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_section_reads_api_papers__paper_id__section_reads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionReadsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_section_api_papers__paper_id__section_reads__chunk_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    untick_section_api_papers__paper_id__section_reads__chunk_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_question_api_papers__paper_id__quiz_sections__chunk_id__rounds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_round_api_quiz_rounds__round_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quiz_api_papers__paper_id__quiz_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_section_note_api_papers__paper_id__quiz_sections__chunk_id__note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
                 };
             };
             /** @description Validation Error */

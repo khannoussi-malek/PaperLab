@@ -13,7 +13,7 @@ export function useLensReader(paperId: string, tab: ReaderTab, onJump: (page: nu
   const [lensId, setLensId] = useState<LensId>('full')
   const [runIndex, setRunIndex] = useState(0)
   const sectionsQuery = usePaperSections(paperId)
-  const chunks = usePaperChunks(paperId, lensId !== 'full' || tab === 'lens')
+  const chunks = usePaperChunks(paperId, lensId !== 'full' || tab === 'lens' || tab === 'quiz') // the Quiz tab jumps to quotes
   const lens = sectionsQuery.data?.lenses.find((option) => option.id === lensId) ?? null
   const inLens = useMemo(() => new Set(lens?.chunk_ids ?? []), [lens])
   const byPage = useMemo(() => groupByPage(chunks.data ?? []), [chunks.data])

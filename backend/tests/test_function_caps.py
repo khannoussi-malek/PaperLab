@@ -19,10 +19,7 @@ ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "we
 BLOCKS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.TryStar, ast.Match)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
-LONG: dict[str, int] = {
-    # A declarative table: one prompt import and one reply line per AI feature.
-    "app/providers/llm_fake.py::_replies": 51,
-}
+LONG: dict[str, int] = {}
 WIDE: dict[str, int] = {
     # The search core: ten callers and nine test fakes pass these keyword options by name.
     "app/core/chat/retrieval.py::retrieve": 9,

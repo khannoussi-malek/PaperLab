@@ -27,6 +27,7 @@ from app.models.paper_event import PaperEvent
 from app.models.paper_merge import PaperMerge
 from app.models.paper_sources import PaperSources
 from app.models.provenance import WorkspaceBranchState, WorkspaceHitLink
+from app.models.quiz import QuizRound, SectionRead
 from app.models.references import ExternalRef, NoteEmbedding, paper_references
 from app.models.saved_search import SavedSearch
 from app.models.setup import Setup
@@ -74,6 +75,7 @@ __all__ = [
     "PaperStatus",
     "NoteKind",
     "Provenance",
+    "QuizRound",
     "SavedSearch",
     "Skill",
     "Setup",
@@ -93,6 +95,7 @@ __all__ = [
     "paper_tags",
     "paper_authors",
     "paper_topics",
+    "SectionRead",
     "section_role_overrides",
     "workspace_papers",
 ]

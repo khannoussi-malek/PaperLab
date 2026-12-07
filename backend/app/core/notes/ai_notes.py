@@ -63,6 +63,9 @@ async def _chunk_anchors(session: AsyncSession, chunk_ids: list[uuid.UUID]) -> t
     return list(dict.fromkeys(chunks[chunk_id].paper_id for chunk_id in wanted)), list(rows.values())
 
 
+NOT_PROMOTABLE = frozenset({"check", "quiz_question", "quiz_check"})
+
+
 async def promote_llm_fragment(
     session: AsyncSession, output_id: uuid.UUID, body: str, chunk_ids: list[uuid.UUID]
 ) -> NoteView:
@@ -75,7 +78,7 @@ async def promote_llm_fragment(
     output = await session.get(LLMOutput, output_id, with_for_update=True)
     if output is None:
         raise NotFound(f"answer {output_id} not found")
-    if output.kind == "check":
+    if output.kind in NOT_PROMOTABLE:  # a check or quiz reply is never kept as a note (D118)
         raise InvalidInput("check_not_promotable")
     text = body.strip()
     if not text:

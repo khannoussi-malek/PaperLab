@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { usePaperBriefs, useSetSectionRole } from '@/services/queries/lenses'
+import { useSectionReads } from '@/services/queries/quiz'
+import { briefGate, useGuidedReading } from '@/lib/guidedGate'
+import { Button } from '@/components/ui/button'
 import { ErrorAlert, LoadError } from '@/components/ErrorAlert'
 import { NO_PDF_LENS_TEXT, lensNotice, lensSections } from './lenses'
 import { BriefCard } from './BriefCard'
@@ -18,6 +21,9 @@ export function LensPanel({ paperId, reader, hasPdf }: Props) {
   const [numbersFor, setNumbersFor] = useState<string | null | undefined>(undefined)
   const briefs = usePaperBriefs(paperId)
   const { stream, generate } = useBriefStream(paperId)
+  const reads = useSectionReads(paperId)
+  const [guided] = useGuidedReading()
+  const [showAnyway, setShowAnyway] = useState(false)
   const { lens, sectionsQuery } = reader
   if (!hasPdf) return <Shell><p className="lens-notice text-sm text-muted-foreground">{NO_PDF_LENS_TEXT}</p></Shell>
   if (sectionsQuery.error) {
@@ -29,12 +35,21 @@ export function LensPanel({ paperId, reader, hasPdf }: Props) {
   }
   if (!lens) return <Shell><p role="status" className="text-sm text-muted-foreground">Reading the sections…</p></Shell>
   const notice = lensNotice(lens, hasPdf, reader.headed)
+  const gate = briefGate(guided, lens.chunk_ids, reader.sections, new Set(reads.data ?? []))
   return (
     <Shell>
       <h2 className="font-heading text-lg font-semibold">{lens.label}</h2>
       {notice && <p className="lens-notice text-sm text-muted-foreground">{notice.text}</p>}
       {lens.id !== 'full' && notice?.kind !== 'empty' && (
-        briefs.error ? (
+        gate.folded && !showAnyway ? (
+          <p className="min-h-20 text-sm text-muted-foreground">
+            This brief covers sections you haven&apos;t ticked yet ({gate.left} left). Read them first, or{' '}
+            <Button variant="link" size="sm" className="h-auto p-0 text-sm" onClick={() => setShowAnyway(true)}>
+              Show anyway
+            </Button>
+            .
+          </p>
+        ) : briefs.error ? (
           <LoadError message={briefs.error.message} onRetry={() => void briefs.refetch()} />
         ) : briefs.isPending ? (
           // Same height as the idle card's line, so the card doesn't jump when the briefs arrive.

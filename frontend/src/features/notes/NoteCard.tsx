@@ -141,6 +141,7 @@ export function NoteCard({
 
         <CardContent className="flex flex-col gap-2">
           {paperId === undefined && <NotePapers note={note} />}
+          {note.kind === 'qa' && <p className="text-xs text-muted-foreground">Questions asked by the quiz; answers are yours.</p>}
           {!compact && anchor && (
             // Two lines are enough to recognise the passage; the rest is in the title and on the highlight itself.
             <blockquote
