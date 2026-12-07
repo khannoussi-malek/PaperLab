@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.chat import STREAM_RESPONSES
 from app.api.chat_stream import stream_output
 from app.api.deps import CheckLLMDep, QuizAnswerLLMDep, SessionDep
-from app.core.notes import quiz
-from app.schemas.quiz import QuizAnswerRequest
+from app.core.notes import quiz, quiz_notes
+from app.schemas.notes import NoteOut
+from app.schemas.quiz import QuizAnswerRequest, QuizOut
 
 router = APIRouter(tags=["quiz"])
 
@@ -76,3 +77,15 @@ async def answer_round(
 
     async for event in stream_output(check.prepared, kept, save, "check", "quiz check", f"round {round_id}"):
         yield event
+
+
+@router.get("/api/papers/{paper_id}/quiz")
+async def get_quiz(paper_id: uuid.UUID, session: SessionDep) -> QuizOut:
+    """The paper's rounds by section, in reading order. Raw model text never leaves the server. 404: unknown paper."""
+    return QuizOut(sections=await quiz_notes.list_quiz(session, paper_id))
+
+
+@router.post("/api/papers/{paper_id}/quiz/sections/{chunk_id}/note", status_code=201)
+async def save_section_note(paper_id: uuid.UUID, chunk_id: uuid.UUID, session: SessionDep) -> NoteOut:
+    """The section's answered rounds not saved yet, as one Q&A note. 409 nothing_to_save; 404 for an unknown paper."""
+    return await quiz_notes.save_section_note(session, paper_id, chunk_id)
