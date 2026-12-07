@@ -39,9 +39,11 @@ type Props = {
   onSource?: (source: 'abstract' | 'full_text') => void
   /** Called with the new note once it is saved and listed. */
   onPromoted: (note: Note) => void
+  /** Fills the question box, unsent, when the nonce changes (the Quiz tab's "Ask your own"). */
+  prefill?: { text: string; nonce: number }
 }
 
-export function ChatPanel({ scope, unavailable, notice, paperLabel, onCite, onSource, onPromoted }: Props) {
+export function ChatPanel({ scope, unavailable, notice, paperLabel, onCite, onSource, onPromoted, prefill }: Props) {
   const history = useChatHistory(scope)
   const chatModels = useChatModels()
   const [pick, setPick] = useState<string | null>(null)
@@ -90,6 +92,12 @@ export function ChatPanel({ scope, unavailable, notice, paperLabel, onCite, onSo
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const prefillNonce = prefill?.nonce
+  useEffect(() => {
+    if (!prefill) return
+    setQuestion(prefill.text)
+    textareaRef.current?.focus()
+  }, [prefillNonce]) // eslint-disable-line react-hooks/exhaustive-deps -- fires when the nonce changes, not on every new prefill object
   const wasBusy = useRef(false)
   // Whether the list was scrolled to (near) its bottom, so a streaming answer only pulls it along when it was
   // already following. Starts true: the first tokens of a freshly asked question should always pull it down.

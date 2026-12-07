@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import type { Note, NoteKind, Paper } from '@/entities'
 import type { ReaderTab } from '@/router/route'
 import { ChatPanel } from '@/features/chat/ChatPanel'
 import { DataPanel } from '@/features/datasets/DataPanel'
 import { LensPanel } from '@/features/lenses/LensPanel'
+import { QuizPanel } from '@/features/quiz/QuizPanel'
 import type { useLensReader } from '@/features/lenses/useLensReader'
 import { SimilarTab } from '@/features/discovery/SimilarTab'
 import { NotesPanel } from '@/features/notes/NotesPanel'
@@ -47,12 +49,18 @@ type Props = {
   onFlashChunk: (page: number, rects: PdfRect[]) => void
 }
 
-/** The reader's right-hand panel: the Notes, Chat, Data, Similar, References, Evidence and Lens tabs. */
+/** The reader's right-hand panel: the Notes, Chat, Data, Similar, References, Evidence, Lens and Quiz tabs. */
 export function ReaderSidePanel(props: Props) {
   const { paperId, paper, noPdf, tab, showTab, panelWidth, onWidthChange, lensReader } = props
   const { notes, draft, draftColor, onDraftColorChange, activeNoteId, wholePaperDraft, movedToNotes, onMovedToNotesChange } = props
   const { onNewPaperNote, onCancelPaperNote, onPaperNoteDirty, onSavePaperNote, onSaveDraft, onCancelDraft, onAddNumber } = props
   const { onSelectNote, onShowPromotedNote, onUpdateNote, onColorNote, onDeleteNote, onFlashChunk } = props
+  // The Quiz tab's "Ask your own": the chat input takes the text, unsent, and its tab opens. A new nonce re-fills it.
+  const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
+  const askOwn = (text: string) => {
+    setPrefill((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
+    showTab('chat')
+  }
   return (
     <RightPanel
       tab={tab}
@@ -89,6 +97,7 @@ export function ReaderSidePanel(props: Props) {
       chat={
         <ChatPanel
           scope={{ kind: 'paper', id: paperId }}
+          prefill={prefill}
           notice={paper?.status === 'embedding' ? STILL_EMBEDDING : undefined}
           // A cited passage flashes on its page, a cited abstract scrolls into view; a cited note is focused as if
           // picked in the Notes tab.
@@ -109,6 +118,16 @@ export function ReaderSidePanel(props: Props) {
       references={<ReferencesTab paperId={paperId} active={tab === 'references'} />}
       evidence={<EvidencePanel paperId={paperId} hasPdf={!noPdf} onShowRegion={onFlashChunk} />}
       lens={<LensPanel paperId={paperId} reader={lensReader} hasPdf={!noPdf} />}
+      quiz={
+        <QuizPanel
+          paperId={paperId}
+          hasPdf={!noPdf}
+          paper={paper}
+          reader={lensReader}
+          onJumpToChunk={lensReader.jumpToChunk}
+          onAskYourOwn={askOwn}
+        />
+      }
     />
   )
 }

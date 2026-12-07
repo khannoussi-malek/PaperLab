@@ -19,13 +19,14 @@ type Props = {
   references: ReactNode
   evidence: ReactNode
   lens: ReactNode
+  quiz: ReactNode
 }
 
 // Both panels stay mounted, so a streaming answer, a note draft and each panel's scroll position survive a
 // tab switch. `text-base` undoes TabsContent's `text-sm`, which would shrink the note cards.
 const panel = cn('flex min-h-0 flex-1 flex-col text-base data-[state=inactive]:hidden', fadeIn)
 
-export function RightPanel({ tab, onTabChange, width, onWidthChange, notes, chat, data, similar, references, evidence, lens }: Props) {
+export function RightPanel({ tab, onTabChange, width, onWidthChange, notes, chat, data, similar, references, evidence, lens, quiz }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // Keep the active tab inside the scrolling list. Sets the list's own scrollLeft, so no ancestor (the page) scrolls.
@@ -53,6 +54,7 @@ export function RightPanel({ tab, onTabChange, width, onWidthChange, notes, chat
         <TabsTrigger value="references">References</TabsTrigger>
         <TabsTrigger value="evidence">Evidence</TabsTrigger>
         <TabsTrigger value="lens">Lens</TabsTrigger>
+        <TabsTrigger value="quiz">Quiz</TabsTrigger>
       </TabsList>
       <TabsContent value="notes" forceMount className={panel}>
         {notes}
@@ -74,6 +76,9 @@ export function RightPanel({ tab, onTabChange, width, onWidthChange, notes, chat
       </TabsContent>
       <TabsContent value="lens" forceMount className={panel}>
         {lens}
+      </TabsContent>
+      <TabsContent value="quiz" forceMount className={panel}>
+        {quiz}
       </TabsContent>
     </Tabs>
   )
