@@ -126,4 +126,19 @@ describe('QuizPanel', () => {
     const sectionItem = screen.getByRole('checkbox', { name: 'Read 3.2 Attention' }).closest('li')!
     expect(within(sectionItem).getByRole('button', { name: 'Save Q&A to notes' }).hasAttribute('disabled')).toBe(true)
   })
+
+  it('a finished check leaves only the saved lines, not the streamed ones as well', async () => {
+    reads.data = ['c1']
+    const open = { ...round, answer: null, answered_at: null, check: null }
+    quiz.data = { sections: [{ chunk_id: 'c1', rounds: [open] }] }
+    const body = [['token', { text: 'Missed: streamed line' }], ['done', { output_id: 'o1' }]]
+      .map(([event, data]) => `event: ${event as string}\ndata: ${JSON.stringify(data)}\n\n`)
+      .join('')
+    vi.spyOn(api, 'answerQuiz').mockResolvedValue(new Response(body, { headers: { 'content-type': 'text/event-stream' } }))
+    renderPanel()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your answer' }), { target: { value: 'Additive attention' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    await screen.findByRole('button', { name: 'Next question' })
+    await vi.waitFor(() => expect(screen.queryByText('Missed: streamed line')).toBeNull())
+  })
 })

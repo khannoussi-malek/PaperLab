@@ -60,7 +60,8 @@ export function QuizSection({ paperId, section, read, rounds, onToggleRead, onJu
               round={round}
               index={index}
               busy={busy}
-              pending={checking === round.id ? lines : []}
+              // Only while streaming: once done, the refetched round shows the kept lines itself.
+              pending={busy && checking === round.id ? lines : []}
               onCheck={(text) => {
                 setChecking(round.id)
                 void answer(round.id, text)

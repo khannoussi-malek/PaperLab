@@ -14,8 +14,8 @@ export function KindSelect({ value, onChange, id }: Props) {
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NONE}>Note</SelectItem>
-        {/* qa notes come from the Quiz tab only; the reader never picks that kind. */}
-        {Object.entries(KIND_LABEL).filter(([kind]) => kind !== 'qa').map(([kind, label]) => (
+        {/* qa notes come from the Quiz tab only; listed only so an existing qa note keeps showing its kind. */}
+        {Object.entries(KIND_LABEL).filter(([kind]) => kind !== 'qa' || value === 'qa').map(([kind, label]) => (
           <SelectItem key={kind} value={kind}>
             {label}
           </SelectItem>
