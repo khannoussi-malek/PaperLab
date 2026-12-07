@@ -56,6 +56,11 @@ def test_parse_question_refuses_more_than_thirty_words():
     assert parse_question(f"Question: {long_question}", [PASSAGE]) is None
 
 
+def test_parse_question_refuses_an_empty_or_one_word_question():
+    assert parse_question("Question: ?", [PASSAGE]) is None
+    assert parse_question("Question: Why?", [PASSAGE]) is None
+
+
 def test_parse_question_refuses_without_a_question_mark():
     assert parse_question("Question: Explain the method.", [PASSAGE]) is None
 

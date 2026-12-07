@@ -186,7 +186,8 @@ async def record_answer(session: AsyncSession, round_id: uuid.UUID, answer: str 
 
     Raises NotFound(round_not_found), InvalidInput(empty_answer | answer_too_long), Conflict(already_answered |
     section_not_read). A refused answer is not stored."""
-    round_ = await session.get(QuizRound, round_id)
+    # Locked: two answers sent at once must not both be stored and checked (the second waits, then sees the first).
+    round_ = await session.get(QuizRound, round_id, with_for_update=True)
     if round_ is None:
         raise NotFound("round_not_found")
     text = _answer_text(round_, answer, retry)

@@ -26,6 +26,7 @@ START: dict[Role, Step] = {
 }
 NEVER_SAYS = "(the section never says this)"
 MAX_QUESTION_WORDS = 30
+MIN_QUESTION_WORDS = 3  # "Question: ?" or "Why?" asks nothing about the section
 COPY_RUN = 8  # a question sharing this many consecutive words with the passages copies them
 MISSED_WORDS = 12
 OWN_WORDS = 15  # Got and Wrong: the model's own words
@@ -71,7 +72,7 @@ def _copies_a_run(question: str, passages: list[str]) -> bool:
 
 
 def parse_question(content: str, passages: list[str]) -> str | None:
-    """The question without its label, or None when it breaks §4: labelled, at most 30 words, ending in '?', no copied
+    """The question without its label, or None when it breaks §4: labelled, 3 to 30 words, ending in '?', no copied
     8-word run of the passages. (reads_as_wording is not used: it was built for check lines and refuses fair
     questions such as ones with "for example"; the copy rule is what keeps a question from quoting its answer.)"""
     cleaned = finding_lines.clean_line(content)
@@ -79,7 +80,7 @@ def parse_question(content: str, passages: list[str]) -> str | None:
     if label is None:
         return None
     question = cleaned[label.end() :]
-    if len(question.split()) > MAX_QUESTION_WORDS or not question.endswith("?"):
+    if not MIN_QUESTION_WORDS <= len(question.split()) <= MAX_QUESTION_WORDS or not question.endswith("?"):
         return None
     if _copies_a_run(question, passages):
         return None
