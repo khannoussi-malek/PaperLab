@@ -44,7 +44,7 @@ describe('useQuizStream', () => {
     expect(result.current.stream.status).toBe('done')
   })
 
-  it('maps a question_rejected error to the rules message and refetches nothing', async () => {
+  it('maps a question_rejected error to the rules message', async () => {
     vi.spyOn(api, 'askQuiz').mockResolvedValue(sse(['error', { message: 'question_rejected', retryable: false }]))
     const { result } = renderHook(() => useQuizStream('p1'))
     await act(() => result.current.ask('c1'))
@@ -52,7 +52,14 @@ describe('useQuizStream', () => {
       status: 'error',
       problem: { message: "The model's question didn't follow the rules. Try again.", retryable: true },
     })
-    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it('a check that fails refetches the quiz: the answer was stored before the check ran', async () => {
+    vi.spyOn(api, 'answerQuiz').mockResolvedValue(sse(['error', { message: 'The model stopped.', retryable: true }]))
+    const { result } = renderHook(() => useQuizStream('p1'))
+    await act(() => result.current.answer('r1', 'An answer'))
+    expect(result.current.stream.status).toBe('error')
+    expect(invalidate).toHaveBeenCalled()
   })
 
   it('sends the typed answer with the remembered model', async () => {

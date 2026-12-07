@@ -15,6 +15,8 @@ type Props = {
   onJumpToChunk: (chunkId: string) => void
 }
 
+const ANSWER_LIMIT = 2_000 // the server's limit
+
 const VERDICT: Record<QuizLine['verdict'], string> = { got: '✓ Got', missed: '✗ Missed', wrong: '✗ Wrong' }
 
 /** One question on a ticked section: the reader's answer, the kept check lines, and the Check box while it is open. */
@@ -54,11 +56,11 @@ export function QuizRound({ round, index, pending, busy, onCheck, onRetry, onJum
             if (draft.trim() !== '') onCheck(draft)
           }}
         >
-          <Textarea aria-label="Your answer" placeholder="your answer…" value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} />
+          <Textarea aria-label="Your answer" placeholder="your answer…" maxLength={ANSWER_LIMIT} value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} />
           <Button type="submit" size="sm" variant="outline" className="self-end" disabled={busy || draft.trim() === ''}>Check</Button>
         </form>
       )}
-      {(state === 'checked' || state === 'checking-failed') && (
+      {state === 'checking-failed' && (
         <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={onRetry}>Check again</Button>
       )}
       {cut && <p className="text-xs text-muted-foreground">{cut}</p>}

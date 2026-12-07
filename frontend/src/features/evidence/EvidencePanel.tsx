@@ -55,11 +55,13 @@ export function EvidencePanel({ paperId, hasPdf = true, onShowRegion }: Props) {
       </aside>
     )
   }
+  // Guided: no card until the sections are known, so it doesn't show for a moment and then fold.
+  if (guided && !showAnyway && sections.isPending) return <aside className="flex min-h-0 flex-1 flex-col p-4" aria-label="Evidence card" />
   if (gate.folded && !showAnyway) {
     return (
       <aside className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4" aria-label="Evidence card">
         <p className="rounded-xl border border-dashed border-glass-border px-4 py-10 text-center text-sm text-muted-foreground">
-          Read the paper first ({gate.left} sections left), or{' '}
+          Read the paper first ({gate.left} {gate.left === 1 ? 'section' : 'sections'} left), or{' '}
           <Button variant="link" size="sm" className="h-auto p-0 text-sm" onClick={() => setShowAnyway(true)}>
             Show anyway
           </Button>

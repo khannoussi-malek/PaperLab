@@ -45,7 +45,11 @@ export function useQuizStream(paperId: string) {
     controller.current = current
     pending.current = send
     const set = (update: (s: QuizStream) => QuizStream) => mounted.current && !current.signal.aborted && setStream(update)
-    const fail = (problem: ChatProblem) => set((s) => ({ ...s, status: 'error', problem }))
+    // A failure refetches too: the answer is stored before the check runs, so the round may have changed.
+    const fail = (problem: ChatProblem) => {
+      set((s) => ({ ...s, status: 'error', problem }))
+      void invalidate()
+    }
 
     set(() => ({ ...IDLE, status: 'streaming' }))
     const modelId = confirmRemote && asked.current !== undefined ? asked.current : loadChatModel(browserStorage(), models)

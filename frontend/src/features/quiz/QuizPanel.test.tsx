@@ -7,13 +7,14 @@ import { QuizPanel } from './QuizPanel'
 
 const setRead = vi.fn()
 const save = vi.fn()
+const saveError: { current: Error | null } = { current: null }
 const reads = { data: [] as string[] }
 const quiz: { data: QuizOut | undefined; error: null; refetch: () => void } = { data: undefined, error: null, refetch: () => {} }
 vi.mock('@/services/queries/quiz', () => ({
   useQuiz: () => quiz,
   useSectionReads: () => reads,
   useSetSectionRead: () => ({ mutate: setRead }),
-  useSaveQuizNote: () => ({ mutate: save, isPending: false }),
+  useSaveQuizNote: () => ({ mutate: save, isPending: false, error: saveError.current }),
   useInvalidateQuiz: () => () => {},
 }))
 vi.mock('@/services/queries', () => ({
@@ -61,6 +62,7 @@ function renderPanel(props: Partial<Parameters<typeof QuizPanel>[0]> = {}) {
 beforeEach(() => {
   setRead.mockReset()
   save.mockReset()
+  saveError.current = null
   reads.data = []
   quiz.data = undefined
   vi.restoreAllMocks()
@@ -140,5 +142,19 @@ describe('QuizPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check' }))
     await screen.findByRole('button', { name: 'Next question' })
     await vi.waitFor(() => expect(screen.queryByText('Missed: streamed line')).toBeNull())
+  })
+
+  it('Check again is offered only when a check did not finish (a checked round cannot be checked twice)', () => {
+    reads.data = ['c1']
+    quiz.data = { sections: [{ chunk_id: 'c1', rounds: [round, { ...round, id: 'r2', check: null }] }] }
+    renderPanel()
+    expect(screen.getAllByRole('button', { name: 'Check again' })).toHaveLength(1)
+  })
+
+  it('a refused save shows its message', () => {
+    saveError.current = new Error('Nothing to save yet.')
+    reads.data = ['c1']
+    renderPanel()
+    expect(screen.getByRole('alert').textContent).toBe('Nothing to save yet.')
   })
 })

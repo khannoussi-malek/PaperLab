@@ -8,10 +8,12 @@ import { EvidencePanel } from './EvidencePanel'
 
 let reads: string[] = []
 let summaryChecked = false
+let sectionsPending = false
 vi.mock('@/services/queries/quiz', () => ({ useSectionReads: () => ({ data: reads }) }))
 vi.mock('@/services/queries/lenses', () => ({
   usePaperSections: () => ({
-    data: {
+    isPending: sectionsPending,
+    data: sectionsPending ? undefined : {
       sections: [
         { role: 'method', first_chunk_id: 's1', chunk_ids: [], title: 'A', source: 'user', page: 1, preview: '' },
         { role: 'results', first_chunk_id: 's2', chunk_ids: [], title: 'B', source: 'user', page: 3, preview: '' },
@@ -35,6 +37,7 @@ const renderPanel = () =>
 beforeEach(() => {
   reads = []
   summaryChecked = false
+  sectionsPending = false
   localStorage.clear()
   vi.spyOn(api, 'getEvidenceCard').mockResolvedValue({ paper_id: 'p1', status: 'ready', fields: { research_question: { value: 'Does sleep help?', quote: 'does sleep help', page: 4, chunk_id: 'c9', flags: [] }, design: { value: null, quote: null, page: null, chunk_id: null, flags: [] }, sample: { n: null, population: null, quote: null, page: null, chunk_id: null, flags: [] }, findings: [], effect_sizes: [], limitations: [] } } as never)
 })
@@ -45,10 +48,18 @@ describe('EvidencePanel with Guided reading on', () => {
     localStorage.setItem(GUIDED_KEY, 'on')
     reads = ['s1']
     renderPanel()
-    expect(document.body.textContent).toContain('Read the paper first (1 sections left), or Show anyway.')
+    expect(document.body.textContent).toContain('Read the paper first (1 section left), or Show anyway.')
     expect(screen.queryByText('Does sleep help?')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show anyway' }))
     expect(await screen.findByText('Does sleep help?')).toBeInTheDocument()
+  })
+
+  it('shows no card while the sections are still loading', () => {
+    localStorage.setItem(GUIDED_KEY, 'on')
+    sectionsPending = true
+    renderPanel()
+    expect(screen.queryByText('Does sleep help?')).toBeNull()
+    expect(document.body.textContent).not.toContain('Read the paper first')
   })
 
   it('opens the card when the summary note has a check', async () => {

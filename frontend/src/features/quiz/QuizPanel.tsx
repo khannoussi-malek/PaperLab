@@ -36,6 +36,7 @@ export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAsk
         </label>
       </div>
       {empty && <p className="text-sm text-muted-foreground">{empty}</p>}
+      {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {!empty && quiz.error && <LoadError message={quiz.error.message} onRetry={() => void quiz.refetch()} />}
       {!empty && !quiz.error && (
         <ul aria-label="Quiz sections" className="flex flex-col gap-1">
