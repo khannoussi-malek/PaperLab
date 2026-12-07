@@ -59,6 +59,8 @@ PAPER_ID_COLUMNS = [
     ("manuscript_evidence", "paper_id"),
     ("manuscript_claim_checks", "paper_id"),
     ("voice_turns", "paper_id"),
+    ("section_reads", "paper_id"),
+    ("quiz_rounds", "paper_id"),
 ]
 
 
@@ -149,6 +151,11 @@ async def seed_both(session):
         "SELECT paper_id, 'undo', 1, 0, id FROM e",
         "INSERT INTO triage_events (paper_id, source, before_pass, after_pass) VALUES (:m, 'reader', 0, 1)",
         "INSERT INTO voice_turns (paper_id, model, cold, whole_paper) VALUES (:m, 'fake', false, true)",
+        "INSERT INTO section_reads (paper_id, chunk_id) VALUES (:m, :chunk)",
+        "WITH q AS (INSERT INTO llm_outputs (paper_id, kind, content, model, prompt_version) "
+        "VALUES (:m, 'quiz_question', 'Question: Why?', 'f', 1) RETURNING id) "
+        "INSERT INTO quiz_rounds (paper_id, section_chunk_id, step, question_id) "
+        "SELECT :m, :chunk, 'problem', id FROM q",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:m, '2 Method', 'conclusion')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:k, '1 Introduction', 'intro')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:m, '1 Introduction', 'abstract')",
@@ -203,7 +210,7 @@ MOVED = {
     "chunks_dropped": 1,  # K's abstract chunk
     "chunks": 2,
     "section_role_overrides": 1,
-    "llm_outputs": 1,
+    "llm_outputs": 2,
     "note_papers": 1,
     "note_anchors": 1,
     "workspace_papers": 1,
@@ -226,6 +233,8 @@ MOVED = {
     "paper_events": 1,
     "triage_events": 3,
     "voice_turns": 1,
+    "section_reads": 1,
+    "quiz_rounds": 1,
     "manuscript_cite_keys": 1,
     "manuscript_evidence": 1,  # M's b; its a duplicated K's
     "manuscript_claim_checks": 1,  # likewise
@@ -236,7 +245,7 @@ MOVED = {
 AFTER = {  # K's rows after the merge: its own plus M's moved or unioned ones
     "chunks.paper_id": 2,
     "section_role_overrides.paper_id": 2,  # K's own, and M's other title; M's clash with K's stays behind
-    "llm_outputs.paper_id": 2,
+    "llm_outputs.paper_id": 3,
     "note_anchors.paper_id": 1,
     "note_papers.paper_id": 2,
     "workspace_papers.paper_id": 2,
@@ -259,6 +268,8 @@ AFTER = {  # K's rows after the merge: its own plus M's moved or unioned ones
     "manuscript_claim_checks.paper_id": 2,
     "triage_events.paper_id": 3,
     "voice_turns.paper_id": 1,
+    "section_reads.paper_id": 1,
+    "quiz_rounds.paper_id": 1,
     "paper_events.paper_id": 2,  # M's moved one, and the merge's own pdf_attached for K (R21)
 }
 

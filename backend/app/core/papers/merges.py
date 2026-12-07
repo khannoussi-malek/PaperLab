@@ -143,6 +143,8 @@ STEPS = (
     _move("paper_events"),  # M's history (R21) is K's now
     _move("triage_events"),  # and so are M's reading decisions
     _move("voice_turns"),  # and the timing of M's spoken questions
+    _move("section_reads"),  # M's chunks are K's now, so are the reader's marks on them (M80)
+    _move("quiz_rounds"),  # and the quiz rounds asked on those sections
 )
 _AWAITING = (
     "SELECT count(*) FROM workspace_search_hits WHERE paper_id IN (:k, :m) AND acquisition_status = 'awaiting_pdf'"
