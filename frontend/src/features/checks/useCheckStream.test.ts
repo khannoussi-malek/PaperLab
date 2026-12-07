@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/services/api'
-import { CHAT_MODEL_KEY } from '@/features/chat/chatModel'
+import { CHAT_MODEL_KEY } from '@/lib/chatModel'
 import { useCheckStream } from './useCheckStream'
 
 const invalidate = vi.fn()

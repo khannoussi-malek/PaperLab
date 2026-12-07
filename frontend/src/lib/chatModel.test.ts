@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAT_MODEL_KEY, loadChatModel, saveChatModel } from './chatModel'
+import { CHAT_MODEL_KEY, loadChatModel, saveChatModel } from '@/lib/chatModel'
 
 const MODELS = [
   { id: 'default-id', is_default: true },

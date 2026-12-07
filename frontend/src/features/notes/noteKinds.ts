@@ -8,6 +8,7 @@ export const KIND_LABEL: Record<NoteKind, string> = {
   assumption: 'Assumption',
   future_work: 'Future work',
   figure: 'Figure',
+  qa: 'Q&A',
 }
 
 const FIGURE_QUESTIONS = [
@@ -25,6 +26,7 @@ export const KIND_HINT: Record<NoteKind, string> = {
   assumption: 'An assumption the paper makes here, and whether it holds.',
   future_work: 'An idea this paper leaves open.',
   figure: FIGURE_QUESTIONS,
+  qa: 'Saved from the Quiz tab: questions asked by the quiz; answers are yours.',
 }
 
 export type ExitKind = Extract<NoteKind, 'five_cs' | 'summary' | 'reconstruction'>
