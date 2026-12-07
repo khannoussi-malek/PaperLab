@@ -22,6 +22,7 @@ class NoteKind(StrEnum):
     ASSUMPTION = "assumption"
     FUTURE_WORK = "future_work"
     FIGURE = "figure"
+    QA = "qa"
 
 
 class Note(Base):
