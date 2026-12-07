@@ -31,7 +31,6 @@ MISSED_WORDS = 12
 OWN_WORDS = 15  # Got and Wrong: the model's own words
 MAX_LINES = 6
 VERDICT_ORDER: dict[str, int] = {"missed": 0, "wrong": 1, "got": 2}
-NO_REF = re.compile(r"(?!)")  # a question cites nothing; reads_as_wording checks it as wording
 _QUESTION_LABEL = re.compile(r"^question\s*:\s*", re.IGNORECASE)
 _LINE = re.compile(r"^(got|missed|wrong)\s*:\s*(.*)$", re.IGNORECASE)
 # The model's words, an optional [Cn], then the quote in straight or typographic quote marks.
@@ -73,7 +72,8 @@ def _copies_a_run(question: str, passages: list[str]) -> bool:
 
 def parse_question(content: str, passages: list[str]) -> str | None:
     """The question without its label, or None when it breaks §4: labelled, at most 30 words, ending in '?', no copied
-    8-word run of the passages, and not reads_as_wording."""
+    8-word run of the passages. (reads_as_wording is not used: it was built for check lines and refuses fair
+    questions such as ones with "for example"; the copy rule is what keeps a question from quoting its answer.)"""
     cleaned = finding_lines.clean_line(content)
     label = _QUESTION_LABEL.match(cleaned)
     if label is None:
@@ -82,8 +82,6 @@ def parse_question(content: str, passages: list[str]) -> str | None:
     if len(question.split()) > MAX_QUESTION_WORDS or not question.endswith("?"):
         return None
     if _copies_a_run(question, passages):
-        return None
-    if finding_lines.reads_as_wording(question, NO_REF, finding_lines.grams(passages)):
         return None
     return question
 

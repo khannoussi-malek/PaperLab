@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.core.notes import quiz_rules
 from app.core.notes.quiz_rules import (
     NEVER_SAYS,
     QuizLine,
@@ -123,3 +124,13 @@ def test_curly_quotes_and_ligatures_are_found():
     assert parse_quiz_line(line, [passage], cut=False) == QuizLine(
         "got", "shows the gain", "final results show a clear gain", 0
     )
+
+
+def test_parse_question_keeps_one_with_for_example():
+    passages = ["We evaluate the model on two translation tasks and one parsing task."]
+
+    question = quiz_rules.parse_question(
+        "Question: What kind of task, for example, do they test beyond translation?", passages
+    )
+
+    assert question == "What kind of task, for example, do they test beyond translation?"

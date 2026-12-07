@@ -3,7 +3,7 @@
 import uuid
 
 import pytest
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, update
 from test_sections import paper_with_headings
 
 from app.core.papers import section_reads
@@ -93,3 +93,15 @@ async def test_section_reads_api_422_codes(client, session):
     assert back.json() == {"detail": "back_matter"}
     assert not_start.status_code == 422
     assert not_start.json() == {"detail": "not_a_section_start"}
+
+
+async def test_unticking_works_after_the_section_became_back_matter(session):
+    paper, chunks = await paper_with_headings(session, ["Abstract", "1 Introduction", "2 Method", "References"])
+    await section_reads.set_read(session, paper.id, chunks[1].id, True)
+    await session.execute(
+        update(SectionRead).where(SectionRead.chunk_id == chunks[1].id).values(chunk_id=chunks[3].id)
+    )  # as if the marked section were now the References section
+
+    await section_reads.set_read(session, paper.id, chunks[3].id, False)
+
+    assert (await session.scalars(select(SectionRead).where(SectionRead.paper_id == paper.id))).all() == []

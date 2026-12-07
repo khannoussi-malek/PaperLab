@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import sections
+from app.core.papers.papers import get_paper
 from app.domain.errors import InvalidInput
 from app.models import SectionRead
 
@@ -32,12 +33,14 @@ async def section_for(session: AsyncSession, paper_id: uuid.UUID, chunk_id: uuid
 
 
 async def set_read(session: AsyncSession, paper_id: uuid.UUID, chunk_id: uuid.UUID, read: bool) -> None:
-    """Ticks or unticks a section, idempotently. Raises what section_for raises. Commits."""
-    await section_for(session, paper_id, chunk_id)
+    """Ticks or unticks a section, idempotently. Ticking raises what section_for raises; unticking only needs the paper
+    (NotFound), so a mark whose section later became back matter or merged can still be taken off. Commits."""
     if read:
+        await section_for(session, paper_id, chunk_id)
         insert = pg_insert(SectionRead).values(paper_id=paper_id, chunk_id=chunk_id)
         await session.execute(insert.on_conflict_do_nothing(index_elements=["paper_id", "chunk_id"]))
     else:
+        await get_paper(session, paper_id)
         mark = (SectionRead.paper_id == paper_id, SectionRead.chunk_id == chunk_id)
         await session.execute(delete(SectionRead).where(*mark))
     await session.commit()
