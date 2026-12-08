@@ -1,4 +1,5 @@
 import type { Paper, PaperMark } from '@/entities'
+import { HandoutButton } from './HandoutButton'
 import { LinksSection } from './LinksSection'
 import { NuggetsSection } from './NuggetsSection'
 import { OpenProblemsSection } from './OpenProblemsSection'
@@ -13,7 +14,10 @@ type Props = {
 export function ThirdPassPanel({ paperId, paper, onJump }: Props) {
   return (
     <aside aria-label="Third pass" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-4">
-      <p className="text-sm text-muted-foreground">Turn what you read into pieces you can reuse. Nothing is kept until you keep it.</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Turn what you read into pieces you can reuse. Nothing is kept until you keep it.</p>
+        <HandoutButton paperId={paperId} />
+      </div>
       <NuggetsSection paperId={paperId} paper={paper} onJump={onJump} />
       <LinksSection paperId={paperId} paper={paper} />
       <OpenProblemsSection paperId={paperId} paper={paper} />
