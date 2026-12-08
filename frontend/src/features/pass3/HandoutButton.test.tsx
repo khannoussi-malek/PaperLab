@@ -22,6 +22,7 @@ describe('the handout', () => {
     expect(hasHandout([], 0)).toBe(false)
     expect(hasHandout([note('summary', 'llm')], 0)).toBe(false) // an untouched AI summary is not the reader's
     expect(hasHandout([note('summary', 'llm_edited')], 0)).toBe(true)
+    expect(hasHandout([note('summary', 'human')], 0)).toBe(true)
     expect(hasHandout([note('nugget', 'llm')], 0)).toBe(true)
     expect(hasHandout([note('future_work', 'llm')], 0)).toBe(true)
     expect(hasHandout([note('qa')], 1)).toBe(true)
@@ -32,6 +33,8 @@ describe('the handout', () => {
     expect((screen.getByRole('button', { name: 'Handout' }) as HTMLButtonElement).disabled).toBe(true)
     notes.data = [note('nugget', 'llm')]
     view.rerender(<HandoutButton paperId="p1" />)
-    expect(screen.getByRole('link', { name: 'Handout' }).getAttribute('href')).toBe('/api/papers/p1/handout.md')
+    const link = screen.getByRole('link', { name: 'Handout' })
+    expect(link.getAttribute('href')).toBe('/api/papers/p1/handout.md')
+    expect(link.hasAttribute('download')).toBe(true)
   })
 })

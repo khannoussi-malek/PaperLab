@@ -38,9 +38,29 @@ def test_the_handout_holds_each_section_with_its_page_and_link_and_leaves_empty_
 
 def test_long_lists_are_capped_with_a_count_of_the_rest():
     nuggets = [handout.HandoutNote(f"Nugget {i}", None, None) for i in range(11)]
-    text = handout.render_handout(PAPER, None, nuggets, [], [])
+    problems = [handout.HandoutNote(f"Problem {i}?", None, None) for i in range(7)]
+    links = [
+        TypedLinkView(uuid.uuid4(), "agrees", f"link {i}", "llm", uuid.uuid4(), "Other", None, None) for i in range(6)
+    ]
+    text = handout.render_handout(PAPER, None, nuggets, links, problems)
     assert "- Nugget 7" in text and "- Nugget 8" not in text
-    assert "- and 3 more in PaperLab" in text
+    assert "- and 3 more in PaperLab" in text  # nuggets: 11, 8 shown
+    assert "link 4" in text and "link 5" not in text and "- and 1 more in PaperLab" in text
+    assert "- Problem 4?" in text and "- Problem 5?" not in text and "- and 2 more in PaperLab" in text
+
+
+def test_the_readers_text_cannot_break_the_handouts_sections():
+    summary = handout.HandoutNote("First paragraph.\n\n# Not a section\nSecond line.", None, None)
+    nugget = handout.HandoutNote("Claim: one\n## Fake heading", None, None)
+    link = TypedLinkView(uuid.uuid4(), "extends", "a #tag label", "llm", uuid.uuid4(), "Other",
+                         "a quote\n\nthat wraps", "## their quote")  # fmt: skip
+
+    text = handout.render_handout(PAPER, summary, [nugget], [link], [])
+
+    assert "## Summary\n\nFirst paragraph.\n\n\\# Not a section\nSecond line." in text
+    assert "- Claim: one\n  \\## Fake heading" in text
+    assert '*Other*: a \\#tag label\n  > This paper: "a quote that wraps"\n  > Other: "\\#\\# their quote"' in text
+    assert [line for line in text.splitlines() if line.startswith("## ")] == ["## Summary", "## Nuggets", "## Links"]
 
 
 async def add_summary(session, paper, provenance):
@@ -63,7 +83,7 @@ async def test_build_uses_the_readers_summary_kept_nuggets_open_problems_and_nam
     assert "## Summary" not in built.markdown
     assert f"- {nugget.body} (p. {nugget.anchors[0].page}" in built.markdown
     assert "## Open problems\n\n- does this hold beyond the setting the paper tested?" in built.markdown
-    await add_summary(session, paper, Provenance.HUMAN)
+    await add_summary(session, paper, Provenance.LLM_EDITED)
     assert "## Summary\n\nMy summary." in (await handout.build_handout(session, paper.id)).markdown
 
 

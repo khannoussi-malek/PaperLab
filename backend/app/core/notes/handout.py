@@ -40,19 +40,32 @@ def _where(paper_id: uuid.UUID, note: HandoutNote) -> str:
     return f" (p. {note.page}, [open]({paperlab_link(paper_id, note.page, note.chunk_id)}))"
 
 
+def _lines(text: str) -> list[str]:
+    """The text's non-blank lines, a leading # escaped: a reader's heading must not start a handout section."""
+    return [
+        ("\\" + line if line.startswith("#") else line) for line in (raw.strip() for raw in text.splitlines()) if line
+    ]
+
+
+def _paragraphs(text: str) -> list[str]:
+    """The summary's paragraphs, kept as the reader wrote them, each line's leading # escaped."""
+    return ["\n".join(_lines(block)) for block in text.strip().split("\n\n") if block.strip()]
+
+
 def _capped(items: list[str], total: int) -> list[str]:
     return items + ([f"- and {total - len(items)} more in PaperLab"] if total > len(items) else [])
 
 
 def _item(paper_id: uuid.UUID, note: HandoutNote) -> str:
-    first, *rest = [line.strip() for line in note.body.strip().splitlines() if line.strip()] or [""]
+    first, *rest = _lines(note.body) or [""]
     return "\n".join([f"- {first}{_where(paper_id, note)}", *(f"  {line}" for line in rest)])
 
 
 def _link(link: TypedLinkView) -> str:
-    lines = [f"- **{KIND_WORD[link.kind]}** · *{neutralise(link.other_title)}*: {link.label}"]
-    lines += [f'  > This paper: "{link.this_quote}"'] if link.this_quote else []
-    lines += [f'  > {neutralise(link.other_title)}: "{link.other_quote}"'] if link.other_quote else []
+    title = neutralise(link.other_title)
+    lines = [f"- **{KIND_WORD[link.kind]}** · *{title}*: {neutralise(link.label)}"]
+    lines += [f'  > This paper: "{neutralise(link.this_quote)}"'] if link.this_quote else []
+    lines += [f'  > {title}: "{neutralise(link.other_quote)}"'] if link.other_quote else []
     return "\n".join([*lines, f"  [open the other paper](paperlab://papers/{link.other_id})"])
 
 
@@ -63,9 +76,9 @@ def render_handout(
     """The handout's markdown; empty sections are left out. Lists arrive newest first and uncapped."""
     authors = ", ".join(paper.authors or [])
     byline = " · ".join(str(part) for part in (authors, paper.year, paper.doi and f"doi:{paper.doi}") if part)
-    parts = [f"# {neutralise(paper.title)}", *([byline] if byline else []), f"paperlab://papers/{paper.id}"]
+    parts = [f"# {neutralise(paper.title)}", *([neutralise(byline)] if byline else []), f"paperlab://papers/{paper.id}"]
     if summary:
-        parts += ["## Summary", summary.body.strip() + _where(paper.id, summary)]
+        parts += ["## Summary", "\n\n".join(_paragraphs(summary.body)) + _where(paper.id, summary)]
     if nuggets:
         parts += ["## Nuggets", "\n".join(_capped([_item(paper.id, n) for n in nuggets[:MAX_NUGGETS]], len(nuggets)))]
     if links:
