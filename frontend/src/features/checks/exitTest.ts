@@ -54,6 +54,7 @@ const PROBLEMS: Record<string, ChatProblem> = {
 
 /** A check refused before streaming, in words; the codes chat already knows go through its `refusal`. */
 export function checkProblem(status: number, detail: string, kind: NoteKind): ChatProblem {
+  if (detail === 'not_your_text' && kind === 'five_cs') return plain('The check is for five Cs you wrote yourself.')
   if (detail === 'lens_empty')
     return plain(
       kind === 'reconstruction'

@@ -773,6 +773,54 @@ export interface paths {
         patch: operations["patch_plan_item_api_plan__item_id__patch"];
         trace?: never;
     };
+    "/api/papers/{paper_id}/five-cs/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Draft
+         * @description The paper's newest draft, or null. 404: unknown paper.
+         */
+        get: operations["get_draft_api_papers__paper_id__five_cs_draft_get"];
+        put?: never;
+        /**
+         * Run Draft
+         * @description A draft of the five Cs from the paper's kept marks: kept lines streamed as tokens, then done. Checked before
+         *     streaming, in order: 404 model_not_found / 409 no_model / 409 remote_model_needs_confirm, 404 paper,
+         *     409 paper_not_ready, 409 no_kept_marks (fewer than 3 kept marks). A reply with no kept line still saves its
+         *     output.
+         */
+        post: operations["run_draft_api_papers__paper_id__five_cs_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/five-cs/draft/{output_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Note
+         * @description One five_cs note from the kept lines of a draft. 404 draft_not_found; 422 nothing_kept, bad_keep;
+         *     409 draft_stale when a cited mark of a kept line is gone or no longer kept.
+         */
+        post: operations["save_note_api_papers__paper_id__five_cs_draft__output_id__note_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -5359,6 +5407,52 @@ export interface components {
             completed: number;
             /** Total */
             total: number;
+        };
+        /** DraftLineOut */
+        DraftLineOut: {
+            /**
+             * C
+             * @enum {string}
+             */
+            c: "category" | "context" | "correctness" | "contributions";
+            /** Text */
+            text: string;
+            /** Marks */
+            marks: components["schemas"]["DraftMarkOut"][];
+        };
+        /** DraftMarkOut */
+        DraftMarkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** K */
+            k: number;
+        };
+        /** DraftNoteIn */
+        DraftNoteIn: {
+            /** Keep */
+            keep: ("category" | "context" | "correctness" | "contributions")[];
+        };
+        /** DraftOut */
+        DraftOut: {
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** N Marks */
+            n_marks: number;
+            /** Stale */
+            stale: boolean;
+            /** Lines */
+            lines: components["schemas"]["DraftLineOut"][];
         };
         /** DraftReviewEstimate */
         DraftReviewEstimate: {
@@ -10909,6 +11003,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_api_papers__paper_id__five_cs_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_draft_api_papers__paper_id__five_cs_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_note_api_papers__paper_id__five_cs_draft__output_id__note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
                 };
             };
             /** @description Validation Error */

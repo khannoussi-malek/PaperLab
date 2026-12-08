@@ -81,6 +81,10 @@ describe('checkProblem', () => {
     )
     expect(checkProblem(409, 'lens_empty', 'summary')).toEqual(plain('This paper has no sections to check against.'))
   })
+  it('words a five Cs note the reader did not write, and keeps the other kinds', () => {
+    expect(checkProblem(409, 'not_your_text', 'five_cs')).toEqual(plain('The check is for five Cs you wrote yourself.'))
+    expect(checkProblem(409, 'not_your_text', 'reconstruction')).toEqual(plain('Only text you wrote can be checked. This note came from AI.'))
+  })
   it("leaves the rest to chat's refusal", () => {
     expect(checkProblem(409, 'paper_not_indexed', 'summary')).toMatchObject({ reindex: true })
     expect(checkProblem(500, 'boom', 'summary')).toMatchObject({ message: 'boom', retryable: true })

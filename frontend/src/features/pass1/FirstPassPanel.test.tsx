@@ -13,6 +13,11 @@ vi.mock('@/services/queries/marks', () => ({
 }))
 vi.mock('./usePaperMarksRun', () => ({ usePaperMarksRun: () => run }))
 vi.mock('./useBackgroundRun', () => ({ useBackgroundRun: () => run }))
+vi.mock('./useDraftRun', () => ({ useDraftRun: () => run }))
+vi.mock('@/services/queries/fiveCsDraft', () => ({
+  useFiveCsDraft: () => ({ data: null }),
+  useSaveDraftNote: () => ({ mutate: vi.fn(), isPending: false, isSuccess: false, isError: false, error: null }),
+}))
 vi.mock('@/services/queries', () => ({
   useRefreshReferences: () => ({ mutate: vi.fn(), isPending: false }),
   useReferences: () => ({ data: undefined }),
@@ -68,6 +73,12 @@ describe('FirstPassPanel', () => {
     renderPanel()
     expect(screen.getByRole('heading', { level: 2, name: 'What this paper assumes' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Your plan for pass 2' })).toBeTruthy()
+  })
+
+  it('shows the Five Cs draft under its own heading, after the plan', () => {
+    renderPanel()
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings).toEqual(['What this paper assumes', 'Your plan for pass 2', 'Five Cs draft'])
   })
 
   it('has no select-all control', () => {

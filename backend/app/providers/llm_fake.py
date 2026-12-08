@@ -142,6 +142,17 @@ def fake_marks_reply(prompt: str) -> str:
     return "\n".join([*lines, "Junk line"])
 
 
+def fake_five_cs_draft_reply(prompt: str) -> str:
+    """Four Cs citing the first three marks (the Clarity line is the reader's, so it is dropped): three marks kept."""
+    return "\n".join([
+        "Category: A study whose marks describe one approach [M1]",
+        "Context: It builds on the work its marks point to [M2]",
+        "Correctness: Its assumptions look reasonable from the marks [M3]",
+        "Contributions: The approach and its evaluation [M1][M3]",
+        "Clarity: Clear enough [M1]",
+    ])  # fmt: skip
+
+
 def fake_background_reply(prompt: str) -> str:
     """Two concepts (one pointing at [R1], one with no source), one question, and one pointer to [R99] that no
     listed reference answers to: three lines kept, one dropped."""
@@ -301,6 +312,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.manuscripts.section_review import SYSTEM_PROMPT as SECTION_REVIEW_SYSTEM_PROMPT
     from app.core.notes.checks import SYSTEM_PROMPT as CHECK_SYSTEM_PROMPT
     from app.core.notes.evidence_cards import SYSTEM_PROMPT as EVIDENCE_CARD_SYSTEM_PROMPT
+    from app.core.notes.five_cs_draft import SYSTEM_PROMPT as FIVE_CS_DRAFT_SYSTEM
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
     from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
@@ -312,11 +324,10 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     one = lambda reply: lambda prompt: [reply(prompt)]  # noqa: E731
     fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
-        (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)),
+        (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)), (FIVE_CS_DRAFT_SYSTEM, one(fake_five_cs_draft_reply)),
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, one(fake_marks_reply)),
-        (BACKGROUND_SYSTEM, one(fake_background_reply)),
-        (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
+        (BACKGROUND_SYSTEM, one(fake_background_reply)), (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.
         (PAPER_READING_SYSTEM_PROMPT,
          fixed([json.dumps({"status": "found", "answer": "The paper addresses this.", "cites": ["P1"]})])),
@@ -334,5 +345,5 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
         (DRAFT_VERIFY_SYSTEM_PROMPT,
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
-    checks = frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM})
-    return checks, dict(reversed(pairs))
+    return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM,
+                      FIVE_CS_DRAFT_SYSTEM}), dict(reversed(pairs))
