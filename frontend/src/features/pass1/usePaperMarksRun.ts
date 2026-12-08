@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { MarkProgress, PaperMark } from '@/entities'
 import { marksApi } from '@/services/api/marks'
 import { appendRunMark, invalidatePaperMarks, noteRunSection } from '@/services/queries/marks'
-import { REFUSALS, useStreamRun, type StreamRun } from './useStreamRun'
+import { REFUSALS, useStreamRun, type StreamRun } from '@/lib/useStreamRun'
 
 export type MarkRunStatus = 'idle' | 'confirm' | 'running' | 'done' | 'error'
 

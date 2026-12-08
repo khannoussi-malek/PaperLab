@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { readingPlanApi } from '@/services/api/readingPlan'
 import { invalidatePlan } from '@/services/queries/readingPlan'
-import { REFUSALS, useStreamRun } from './useStreamRun'
+import { REFUSALS, useStreamRun } from '@/lib/useStreamRun'
 
 const BACKGROUND_REFUSALS = { ...REFUSALS, needs_full_text: "Background needs the paper's full text." }
 
