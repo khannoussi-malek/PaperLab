@@ -80,3 +80,23 @@ def test_missing_citation_still_found():
     reply = parse_marks(f'Assumption: "{P3}"', [P1, P2, P3])
 
     assert reply.marks == [ParsedMark("assumption", P3, 2)]
+
+
+def test_prompt_v2_leaves_descriptions_and_signposts_unmarked():
+    """The 2026-12-08 eval filed method descriptions, signposts, cited theory and limits as Claims: v2 names each."""
+    from app.core.papers import marks
+
+    assert marks.PROMPT_VERSION == 2
+    system = marks.SYSTEM_PROMPT
+    assert "Leave unmarked" in system
+    assert "We compare X to three baselines" in system  # a method description is none of the four
+    assert "Our paper addresses this gap in three ways." in system  # a signpost
+    assert "a premise taken from earlier work" in system and "a limit the authors acknowledge" in system
+
+
+def test_prompt_v2_template_fills_its_four_fields():
+    from app.core.papers import marks
+
+    filled = marks.PROMPT_TEMPLATE.format(title="T", section="S", role="intro", context="[C1] text")
+    assert "Paper: T" in filled and "Section: S" in filled and "[C1] text" in filled
+    assert "A sentence announcing what the paper" in marks.SYSTEM_PROMPT  # a signpost is not a Question
