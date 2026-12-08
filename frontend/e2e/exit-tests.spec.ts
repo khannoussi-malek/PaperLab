@@ -156,6 +156,7 @@ test('a rebuild check also names an assumption the reader took on without challe
   await expect(line).toContainText('Not challenged')
   await expect(line.locator('.check-cite')).toHaveCount(1)
   await expect(result.locator('.check-line[data-verdict="supported"]')).toBeVisible()
+  await expect(result.locator('.check-dropped')).toContainText("1 line of the reply didn't follow")
 })
 
 test('editing a checked summary marks the check out of date, and checking again clears it', async ({ page, request, paperId, llmName }) => {

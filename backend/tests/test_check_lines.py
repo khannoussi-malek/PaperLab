@@ -247,4 +247,7 @@ def test_the_fake_model_adds_a_not_challenged_line_only_to_a_rebuild_check():
 
     assert fake_check_reply("Check this summary.") == FAKE_CHECK_TOKENS
     rebuild = fake_check_reply("... Then write a Not challenged line for each assumption ...")
-    assert FAKE_REBUILD_LINE in rebuild and rebuild.index(FAKE_REBUILD_LINE) == 3
+    summary_text = "".join(FAKE_CHECK_TOKENS)
+    assert "".join(rebuild) == summary_text.replace("1].\nSupported", "1].\n" + FAKE_REBUILD_LINE + "Supported")
+    kept = parse_check("".join(rebuild), 1, REBUILD)
+    assert [line.verdict for line in kept.lines] == ["missing", "unsupported", "not_challenged", "supported"]

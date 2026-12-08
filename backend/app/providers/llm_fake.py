@@ -65,7 +65,9 @@ FAKE_REBUILD_LINE = "Not challenged: the labels being clean [C1].\n"
 def fake_check_reply(prompt: str) -> list[str]:
     if "Not challenged line" not in prompt:
         return FAKE_CHECK_TOKENS
-    return [*FAKE_CHECK_TOKENS[:3], FAKE_REBUILD_LINE, *FAKE_CHECK_TOKENS[3:]]
+    # token 3 opens with the end of the Unsupported line ("1].\n"): the new line goes after it, not inside it
+    end, newline, rest = FAKE_CHECK_TOKENS[3].partition("\n")
+    return [*FAKE_CHECK_TOKENS[:3], end + newline, FAKE_REBUILD_LINE, rest, *FAKE_CHECK_TOKENS[4:]]
 # The screening suggestion on the fake stack (M31b): an exclude with a reason, as the E2E spec expects.
 FAKE_SCREENING_TOKENS = ["EXCLUDE ", "wrong_study_type\n", "A review, ", "not a primary study."]
 
