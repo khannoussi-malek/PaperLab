@@ -10,6 +10,7 @@ import { useMarksLayer } from './marksLayer'
 import { usePaperMarksRun } from './usePaperMarksRun'
 import { BackgroundSection } from './BackgroundSection'
 import { PlanSection } from './PlanSection'
+import { FiveCsDraftSection } from './FiveCsDraftSection'
 import { canMark, filterMarks, focusRow, groupBySection, nextToCheck, pass1EmptyState, toCheckCount, type MarkFilter } from './pass1'
 
 export type FocusRequest = { id: string; nonce: number }
@@ -151,6 +152,8 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
       <BackgroundSection paperId={paperId} paper={paper} onShowReferences={onShowReferences} />
       <h2 className="pt-2 text-sm font-semibold">Your plan for pass 2</h2>
       <PlanSection paperId={paperId} onShowReferences={onShowReferences} />
+      <h2 className="pt-2 text-sm font-semibold">Five Cs draft</h2>
+      <FiveCsDraftSection paperId={paperId} paper={paper} onJump={onJump} />
     </aside>
   )
 }
