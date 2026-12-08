@@ -29,6 +29,7 @@ from app.models.paper_mark import PaperMark
 from app.models.paper_sources import PaperSources
 from app.models.provenance import WorkspaceBranchState, WorkspaceHitLink
 from app.models.quiz import QuizRound, SectionRead
+from app.models.reading_plan_item import ReadingPlanItem
 from app.models.references import ExternalRef, NoteEmbedding, paper_references
 from app.models.saved_search import SavedSearch
 from app.models.setup import Setup
@@ -78,6 +79,7 @@ __all__ = [
     "NoteKind",
     "Provenance",
     "QuizRound",
+    "ReadingPlanItem",
     "SavedSearch",
     "Skill",
     "Setup",

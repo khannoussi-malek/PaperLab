@@ -8,6 +8,8 @@ import { PaperMarkRow } from './PaperMarkRow'
 import { MARK_SET, markColor } from './markSet'
 import { useMarksLayer } from './marksLayer'
 import { usePaperMarksRun } from './usePaperMarksRun'
+import { BackgroundSection } from './BackgroundSection'
+import { PlanSection } from './PlanSection'
 import { canMark, filterMarks, focusRow, groupBySection, nextToCheck, pass1EmptyState, toCheckCount, type MarkFilter } from './pass1'
 
 export type FocusRequest = { id: string; nonce: number }
@@ -22,6 +24,8 @@ type Props = {
   /** Whether the First pass tab is the one shown (a hidden row can't take focus). */
   active: boolean
   onJump: (mark: PaperMark) => void
+  /** Opens the References tab, from a concept's or a question's reference pointer. */
+  onShowReferences: () => void
 }
 
 const FILTERS: { key: MarkFilter; label: string }[] = [
@@ -32,7 +36,7 @@ const FILTERS: { key: MarkFilter; label: string }[] = [
 const CUT_NOTE = 'This section is long; marks cover its first part.'
 
 /** The reader's First pass tab (spec §2.5): the paper's marks to keep or drop, grouped by section, with the PDF layer switch. */
-export function FirstPassPanel({ paperId, paper, sections, focusRequest, active, onJump }: Props) {
+export function FirstPassPanel({ paperId, paper, sections, focusRequest, active, onJump, onShowReferences }: Props) {
   const marks = usePaperMarks(paperId)
   const patch = usePatchMark(paperId)
   const run = usePaperMarksRun(paperId)
@@ -143,6 +147,10 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
           </section>
         ))}
       </div>
+      <h2 className="pt-2 text-sm font-semibold">What this paper assumes</h2>
+      <BackgroundSection paperId={paperId} paper={paper} onShowReferences={onShowReferences} />
+      <h2 className="pt-2 text-sm font-semibold">Your plan for pass 2</h2>
+      <PlanSection paperId={paperId} onShowReferences={onShowReferences} />
     </aside>
   )
 }

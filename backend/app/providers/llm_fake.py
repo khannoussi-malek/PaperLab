@@ -142,6 +142,17 @@ def fake_marks_reply(prompt: str) -> str:
     return "\n".join([*lines, "Junk line"])
 
 
+def fake_background_reply(prompt: str) -> str:
+    """Two concepts (one pointing at [R1], one with no source), one question, and one pointer to [R99] that no
+    listed reference answers to: three lines kept, one dropped."""
+    return "\n".join([
+        "Assumes: prior work on this topic [R1]",
+        "Assumes: basic probability (no source)",
+        "Ask: What does the method assume about its inputs?",
+        "Assumes: a made-up source [R99]",
+    ])  # fmt: skip
+
+
 def fake_diagram_reply(prompt: str) -> str:
     """One node per double-quoted phrase of the description (else its first three words), left to right with arrows."""
     description = prompt.split("Description:\n", 1)[-1].split("\n\nLibraries you may load:", 1)[0]
@@ -276,10 +287,7 @@ def fake_tokens(system: str, prompt: str) -> list[str]:
 
 
 def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
-    """The checks (never given the notes reply) and each feature's reply; the first pair wins. One line per feature.
-
-    Imported here, not at module level: core.chat → retrieval → embedding → http_embedders → providers.
-    """
+    """The checks (never given the notes reply) and each feature's reply; the first pair wins. Imports are lazy."""
     from app.core.chat.answer_check import SYSTEM_PROMPT as ANSWER_CHECK_SYSTEM_PROMPT
     from app.core.chat.chat import WORKSPACE_SYSTEM_PROMPT
     from app.core.chat.chat_charts import SYSTEM_PROMPT as CHART_SYSTEM_PROMPT
@@ -296,6 +304,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
     from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
+    from app.core.papers.background import SYSTEM_PROMPT as BACKGROUND_SYSTEM
     from app.core.papers.marks import SYSTEM_PROMPT as MARKS_SYSTEM
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
@@ -306,6 +315,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
         (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)),
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, one(fake_marks_reply)),
+        (BACKGROUND_SYSTEM, one(fake_background_reply)),
         (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.
         (PAPER_READING_SYSTEM_PROMPT,
@@ -324,4 +334,5 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
         (DRAFT_VERIFY_SYSTEM_PROMPT,
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
-    return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM}), dict(reversed(pairs))
+    checks = frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM})
+    return checks, dict(reversed(pairs))

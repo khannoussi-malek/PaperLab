@@ -4,6 +4,7 @@ import { useGuidedReading } from '@/lib/guidedGate'
 import { useQuiz, useSaveQuizNote, useSectionReads, useSetSectionRead } from '@/services/queries/quiz'
 import { LoadError } from '@/components/ErrorAlert'
 import { quizEmptyText, quizSections } from './quiz'
+import { QuizPlanBox } from './QuizPlanBox'
 import { QuizSection } from './QuizSection'
 
 type Props = {
@@ -14,10 +15,12 @@ type Props = {
   reader: { sections: Section[] }
   onJumpToChunk: (chunkId: string) => void
   onAskYourOwn: (text: string) => void
+  /** Opens the References tab, from the plan's reference pointers. */
+  onShowReferences: () => void
 }
 
-/** The reader's Quiz tab (spec §3): every section but back matter, ticked as read, each with its questions. */
-export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAskYourOwn }: Props) {
+/** The reader's Quiz tab (spec §3): the pass-2 plan, then every section but back matter, ticked as read, each with its questions. */
+export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAskYourOwn, onShowReferences }: Props) {
   const [guided, setGuided] = useGuidedReading()
   const quiz = useQuiz(paperId)
   const reads = useSectionReads(paperId)
@@ -35,6 +38,7 @@ export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAsk
           <Switch aria-label="Guided reading" checked={guided} onCheckedChange={setGuided} />
         </label>
       </div>
+      <QuizPlanBox paperId={paperId} onAskYourOwn={onAskYourOwn} onShowReferences={onShowReferences} />
       {empty && <p className="text-sm text-muted-foreground">{empty}</p>}
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {!empty && quiz.error && <LoadError message={quiz.error.message} onRetry={() => void quiz.refetch()} />}

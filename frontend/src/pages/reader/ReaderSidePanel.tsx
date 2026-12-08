@@ -129,6 +129,7 @@ export function ReaderSidePanel(props: Props) {
           focusRequest={paperMarks.focusRequest}
           active={tab === 'pass1'}
           onJump={paperMarks.jumpMark}
+          onShowReferences={() => showTab('references')}
         />
       }
       quiz={
@@ -139,6 +140,7 @@ export function ReaderSidePanel(props: Props) {
           reader={lensReader}
           onJumpToChunk={lensReader.jumpToChunk}
           onAskYourOwn={askOwn}
+          onShowReferences={() => showTab('references')}
         />
       }
     />
