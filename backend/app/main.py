@@ -50,6 +50,7 @@ from app.api import manuscripts as manuscripts_api
 from app.api import marks as marks_api
 from app.api import mcp as mcp_api
 from app.api import nuggets as nuggets_api
+from app.api import open_problems as open_problems_api
 from app.api import paper_sources as paper_sources_api
 from app.api import reading_bridge as reading_bridge_api
 from app.api import reading_plan as reading_plan_api
@@ -131,6 +132,7 @@ ROUTERS = (
     five_cs_draft_api.router,
     nuggets_api.router,
     links_draft_api.router,
+    open_problems_api.router,
     briefs.router,
     checks.router,
     reading_bridge_api.router,
