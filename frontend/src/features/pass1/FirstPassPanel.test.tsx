@@ -12,6 +12,14 @@ vi.mock('@/services/queries/marks', () => ({
   usePatchMark: () => ({ mutate: patch }),
 }))
 vi.mock('./usePaperMarksRun', () => ({ usePaperMarksRun: () => run }))
+vi.mock('./useBackgroundRun', () => ({ useBackgroundRun: () => run }))
+vi.mock('@/services/queries', () => ({ useRefreshReferences: () => ({ mutate: vi.fn(), isPending: false }) }))
+vi.mock('@/services/queries/readingPlan', () => ({
+  usePlan: () => ({ data: { items: [], has_references: true } }),
+  usePatchPlanItem: () => ({ mutate: vi.fn() }),
+  useAddQuestion: () => ({ mutate: vi.fn(), error: null, isPending: false }),
+  useDeletePlanItem: () => ({ mutate: vi.fn() }),
+}))
 
 const QUOTE = 'The model reaches ninety percent accuracy on the benchmark.'
 const mark = (over: Partial<PaperMark> = {}): PaperMark => ({
@@ -31,7 +39,7 @@ const PAPER = { has_pdf: true, status: 'ready' } as Paper
 
 function renderPanel(paper: Paper | undefined = PAPER, marks: PaperMark[] = [mark()], onJump = vi.fn()) {
   list.data = { marks, sections: [{ chunk_id: 's1', cut: false }] }
-  return render(<FirstPassPanel paperId="p1" paper={paper} sections={[SECTION]} focusRequest={null} active onJump={onJump} />)
+  return render(<FirstPassPanel paperId="p1" paper={paper} sections={[SECTION]} focusRequest={null} active onJump={onJump} onShowReferences={vi.fn()} />)
 }
 
 beforeEach(() => {
@@ -51,6 +59,12 @@ describe('FirstPassPanel', () => {
     fireEvent.click(within(screen.getByRole('listitem')).getByRole('button', { name: 'Keep' }))
     expect(patch).toHaveBeenCalledTimes(1)
     expect(patch).toHaveBeenCalledWith({ markId: 'm1', body: { state: 'kept' } })
+  })
+
+  it('shows the two plan sections under their headings', () => {
+    renderPanel()
+    expect(screen.getByRole('heading', { level: 2, name: 'What this paper assumes' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Your plan for pass 2' })).toBeTruthy()
   })
 
   it('has no select-all control', () => {
@@ -94,28 +108,28 @@ describe('FirstPassPanel', () => {
   it('focuses a clicked mark once its tab is shown, and again on a second click of the same mark', () => {
     list.data = { marks: [mark()], sections: [{ chunk_id: 's1', cut: false }] }
     const props = { paperId: 'p1', paper: PAPER, sections: [SECTION], onJump: vi.fn() }
-    const view = render(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} active={false} />)
+    const view = render(<FirstPassPanel {...props} onShowReferences={vi.fn()} focusRequest={{ id: 'm1', nonce: 1 }} active={false} />)
     const row = view.container.querySelector<HTMLElement>('li[data-mark-id="m1"]')!
     expect(document.activeElement).not.toBe(row)
 
-    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} active />)
+    view.rerender(<FirstPassPanel {...props} onShowReferences={vi.fn()} focusRequest={{ id: 'm1', nonce: 1 }} active />)
     expect(document.activeElement).toBe(row)
 
     row.blur()
-    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} active />)
+    view.rerender(<FirstPassPanel {...props} onShowReferences={vi.fn()} focusRequest={{ id: 'm1', nonce: 1 }} active />)
     expect(document.activeElement).not.toBe(row) // a re-render alone doesn't steal focus back
-    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 2 }} active />)
+    view.rerender(<FirstPassPanel {...props} onShowReferences={vi.fn()} focusRequest={{ id: 'm1', nonce: 2 }} active />)
     expect(document.activeElement).toBe(row)
   })
 
   it('a clicked mark hidden by the filter shows all marks again, so its row can take focus', () => {
     list.data = { marks: [mark({ state: 'kept' })], sections: [{ chunk_id: 's1', cut: false }] }
     const props = { paperId: 'p1', paper: PAPER, sections: [SECTION], onJump: vi.fn(), active: true }
-    const view = render(<FirstPassPanel {...props} focusRequest={null} />)
+    const view = render(<FirstPassPanel {...props} onShowReferences={vi.fn()} focusRequest={null} />)
     fireEvent.click(screen.getByRole('button', { name: 'To check' }))
     expect(view.container.querySelector('li[data-mark-id="m1"]')).toBeNull()
 
-    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} />)
+    view.rerender(<FirstPassPanel {...props} onShowReferences={vi.fn()} focusRequest={{ id: 'm1', nonce: 1 }} />)
     expect(document.activeElement).toBe(view.container.querySelector('li[data-mark-id="m1"]'))
   })
 })
