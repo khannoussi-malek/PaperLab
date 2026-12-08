@@ -92,6 +92,13 @@ def fake_links_reply(prompt: str) -> str:
     return agrees + "Contradicts: a link with no quotes\n"
 
 
+def fake_problems_reply(prompt: str) -> str:
+    """The open-problems draft on the fake stack (M83): one kept question citing the first two inputs, one dropped."""
+    cites = "".join(f"[{tag}]" for tag in ("N1", "M1", "R1", "L1") if f"\n[{tag}] " in prompt)[:8]
+    kept = f"Open problem: does this hold beyond the setting the paper tested? {cites}\n"
+    return kept + "Open problem: a question with no citation\n"
+
+
 # The screening suggestion on the fake stack (M31b): an exclude with a reason, as the E2E spec expects.
 FAKE_SCREENING_TOKENS = ["EXCLUDE ", "wrong_study_type\n", "A review, ", "not a primary study."]
 
@@ -358,6 +365,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.nuggets import SYSTEM_PROMPT as NUGGETS_SYSTEM
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
+    from app.core.notes.open_problems import SYSTEM_PROMPT as PROBLEMS_SYSTEM
     from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
     from app.core.papers.background import SYSTEM_PROMPT as BACKGROUND_SYSTEM
     from app.core.papers.links_draft import SYSTEM_PROMPT as LINKS_SYSTEM
@@ -374,7 +382,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
          _fixed([json.dumps({"status": "found", "answer": "The paper addresses this.", "cites": ["P1"]})])),
         (NOTE_SUGGESTIONS_SYSTEM_PROMPT, _fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)), (LINKS_SYSTEM, _one(fake_links_reply)),
         (SCREENING_SYSTEM_PROMPT, _fixed(FAKE_SCREENING_TOKENS)), (NUGGETS_SYSTEM, _fixed(FAKE_NUGGETS_TOKENS)),
-        (SCREENING_SYSTEM_PROMPT_V2, _one(fake_screening_reply)),
+        (SCREENING_SYSTEM_PROMPT_V2, _one(fake_screening_reply)), (PROBLEMS_SYSTEM, _one(fake_problems_reply)),
         (EVIDENCE_CARD_SYSTEM_PROMPT, _one(fake_evidence_card_reply)),
         (ANSWER_CHECK_SYSTEM_PROMPT, _one(fake_claim_check_reply)),  # the claim check's reply shape (M34)
         (CLAIM_CHECK_SYSTEM_PROMPT, _one(fake_claim_check_reply)),
@@ -387,4 +395,4 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
          _fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
     return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM,
-                      FIVE_CS_DRAFT_SYSTEM, NUGGETS_SYSTEM, LINKS_SYSTEM}), dict(reversed(pairs))
+                      FIVE_CS_DRAFT_SYSTEM, NUGGETS_SYSTEM, LINKS_SYSTEM, PROBLEMS_SYSTEM}), dict(reversed(pairs))
