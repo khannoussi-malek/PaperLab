@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.chat.chat import Prepared, chunk_sources, cut_to_budget
 from app.core.chat.chat_context import format_context
 from app.core.papers import sections
-from app.core.papers.background_rules import BackgroundFilter, ParsedItem
+from app.core.papers.background_rules import BackgroundFilter, ParsedItem, ref_label
 from app.core.papers.papers import get_paper
 from app.core.platform import prompts
 from app.domain.errors import Conflict
@@ -19,7 +19,7 @@ from app.models import Chunk, ExternalRef, LLMOutput, PaperStatus, ReadingPlanIt
 from app.models.references import paper_references
 from app.providers.base import LLM
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 OUTPUT_KIND = "background"
 SYSTEM_PROMPT, PROMPT_TEMPLATE = prompts.load("background", PROMPT_VERSION).split("\n<!-- prompt -->\n")
 MAX_REFS = 80
@@ -32,7 +32,7 @@ FALLBACK_SECTIONS = 3
 class PreparedBackground:
     prepared: Prepared
     paper_id: uuid.UUID
-    ref_ids: list[uuid.UUID]  # ref_ids[k - 1] is [Rk]
+    ref_ids: list[uuid.UUID]  # ref_ids[k - 1] is labelled ref_label(k)
     passages: list[str]
 
 
@@ -63,7 +63,7 @@ async def _refs(session: AsyncSession, paper_id: uuid.UUID) -> list[ExternalRef]
 
 def _ref_line(k: int, ref: ExternalRef) -> str:
     author = ref.authors[0] if ref.authors else "unknown author"
-    return f"[R{k}] {ref.title} ({author}, {ref.year or 'n.d.'})"
+    return f"[{ref_label(k)}] {ref.title} ({author}, {ref.year or 'n.d.'})"
 
 
 async def _passage_chunks(session: AsyncSession, paper_id: uuid.UUID):
@@ -101,7 +101,7 @@ async def prepare_background(session: AsyncSession, paper_id: uuid.UUID) -> Prep
 def _line(item: ParsedItem) -> str:
     if item.kind == "question":
         return f"Ask: {item.text}"
-    pointer = "(no source)" if item.ref is None else f"[R{item.ref}]"
+    pointer = "(no source)" if item.ref is None else f"[{ref_label(item.ref)}]"
     return f"Assumes: {item.text} {pointer}"
 
 

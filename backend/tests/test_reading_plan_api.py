@@ -45,7 +45,7 @@ async def test_background_run_streams_kept_lines_and_saves(client, session, fake
     names = [name for name, _ in events]
     assert names[0] == "sources" and names[-1] == "done"
     tokens = "".join(data["text"] for name, data in events if name == "token")
-    assert "[R99]" not in tokens and CONCEPT in tokens
+    assert "[ZZ]" not in tokens and CONCEPT in tokens
     assert events[-1][1]["output_id"]
     body = await plan(client, paper.id)
     kinds = [i["kind"] for i in body["items"]]

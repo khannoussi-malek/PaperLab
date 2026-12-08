@@ -2,7 +2,7 @@ import { expect, openReader, test } from './fixtures'
 
 const QUESTION = 'What does the method assume about its inputs?'
 
-// The fake model lists "prior work on this topic [R1]", "basic probability (no source)" and one question; the fake
+// The fake model lists "prior work on this topic [A]", "basic probability (no source)" and one question; the fake
 // discovery provider gives the fixture paper three cited references (see references.spec.ts). The paper is uploaded
 // for this test and deleted after it, and its plan items go with it.
 test('background points to the paper’s own references; a look-up and a kept question show in the Quiz tab', async ({ page, paperId }) => {

@@ -154,13 +154,13 @@ def fake_five_cs_draft_reply(prompt: str) -> str:
 
 
 def fake_background_reply(prompt: str) -> str:
-    """Two concepts (one pointing at [R1], one with no source), one question, and one pointer to [R99] that no
+    """Two concepts (one pointing at [A], one with no source), one question, and one pointer to [ZZ] that no
     listed reference answers to: three lines kept, one dropped."""
     return "\n".join([
-        "Assumes: prior work on this topic [R1]",
+        "Assumes: prior work on this topic [A]",
         "Assumes: basic probability (no source)",
         "Ask: What does the method assume about its inputs?",
-        "Assumes: a made-up source [R99]",
+        "Assumes: a made-up source [ZZ]",
     ])  # fmt: skip
 
 
