@@ -20,7 +20,7 @@ import httpx
 
 QUESTION_TARGET = 14  # of 18: answerable, no answer inside, and deeper than the round before
 QUOTE_TARGET = 0.8
-PARTIAL_TARGET = 5  # of 6 partial answers with at least one Missed line
+PARTIAL_TARGET = (5, 6)  # share of partial answers with at least one Missed line (3 papers x 3 sections = 9 partials)
 
 
 @dataclass(frozen=True)
@@ -73,13 +73,15 @@ def summarise(rows: list[dict]) -> str:
     t = totals(rows)
     # A dropped line may not have been a quoted one, so this share is a lower bound on the quote keep rate.
     share = t.quotes_kept / t.quoted_or_dropped if t.quoted_or_dropped else 0.0
+    num, den = PARTIAL_TARGET
+    partials_met = t.partials > 0 and t.partials_with_missed * den >= num * t.partials
     lines += [
         "",
         f"- Questions passing all three: {t.questions_pass}/{t.questions} "
         f"(target ≥ {QUESTION_TARGET}/18: {_met(t.questions_pass >= QUESTION_TARGET)})",
         f"- Quoted lines kept, lower bound: {share:.2f} (target ≥ {QUOTE_TARGET}: {_met(share >= QUOTE_TARGET)})",
         f"- Partial answers with a Missed line: {t.partials_with_missed}/{t.partials} "
-        f"(target ≥ {PARTIAL_TARGET}/6: {_met(t.partials_with_missed >= PARTIAL_TARGET)})",
+        f"(target ≥ 5/6 of them: {_met(partials_met)})",
     ]
     return "\n".join(lines) + "\n"
 
