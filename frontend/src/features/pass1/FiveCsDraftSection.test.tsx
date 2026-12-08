@@ -61,14 +61,14 @@ describe('FiveCsDraftSection', () => {
     expect(screen.getByText('A question about recurrence.')).toBeTruthy()
     expect(screen.getByText('Clarity')).toBeTruthy()
     expect(screen.getByText('yours: how did it read?')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Show mark 3' }))
+    fireEvent.click(screen.getByRole('button', { name: '[M3] Show mark' }))
     expect(onJump).toHaveBeenCalledWith(THREE[2])
   })
 
   it('a cited mark that is no longer kept has its button disabled', () => {
     marks.data = { marks: [mark('m1'), mark('m2', 'suggested'), mark('m3')], sections: [] }
     renderSection()
-    expect((screen.getByRole('button', { name: 'Show mark 2' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '[M2] Show mark' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('Save is disabled until a line is kept, then sends only the kept Cs', () => {
@@ -89,12 +89,27 @@ describe('FiveCsDraftSection', () => {
     expect(screen.getByRole('status').textContent).toBe('Saved as a five Cs note.')
   })
 
-  it('a stale draft disables Save and says so', () => {
-    draft.data = { ...DRAFT, stale: true }
+  it('a kept line whose cited mark is no longer kept disables Save and says so', () => {
+    marks.data = { marks: [mark('m1', 'dropped'), mark('m2'), mark('m3')], sections: [] }
     renderSection()
     fireEvent.click(keepButton('Category'))
     expect(screen.getByRole('button', { name: 'Save kept lines as a five Cs note' }).hasAttribute('disabled')).toBe(true)
     expect(screen.getByText('Some marks this draft rests on have changed. Draft again.')).toBeTruthy()
+  })
+
+  it('a changed mark cited only by an unkept line does not block the kept ones', () => {
+    marks.data = { marks: [mark('m1'), mark('m2', 'dropped'), mark('m3')], sections: [] }
+    draft.data = { ...DRAFT, stale: true } // the server's flag covers every line; only kept lines count
+    renderSection()
+    fireEvent.click(keepButton('Category'))
+    expect(screen.getByRole('button', { name: 'Save kept lines as a five Cs note' }).hasAttribute('disabled')).toBe(false)
+    expect(screen.queryByText('Some marks this draft rests on have changed. Draft again.')).toBeNull()
+  })
+
+  it('a draft with no kept line says so', () => {
+    draft.data = { ...DRAFT, lines: [] }
+    renderSection()
+    expect(screen.getByText('The model drafted no line the rules keep. Draft again.')).toBeTruthy()
   })
 
   it('a save refused as draft_stale shows the same line', () => {

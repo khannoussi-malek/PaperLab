@@ -27,7 +27,7 @@ test('a five Cs draft from kept marks: a citation flashes its mark, kept lines s
   await expect(panel.getByText('yours: how did it read?')).toBeVisible()
 
   // The check: a citation shows the mark it rests on.
-  await panel.getByRole('button', { name: 'Show mark 1' }).first().click()
+  await panel.getByRole('button', { name: '[M1] Show mark' }).first().click()
   await expect(page.locator('.pdf-page .chunk-flash').first()).toBeInViewport()
 
   const save = panel.getByRole('button', { name: 'Save kept lines as a five Cs note' })

@@ -119,3 +119,13 @@ async def test_save_note_stale_and_unknown(client, session, fake_llm):
     assert (stale.status_code, stale.json()["detail"]) == (409, "draft_stale")
     assert (await client.get(draft_url(paper.id))).json()["stale"] is True
     assert wrong_paper.status_code == 404
+
+
+async def test_a_mark_cited_only_by_an_unkept_line_does_not_block_the_save(client, session, fake_llm):
+    paper, _, kept = await three_kept(session)
+    output_id = await run_draft(client, paper.id)
+    await marks.decide(session, kept[1].id, "dropped", None)  # [M2]: cited by Context only
+
+    saved = await client.post(note_url(paper.id, output_id), json={"keep": ["category"]})
+
+    assert saved.status_code == 201

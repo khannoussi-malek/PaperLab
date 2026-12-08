@@ -180,3 +180,17 @@ async def test_draft_is_stale_once_its_marks_are_gone(session):
     with pytest.raises(Conflict, match="^draft_stale$"):
         await five_cs_draft.save_draft_note(session, paper.id, output_id, ["category"])
     assert (await session.scalars(select(PaperMark))).all() == []
+
+
+async def test_over_forty_kept_marks_still_reach_the_last_section(session):
+    paper, chunks = await paper_with_headings(session, HEADINGS, texts=TEXTS)
+    for i in range(42):
+        await add_mark(session, paper, chunks[1], f"Intro claim number {i} about recall and memory.")
+    await add_mark(session, paper, chunks[2], "The method keeps one memory bank per reader.")
+    late = await add_mark(session, paper, chunks[3], "Results show recall stays stable at length.")
+
+    prep = await five_cs_draft.prepare_draft(session, paper.id)
+
+    assert len(prep.mark_ids) == 40 and late.id in prep.mark_ids
+    assert "[M40]" in prep.prepared.prompt and "[M41]" not in prep.prepared.prompt
+    assert late.quote in prep.prepared.prompt
