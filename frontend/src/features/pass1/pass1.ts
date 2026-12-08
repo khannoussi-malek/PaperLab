@@ -1,12 +1,18 @@
 import type { Paper, PaperMark, Section } from '@/entities'
 
-/** Why the First pass tab has no marks to show, or null. Shown only while there are none. */
+/** Why the First pass tab has no marks to show (or what marks are, before the first run), or null once marks exist. */
 export function pass1EmptyState(paper: Pick<Paper, 'has_pdf' | 'status'> | undefined, marksCount: number): string | null {
   if (marksCount > 0) return null
   if (paper?.has_pdf === false) return "Marks need the paper's full text."
   if (paper?.status === 'embedding') return 'This paper is still processing.'
-  return null
+  return MARKS_INTRO
 }
+
+export const MARKS_INTRO =
+  "Marks point out the paper's research question, claims, evidence and assumptions, sentence by sentence. Keep or drop each one as you check it."
+
+/** Whether a marks run can start: the paper has its full text and is ready. */
+export const canMark = (paper: Pick<Paper, 'has_pdf' | 'status'> | undefined): boolean => paper?.has_pdf === true && paper.status === 'ready'
 
 export const toCheckCount = (marks: PaperMark[]): number => marks.filter((mark) => mark.state === 'suggested').length
 

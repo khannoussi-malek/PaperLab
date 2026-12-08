@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaperMark } from '@/entities'
-import { nextToCheck, pass1EmptyState, toCheckCount } from './pass1'
+import { MARKS_INTRO, canMark, nextToCheck, pass1EmptyState, toCheckCount } from './pass1'
 
 const mark = (id: string, state: PaperMark['state'] = 'suggested'): PaperMark => ({
   id,
@@ -21,9 +21,17 @@ describe('pass1EmptyState', () => {
   it('waits while the paper is still processing', () => {
     expect(pass1EmptyState({ has_pdf: true, status: 'embedding' } as never, 0)).toBe('This paper is still processing.')
   })
-  it('has nothing to say once it can run, or once marks exist', () => {
-    expect(pass1EmptyState({ has_pdf: true, status: 'ready' } as never, 0)).toBeNull()
+  it('says what marks are before the first run', () => {
+    expect(pass1EmptyState({ has_pdf: true, status: 'ready' } as never, 0)).toBe(MARKS_INTRO)
+  })
+  it('has nothing to say once marks exist', () => {
     expect(pass1EmptyState({ has_pdf: false, status: 'ready' } as never, 3)).toBeNull()
+  })
+  it('lets the run start only when the paper can be marked', () => {
+    expect(canMark({ has_pdf: true, status: 'ready' } as never)).toBe(true)
+    expect(canMark({ has_pdf: false, status: 'ready' } as never)).toBe(false)
+    expect(canMark({ has_pdf: true, status: 'embedding' } as never)).toBe(false)
+    expect(canMark(undefined)).toBe(false)
   })
 })
 

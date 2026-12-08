@@ -8,7 +8,7 @@ import { PaperMarkRow } from './PaperMarkRow'
 import { MARK_SET, markColor } from './markSet'
 import { useMarksLayer } from './marksLayer'
 import { usePaperMarksRun } from './usePaperMarksRun'
-import { filterMarks, focusRow, groupBySection, nextToCheck, pass1EmptyState, toCheckCount, type MarkFilter } from './pass1'
+import { canMark, filterMarks, focusRow, groupBySection, nextToCheck, pass1EmptyState, toCheckCount, type MarkFilter } from './pass1'
 
 type Props = {
   paperId: string
@@ -56,7 +56,7 @@ export function FirstPassPanel({ paperId, paper, sections, focusMarkId, onJump }
         <p className="text-sm text-muted-foreground">
           Marks · {toCheckCount(all)} to check · {all.filter((m) => m.state === 'kept').length} kept
         </p>
-        <Button size="sm" disabled={run.status === 'running'} onClick={() => void run.start()}>
+        <Button size="sm" disabled={run.status === 'running' || !canMark(paper)} onClick={() => void run.start()}>
           {all.length > 0 ? 'Mark again' : 'Mark this paper'}
         </Button>
       </div>
