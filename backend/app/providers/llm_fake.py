@@ -370,11 +370,9 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, _one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, _fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, _one(fake_marks_reply)),
         (BACKGROUND_SYSTEM, _one(fake_background_reply)), (EACH_PAPER_SYSTEM, _fixed(FAKE_WORKSPACE_TOKENS)),
-        (LINKS_SYSTEM, _one(fake_links_reply)),
-        # M8.5: every paper covers it, from its first passage.
-        (PAPER_READING_SYSTEM_PROMPT,
+        (PAPER_READING_SYSTEM_PROMPT,  # M8.5: every paper covers it, from its first passage.
          _fixed([json.dumps({"status": "found", "answer": "The paper addresses this.", "cites": ["P1"]})])),
-        (NOTE_SUGGESTIONS_SYSTEM_PROMPT, _fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)),
+        (NOTE_SUGGESTIONS_SYSTEM_PROMPT, _fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)), (LINKS_SYSTEM, _one(fake_links_reply)),
         (SCREENING_SYSTEM_PROMPT, _fixed(FAKE_SCREENING_TOKENS)), (NUGGETS_SYSTEM, _fixed(FAKE_NUGGETS_TOKENS)),
         (SCREENING_SYSTEM_PROMPT_V2, _one(fake_screening_reply)),
         (EVIDENCE_CARD_SYSTEM_PROMPT, _one(fake_evidence_card_reply)),
