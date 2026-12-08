@@ -73,6 +73,7 @@ describe('pointerOf', () => {
 describe('refLabel', () => {
   it('is the first author surname and the year', () => {
     expect(refLabel(ref())).toBe('Vaswani 2017')
+    expect(refLabel(ref({ first_author: '  ' }))).toBe('Attention Is All You Need 2017')
   })
 
   it('omits the year when there is none', () => {

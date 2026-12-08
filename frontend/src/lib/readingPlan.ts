@@ -25,7 +25,7 @@ export type Pointer =
 /** "Vaswani 2017" for a reference: the first author's last name, then the year when known; the title stands in for no author. */
 export function refLabel(ref: Pick<PlanRef, 'title' | 'year' | 'first_author'>): string {
   const words = ref.first_author?.trim().split(/\s+/) ?? []
-  const who = words.at(-1) ?? ref.title
+  const who = words.at(-1) || ref.title
   return ref.year === null ? who : `${who} ${ref.year}`
 }
 

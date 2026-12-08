@@ -40,7 +40,13 @@ export function QuizPlanBox({ paperId, onAskYourOwn, onShowReferences }: Props) 
             <li key={item.id} className="flex items-center gap-2">
               <Checkbox aria-label={`Done: ${item.text}`} checked={false} onCheckedChange={() => tick(item.id)} />
               <span className="flex-1">{item.text}</span>
-              <Button variant="ghost" size="sm" className="h-auto p-0 text-xs" onClick={() => onAskYourOwn(item.text)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-auto p-0 text-xs"
+                aria-label={`Ask: ${item.text}`}
+                onClick={() => onAskYourOwn(item.text)}
+              >
                 Ask ↗
               </Button>
             </li>

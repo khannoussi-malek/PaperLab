@@ -1,17 +1,11 @@
-import type { APIRequestContext } from '@playwright/test'
 import { expect, openReader, test } from './fixtures'
 
 const QUESTION = 'What does the method assume about its inputs?'
 
-async function clearPlan(request: APIRequestContext, paperId: string) {
-  const plan = await (await request.get(`/api/papers/${paperId}/plan`)).json()
-  for (const item of plan.items as { id: string }[]) await request.delete(`/api/plan/${item.id}`)
-}
-
 // The fake model lists "prior work on this topic [R1]", "basic probability (no source)" and one question; the fake
-// discovery provider gives the fixture paper three cited references (see references.spec.ts).
-test('background points to the paper’s own references; a look-up and a kept question show in the Quiz tab', async ({ page, request, paperId }) => {
-  await clearPlan(request, paperId)
+// discovery provider gives the fixture paper three cited references (see references.spec.ts). The paper is uploaded
+// for this test and deleted after it, and its plan items go with it.
+test('background points to the paper’s own references; a look-up and a kept question show in the Quiz tab', async ({ page, paperId }) => {
   await openReader(page, paperId)
   await page.getByRole('tab', { name: 'First pass' }).click()
   const panel = page.getByRole('complementary', { name: 'First pass' })
@@ -31,14 +25,12 @@ test('background points to the paper’s own references; a look-up and a kept qu
   await lookUp.click()
   await expect(lookUp).toBeChecked()
 
-  const suggested = panel.getByRole('listitem').filter({ hasText: QUESTION })
-  await suggested.getByRole('button', { name: 'Keep', exact: true }).click()
+  await panel.getByRole('button', { name: `Keep: ${QUESTION}` }).click()
 
   await page.getByRole('tab', { name: 'Quiz' }).click()
   const quiz = page.getByRole('complementary', { name: 'Quiz' })
   await expect(quiz.getByText('Your plan · 1 look-up · 1 question')).toBeVisible()
-  await quiz.getByRole('button', { name: 'Ask ↗' }).click()
+  await quiz.getByRole('button', { name: `Ask: ${QUESTION}` }).click()
   await expect(page.getByRole('textbox', { name: 'Question' })).toHaveValue(QUESTION)
 
-  await clearPlan(request, paperId)
 })

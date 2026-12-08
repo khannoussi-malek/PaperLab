@@ -67,10 +67,15 @@ export function PlanSection({ paperId, onShowReferences }: Props) {
             <li key={item.id} className="flex items-center justify-between gap-2">
               <span>{item.text}</span>
               <span className="flex shrink-0 gap-1">
-                <Button size="sm" variant="outline" onClick={() => patch.mutate({ itemId: item.id, body: { state: 'kept' } })}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Keep: ${item.text}`}
+                  onClick={() => patch.mutate({ itemId: item.id, body: { state: 'kept' } })}
+                >
                   Keep
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => remove.mutate(item.id)}>
+                <Button size="sm" variant="ghost" aria-label={`Drop: ${item.text}`} onClick={() => remove.mutate(item.id)}>
                   Drop
                 </Button>
               </span>

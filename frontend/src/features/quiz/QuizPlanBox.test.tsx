@@ -68,7 +68,7 @@ describe('QuizPlanBox', () => {
   it('Ask ↗ passes the question text unchanged', () => {
     setItems([question({ text: '  Why use softmax?  ' })])
     const { onAskYourOwn } = renderBox()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask ↗' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask: Why use softmax?' }))
     expect(onAskYourOwn).toHaveBeenCalledWith('  Why use softmax?  ')
   })
 

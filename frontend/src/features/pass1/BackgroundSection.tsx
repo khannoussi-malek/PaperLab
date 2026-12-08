@@ -70,6 +70,7 @@ export function BackgroundSection({ paperId, paper, onShowReferences }: Props) {
           </Button>
         </div>
       )}
+      {refresh.error && <p role="alert" className="text-sm text-destructive">References couldn&apos;t be fetched. Try again.</p>}
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
           <li key={item.id} className="flex flex-col gap-1 text-sm">

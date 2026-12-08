@@ -10,6 +10,7 @@ const patch = vi.fn()
 const remove = vi.fn()
 const addQuestion = { mutate: vi.fn(), error: null as Error | null, isPending: false }
 const refresh = vi.fn()
+const refreshState = { isPending: false, error: null as Error | null }
 const refs: { data: { state: string; rows: unknown[] } | undefined } = { data: undefined }
 const planData: { data: Plan | undefined } = { data: undefined }
 const run = { status: 'idle', host: null, problem: null, start: vi.fn(), confirm: vi.fn(), stop: vi.fn() }
@@ -21,7 +22,7 @@ vi.mock('@/services/queries/readingPlan', () => ({
   useDeletePlanItem: () => ({ mutate: remove }),
 }))
 vi.mock('@/services/queries', () => ({
-  useRefreshReferences: () => ({ mutate: refresh, isPending: false }),
+  useRefreshReferences: () => ({ mutate: refresh, ...refreshState }),
   useReferences: () => refs,
 }))
 vi.mock('./useBackgroundRun', () => ({ useBackgroundRun: () => run }))
@@ -52,6 +53,7 @@ beforeEach(() => {
   addQuestion.error = null
   run.status = 'idle'
   refs.data = undefined
+  refreshState.error = null
   setPlan([])
 })
 
@@ -62,6 +64,13 @@ describe('BackgroundSection', () => {
     expect(screen.getByText("Pointers come from the paper's reference list.")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Fetch references' }))
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failed Fetch references says so', () => {
+    setPlan([], false)
+    refreshState.error = new Error('boom')
+    render(<BackgroundSection paperId="p1" paper={PAPER} onShowReferences={vi.fn()} />)
+    expect(screen.getByRole('alert').textContent).toBe("References couldn't be fetched. Try again.")
   })
 
   it('while the references are fetching, says so; once some land, the line goes', () => {
@@ -102,9 +111,9 @@ describe('PlanSection', () => {
   it('a suggested question: Keep sends state kept, Drop deletes', () => {
     setPlan([question()])
     render(<PlanSection paperId="p1" onShowReferences={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep: Why use softmax?' }))
     expect(patch).toHaveBeenCalledWith({ itemId: 'q1', body: { state: 'kept' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Drop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Drop: Why use softmax?' }))
     expect(remove).toHaveBeenCalledWith('q1')
   })
 
