@@ -31,4 +31,12 @@ def test_quiz_eval_table():
     assert "| 3 | key_idea | Why? | yes | yes | no | 2 |" in report
     assert "Questions passing all three: 2/4 (target ≥ 14/18: **not met**)" in report
     assert "Quoted lines kept, lower bound: 0.88 (target ≥ 0.8: met)" in report
-    assert "Partial answers with a Missed line: 1/2 (target ≥ 5/6: **not met**)" in report
+    assert "Partial answers with a Missed line: 1/2 (target ≥ 5/6 of them: **not met**)" in report
+
+
+def test_partial_target_is_a_share():
+    """The design gives 9 partials (3 papers x 3 sections), not 6: 5 of 9 must not pass a 5-of-6 bar."""
+    rows = [row(partial=True, missed_lines=int(i < 5)) for i in range(9)]
+    assert "Partial answers with a Missed line: 5/9 (target ≥ 5/6 of them: **not met**)" in quiz_eval.summarise(rows)
+    rows = [row(partial=True, missed_lines=int(i < 8)) for i in range(9)]
+    assert "Partial answers with a Missed line: 8/9 (target ≥ 5/6 of them: met)" in quiz_eval.summarise(rows)
