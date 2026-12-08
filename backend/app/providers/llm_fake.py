@@ -94,7 +94,7 @@ def fake_links_reply(prompt: str) -> str:
 
 def fake_problems_reply(prompt: str) -> str:
     """The open-problems draft on the fake stack (M83): one kept question citing the first two inputs, one dropped."""
-    cites = "".join(f"[{tag}]" for tag in ("N1", "M1", "R1", "L1") if f"\n[{tag}] " in prompt)[:8]
+    cites = "".join([f"[{tag}]" for tag in ("N1", "M1", "R1", "L1") if f"\n[{tag}] " in prompt][:2])
     kept = f"Open problem: does this hold beyond the setting the paper tested? {cites}\n"
     return kept + "Open problem: a question with no citation\n"
 

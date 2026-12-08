@@ -248,7 +248,9 @@ async def keep_problem(session: AsyncSession, paper_id: uuid.UUID, output_id: uu
         await session.flush()
     except IntegrityError:  # a second Keep of the same line won the race
         await session.rollback()
-        return (await _with_anchors(session, [await _existing(session, output_id, index)]))[0]
+        if (existing := await _existing(session, output_id, index)) is None:
+            raise  # some other failure: say what it was
+        return (await _with_anchors(session, [existing]))[0]
     await _link(session, note.id, [paper_id])
     if spots := await _spots(session, paper_id, inputs, line["cites"]):
         await session.execute(insert(note_anchors), [{"note_id": note.id, **spot} for spot in spots])

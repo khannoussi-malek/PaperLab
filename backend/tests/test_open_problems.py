@@ -9,7 +9,7 @@ from test_nuggets import CLAIM, suggest
 
 from app.core.notes import nuggets, open_problems
 from app.core.notes.notes import _link
-from app.domain.errors import Conflict
+from app.domain.errors import Conflict, NotFound
 from app.models import LLMOutput, Note, NoteKind, Paper, PaperLink, PaperMark, Provenance
 from app.providers.llm_fake import FakeLLM
 
@@ -122,6 +122,41 @@ async def test_keep_after_the_cited_mark_is_gone_keeps_the_anchors_that_remain(s
     view = await open_problems.keep_problem(session, paper.id, output_id, 0)
 
     assert [a.page for a in view.anchors] == [nugget.anchors[0].page]
+
+
+async def test_keep_after_the_cited_nugget_is_gone_keeps_its_from_line_and_the_mark_spot(session):
+    paper, nugget, assumption = await with_nugget_and_assumption(session)
+    output_id, _ = await draft(session, paper)
+    await session.execute(delete(Note).where(Note.id == nugget.id))
+    await session.commit()
+
+    view = await open_problems.keep_problem(session, paper.id, output_id, 0)
+
+    assert view.body == f"{QUESTION}\nFrom: {CLAIM}"  # the draft holds the nugget's text
+    assert [a.page for a in view.anchors] == [assumption.page]
+
+
+async def test_a_mark_on_the_nuggets_own_spot_makes_one_anchor(session):
+    paper, chunks, kept = await three_kept(session)
+    await kept_nugget(session, paper)
+    await add_mark(session, paper, chunks[1], ASSUMPTION, category="assumption")  # the Claim mark's chunk and box
+    output_id, _ = await draft(session, paper)
+
+    view = await open_problems.keep_problem(session, paper.id, output_id, 0)
+
+    assert [a.page for a in view.anchors] == [kept[0].page]
+
+
+async def test_prepare_refuses_a_paper_not_ready_and_keep_refuses_another_papers_draft(session):
+    paper, _, _ = await with_nugget_and_assumption(session)
+    output_id, _ = await draft(session, paper)
+    other, _, _ = await three_kept(session)
+    with pytest.raises(NotFound, match="draft_not_found"):
+        await open_problems.keep_problem(session, other.id, output_id, 0)
+    paper.status = "embedding"
+    await session.commit()
+    with pytest.raises(Conflict, match="paper_not_ready"):
+        await open_problems.prepare_problems(session, paper.id)
 
 
 async def test_drop_hides_a_line_a_later_keep_wins_and_a_kept_line_cannot_be_dropped(session):
