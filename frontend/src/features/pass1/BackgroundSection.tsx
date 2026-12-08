@@ -2,7 +2,7 @@ import type { Paper, PlanMark } from '@/entities'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { useRefreshReferences } from '@/services/queries'
+import { useReferences, useRefreshReferences } from '@/services/queries'
 import { usePatchPlanItem, usePlan } from '@/services/queries/readingPlan'
 import { canMark } from './pass1'
 import { PointerLink } from '@/components/PointerLink'
@@ -25,6 +25,11 @@ export function BackgroundSection({ paperId, paper, onShowReferences }: Props) {
   const plan = usePlan(paperId)
   const patch = usePatchPlanItem(paperId)
   const refresh = useRefreshReferences(paperId)
+  // The plan's flag is read once; while it says none, the cited list polls through a fetch, and its rows clear the line.
+  const noRefs = plan.data?.has_references === false
+  const refs = useReferences(paperId, 'cites', noRefs)
+  const fetching = refresh.isPending || refs.data?.state === 'fetching'
+  const showFetch = noRefs && !refs.data?.rows.length
   const run = useBackgroundRun(paperId)
   const items = (plan.data?.items ?? []).filter((item) => item.kind === 'background')
   return (
@@ -57,11 +62,11 @@ export function BackgroundSection({ paperId, paper, onShowReferences }: Props) {
         </div>
       )}
       {run.status === 'error' && run.problem && <p role="alert" className="text-sm text-destructive">{run.problem}</p>}
-      {plan.data?.has_references === false && (
+      {showFetch && (
         <div className="flex items-center justify-between gap-2 text-sm">
           <span className="text-muted-foreground">Pointers come from the paper&apos;s reference list.</span>
-          <Button size="sm" variant="outline" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
-            Fetch references
+          <Button size="sm" variant="outline" disabled={fetching} onClick={() => refresh.mutate()}>
+            {fetching ? 'Fetching references…' : 'Fetch references'}
           </Button>
         </div>
       )}

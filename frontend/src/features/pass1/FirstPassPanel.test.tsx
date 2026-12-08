@@ -13,7 +13,10 @@ vi.mock('@/services/queries/marks', () => ({
 }))
 vi.mock('./usePaperMarksRun', () => ({ usePaperMarksRun: () => run }))
 vi.mock('./useBackgroundRun', () => ({ useBackgroundRun: () => run }))
-vi.mock('@/services/queries', () => ({ useRefreshReferences: () => ({ mutate: vi.fn(), isPending: false }) }))
+vi.mock('@/services/queries', () => ({
+  useRefreshReferences: () => ({ mutate: vi.fn(), isPending: false }),
+  useReferences: () => ({ data: undefined }),
+}))
 vi.mock('@/services/queries/readingPlan', () => ({
   usePlan: () => ({ data: { items: [], has_references: true } }),
   usePatchPlanItem: () => ({ mutate: vi.fn() }),

@@ -10,6 +10,7 @@ const patch = vi.fn()
 const remove = vi.fn()
 const addQuestion = { mutate: vi.fn(), error: null as Error | null, isPending: false }
 const refresh = vi.fn()
+const refs: { data: { state: string; rows: unknown[] } | undefined } = { data: undefined }
 const planData: { data: Plan | undefined } = { data: undefined }
 const run = { status: 'idle', host: null, problem: null, start: vi.fn(), confirm: vi.fn(), stop: vi.fn() }
 
@@ -19,7 +20,10 @@ vi.mock('@/services/queries/readingPlan', () => ({
   useAddQuestion: () => addQuestion,
   useDeletePlanItem: () => ({ mutate: remove }),
 }))
-vi.mock('@/services/queries', () => ({ useRefreshReferences: () => ({ mutate: refresh, isPending: false }) }))
+vi.mock('@/services/queries', () => ({
+  useRefreshReferences: () => ({ mutate: refresh, isPending: false }),
+  useReferences: () => refs,
+}))
 vi.mock('./useBackgroundRun', () => ({ useBackgroundRun: () => run }))
 
 const PAPER = { has_pdf: true, status: 'ready' } as Paper
@@ -47,6 +51,7 @@ beforeEach(() => {
   addQuestion.mutate.mockReset()
   addQuestion.error = null
   run.status = 'idle'
+  refs.data = undefined
   setPlan([])
 })
 
@@ -57,6 +62,16 @@ describe('BackgroundSection', () => {
     expect(screen.getByText("Pointers come from the paper's reference list.")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Fetch references' }))
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('while the references are fetching, says so; once some land, the line goes', () => {
+    setPlan([], false)
+    refs.data = { state: 'fetching', rows: [] }
+    const { rerender } = render(<BackgroundSection paperId="p1" paper={PAPER} onShowReferences={vi.fn()} />)
+    expect((screen.getByRole('button', { name: 'Fetching references…' }) as HTMLButtonElement).disabled).toBe(true)
+    refs.data = { state: 'ready', rows: [{ id: 'r1' }] }
+    rerender(<BackgroundSection paperId="p1" paper={PAPER} onShowReferences={vi.fn()} />)
+    expect(screen.queryByText("Pointers come from the paper's reference list.")).toBeNull()
   })
 
   it("a concept's radio saves its mark", () => {
