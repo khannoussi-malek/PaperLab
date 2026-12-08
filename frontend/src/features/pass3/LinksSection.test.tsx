@@ -5,7 +5,7 @@ import type { LinkCandidate, LinksDraft, Paper, TypedLink } from '@/entities'
 import { ApiError } from '@/services/api'
 import { LinksSection } from './LinksSection'
 
-const candidates: { data: LinkCandidate[] | undefined } = { data: undefined }
+const candidates: { data: LinkCandidate[] | undefined; isError: boolean } = { data: undefined, isError: false }
 const draft: { data: LinksDraft | null | undefined } = { data: undefined }
 const typed: { data: TypedLink[] | undefined } = { data: undefined }
 const keep = { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as Error | null }
@@ -42,6 +42,7 @@ beforeEach(() => {
     { id: 'p2', title: 'Linked paper', year: 2020, linked: true },
     { id: 'p3', title: 'Reader paper', year: null, linked: false },
   ]
+  candidates.isError = false
   draft.data = DRAFT
   typed.data = []
   keep.mutate.mockReset()
@@ -75,7 +76,7 @@ describe('LinksSection', () => {
   it('says to edit in the Graph when the pair already has a typed link', () => {
     keep.error = new ApiError('link_exists', 409, { detail: 'link_exists' })
     renderSection()
-    expect(screen.getByRole('alert').textContent).toBe('These papers already have a typed link. Edit it in the Graph.')
+    expect(screen.getByRole('alert').textContent).toBe('These papers already have a typed link, under Kept links. Remove it in the Graph to keep this one.')
   })
 
   it('says another failure plainly', () => {
@@ -92,6 +93,22 @@ describe('LinksSection', () => {
     expect(runFor).toHaveBeenLastCalledWith('p2')
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
     expect(run.start).toHaveBeenCalled()
+  })
+
+  it('falls back to a listed paper when the one picked leaves the list', () => {
+    const view = renderSection()
+    fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: 'p2' } })
+    expect(runFor).toHaveBeenLastCalledWith('p2')
+    candidates.data = candidates.data!.filter((c) => c.id !== 'p2')
+    view.rerender(<LinksSection paperId="p1" paper={PAPER} />)
+    expect(runFor).toHaveBeenLastCalledWith('p3')
+  })
+
+  it('says when the papers to compare with could not be loaded', () => {
+    candidates.data = undefined
+    candidates.isError = true
+    renderSection()
+    expect(screen.getByRole('alert').textContent).toBe("Your papers to compare with couldn't be loaded. Try again later.")
   })
 
   it('says how to get a paper to compare with when there is none', () => {

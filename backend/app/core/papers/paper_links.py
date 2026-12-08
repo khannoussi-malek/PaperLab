@@ -74,8 +74,9 @@ async def set_label(session: AsyncSession, link_id: uuid.UUID, label: str) -> Pa
     """Raises NotFound, InvalidInput. Only the label changes: the pair and its direction stay as drawn."""
     cleaned = _clean_label(label)
     link = await get(session, link_id)
-    link.label = cleaned
-    _edited(link)
+    if link.label != cleaned:
+        link.label = cleaned
+        _edited(link)
     await session.commit()
     return link
 
@@ -85,8 +86,9 @@ async def set_kind(session: AsyncSession, link_id: uuid.UUID, kind: str | None) 
     if kind is not None and kind not in KINDS:
         raise InvalidInput(BAD_KIND)
     link = await get(session, link_id)
-    link.kind = kind
-    _edited(link)
+    if link.kind != kind:
+        link.kind = kind
+        _edited(link)
     await session.commit()
     return link
 

@@ -14,10 +14,11 @@ const KIND_WORD: Record<LinkDraftLine['kind'], string> = { agrees: 'Agrees', ext
 const HELP = 'How this paper stands next to another of yours. Each link shows a quote from both papers; keep only the ones that hold.'
 const NO_CANDIDATES = "Add another paper to one of this paper's workspaces, or link one in the Graph, to compare."
 const NOTHING_LEFT = 'No new links in this comparison. Compare again, or with another paper.'
-const LINK_EXISTS = 'These papers already have a typed link. Edit it in the Graph.'
+const LINK_EXISTS = 'These papers already have a typed link, under Kept links. Remove it in the Graph to keep this one.'
 const KEEP_FAILED = "The link couldn't be kept. Try again."
 const DROP_FAILED = "The link couldn't be dropped. Try again."
 const OTHER_PAPER = 'The other paper'
+const LOAD_FAILED = "Your papers to compare with couldn't be loaded. Try again later."
 
 /** "Links": the AI compares this paper with another of the reader's; each typed link is kept or dropped after its quotes. */
 export function LinksSection({ paperId, paper }: Props) {
@@ -29,7 +30,9 @@ export function LinksSection({ paperId, paper }: Props) {
   const current = draft.data ?? null
   const options = candidates.data ?? []
   const [picked, setPicked] = useState('')
-  const other = picked || (options.some((c) => c.id === current?.other_id) ? current!.other_id : options[0]?.id) || ''
+  // a picked paper that left the list (unshared, deleted) falls back, so Compare runs on the paper the select shows
+  const listed = (id: string | undefined) => !!id && options.some((c) => c.id === id)
+  const other = (listed(picked) ? picked : listed(current?.other_id) ? current!.other_id : options[0]?.id) || ''
   const run = useLinksRun(paperId, other)
   const shown = current ? current.lines.filter((line) => line.state !== 'dropped') : []
   const offered = shown.filter((line) => line.state === 'offered')
@@ -54,6 +57,7 @@ export function LinksSection({ paperId, paper }: Props) {
     <section aria-labelledby="links-heading" className="flex flex-col gap-2">
       <h3 id="links-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Links</h3>
       <p className="text-sm text-muted-foreground">{HELP}</p>
+      {candidates.isError && <p role="alert" className="text-sm text-destructive">{LOAD_FAILED}</p>}
       {candidates.data && options.length === 0 ? (
         <p className="text-sm text-muted-foreground">{NO_CANDIDATES}</p>
       ) : (

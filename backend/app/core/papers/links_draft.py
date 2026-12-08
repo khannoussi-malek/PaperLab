@@ -116,6 +116,8 @@ async def prepare_links(session: AsyncSession, paper_id: uuid.UUID, other_id: uu
     if paper_id == other_id:
         raise InvalidInput("same_paper")
     paper, other = await _ready(session, paper_id), await _ready(session, other_id)
+    # ponytail: kept marks stand in for nuggets (a kept nugget rests on them); a hand-written nugget's anchors have no
+    # chunk to map back to. Map anchor boxes to chunks if hand-written nuggets turn out to matter here.
     marked = select(PaperMark.chunk_id).where(PaperMark.paper_id == paper_id, PaperMark.state == "kept")
     own = select(Chunk).where(Chunk.paper_id == paper_id).order_by(Chunk.id.in_(marked).desc(), Chunk.ordinal)
     a = sorted(await session.scalars(own.limit(MAX_PASSAGES)), key=lambda chunk: chunk.ordinal)
@@ -196,7 +198,9 @@ async def _kept(session: AsyncSession, output: LLMOutput) -> dict[int, uuid.UUID
     kept = {int(index): uuid.UUID(link_id) for index, link_id in output.check_result["kept"].items()}
     if not kept:
         return {}
-    query = select(PaperLink.id).where(PaperLink.id.in_(kept.values()), PaperLink.source_id == output.id)
+    query = select(PaperLink.id).where(
+        PaperLink.id.in_(kept.values()), PaperLink.source_id == output.id, PaperLink.kind.is_not(None)
+    )  # a link made untyped again offers its line again
     live = set(await session.scalars(query))
     return {index: link_id for index, link_id in kept.items() if link_id in live}
 
@@ -248,7 +252,7 @@ async def _locked_line(session: AsyncSession, paper_id: uuid.UUID, output_id: uu
 async def keep_link(session: AsyncSession, paper_id: uuid.UUID, output_id: uuid.UUID, index: int) -> PaperLink:
     """Line `index` of a draft as the pair's typed link: a new one, or the owner's untyped link filled in (its label
     stays). Keeping it again returns the same link; keeping a dropped line keeps it. Raises NotFound(draft_not_found |
-    line_not_found, or the other paper); Conflict(paper_not_ready | link_exists)."""
+    line_not_found, or the other paper); Gone (the other paper was merged); Conflict(paper_not_ready | link_exists)."""
     output, line = await _locked_line(session, paper_id, output_id, index)
     if index in (kept := await _kept(session, output)):
         return await session.get(PaperLink, kept[index])
@@ -270,6 +274,8 @@ async def keep_link(session: AsyncSession, paper_id: uuid.UUID, output_id: uuid.
         await session.flush()
     except IntegrityError:  # the pair was linked from another draft between the check and this insert
         await session.rollback()
+        if await session.scalar(select(PaperLink.id).where(_pair(paper_id, other_id)).limit(1)) is None:
+            raise  # some other failure: say what it was, not link_exists
         raise Conflict("link_exists") from None
     result = output.check_result
     output.check_result = {**result, "kept": {**result["kept"], str(index): str(link.id)}}  # a new dict for JSONB

@@ -76,3 +76,12 @@ async def test_patch_sets_the_kind_and_marks_an_llm_link_edited(client, session,
     renamed = (await client.patch(f"/api/links/{link_id}", json={"label": "disagrees on recall"})).json()
     assert (renamed["kind"], renamed["label"]) == ("contradicts", "disagrees on recall")
     assert (await client.patch(f"/api/links/{link_id}", json={"kind": "refutes"})).status_code == 422
+    assert (await client.patch(f"/api/links/{link_id}", json={})).status_code == 422
+    assert (await client.patch(f"/api/links/{link_id}", json={"label": None})).status_code == 422
+
+
+async def test_keep_is_404_when_the_other_paper_was_deleted(client, session, fake_llm):
+    a, b, _, _ = await two_papers(session)
+    output_id = await run_draft(client, a.id, b.id)
+    assert (await client.delete(f"/api/papers/{b.id}")).status_code in (200, 204)
+    assert (await client.post(f"{base(a.id)}/draft/{output_id}/lines/0/keep")).status_code == 404

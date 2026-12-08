@@ -70,7 +70,8 @@ async def get_links_draft(paper_id: uuid.UUID, session: SessionDep) -> LinksDraf
 @router.post("/api/papers/{paper_id}/links/draft/{output_id}/lines/{index}/keep", status_code=201)
 async def keep_link(paper_id: uuid.UUID, output_id: uuid.UUID, index: int, session: SessionDep) -> LinkOut:
     """Line `index` kept as the pair's typed link; keeping it again returns the same link. 404 draft_not_found,
-    line_not_found, or the other paper; 409 paper_not_ready, link_exists (the pair already has a typed link)."""
+    line_not_found, or the other paper; 410 the other paper was merged; 409 paper_not_ready, link_exists (the pair
+    already has a typed link)."""
     return await links_draft.keep_link(session, paper_id, output_id, index)
 
 

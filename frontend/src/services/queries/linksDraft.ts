@@ -29,6 +29,7 @@ export function useKeepLink(paperId: string) {
         invalidateLinksDraft(client, paperId),
         client.invalidateQueries({ queryKey: ['typed-links'] }), // the other paper's list too
         client.invalidateQueries({ queryKey: keys.graph }),
+        client.invalidateQueries({ queryKey: ['link-candidates'] }), // the " · linked" marker
       ]),
     onError: () => invalidateLinksDraft(client, paperId),
   })
