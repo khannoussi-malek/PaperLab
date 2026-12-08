@@ -107,4 +107,15 @@ describe('FirstPassPanel', () => {
     view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 2 }} active />)
     expect(document.activeElement).toBe(row)
   })
+
+  it('a clicked mark hidden by the filter shows all marks again, so its row can take focus', () => {
+    list.data = { marks: [mark({ state: 'kept' })], sections: [{ chunk_id: 's1', cut: false }] }
+    const props = { paperId: 'p1', paper: PAPER, sections: [SECTION], onJump: vi.fn(), active: true }
+    const view = render(<FirstPassPanel {...props} focusRequest={null} />)
+    fireEvent.click(screen.getByRole('button', { name: 'To check' }))
+    expect(view.container.querySelector('li[data-mark-id="m1"]')).toBeNull()
+
+    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} />)
+    expect(document.activeElement).toBe(view.container.querySelector('li[data-mark-id="m1"]'))
+  })
 })

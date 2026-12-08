@@ -14,8 +14,9 @@ export function applyMarkPatch(list: MarksOut, markId: string, body: MarkPatch):
   if (body.state === 'dropped') return { ...list, marks: list.marks.filter((mark) => mark.id !== markId) }
   const marks = list.marks.map((mark) => {
     if (mark.id !== markId) return mark
-    const recoloured = body.category !== undefined && body.category !== mark.category ? true : mark.recoloured
-    return { ...mark, state: body.state ?? mark.state, category: body.category ?? mark.category, recoloured }
+    // As the server does: any recolour keeps the mark and counts as the reader's own act.
+    if (body.category != null) return { ...mark, category: body.category, state: 'kept' as const, recoloured: true }
+    return { ...mark, state: body.state ?? mark.state }
   })
   return { ...list, marks }
 }
@@ -45,10 +46,18 @@ export function appendRunMark(client: QueryClient, paperId: string, mark: PaperM
   client.setQueryData<MarksOut>(marksKey(paperId), (list) => (list ? { ...list, marks: [...list.marks.filter((m) => m.id !== mark.id), mark] } : list))
 }
 
-/** Records a section's cut flag from a run's progress event. */
+/**
+ * A run's progress event: the section's cut flag, and its old suggestions leave the list (the server replaced them; its
+ * new marks follow as mark events). Kept marks stay.
+ */
 export function noteRunSection(client: QueryClient, paperId: string, chunkId: string, cut: boolean): void {
   client.setQueryData<MarksOut>(marksKey(paperId), (list) =>
-    list ? { ...list, sections: [...list.sections.filter((s) => s.chunk_id !== chunkId), { chunk_id: chunkId, cut }] } : list,
+    list
+      ? {
+          marks: list.marks.filter((m) => !(m.section_chunk_id === chunkId && m.state === 'suggested')),
+          sections: [...list.sections.filter((s) => s.chunk_id !== chunkId), { chunk_id: chunkId, cut }],
+        }
+      : list,
   )
 }
 

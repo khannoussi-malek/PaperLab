@@ -18,8 +18,12 @@ describe('pass1EmptyState', () => {
   it('says the marks need the full text when the paper has no PDF', () => {
     expect(pass1EmptyState({ has_pdf: false, status: 'ready' } as never, 0)).toBe("Marks need the paper's full text.")
   })
-  it('waits while the paper is still processing', () => {
-    expect(pass1EmptyState({ has_pdf: true, status: 'embedding' } as never, 0)).toBe('This paper is still processing.')
+  it('waits while the paper is still processing, at any stage before ready', () => {
+    for (const status of ['uploaded', 'extracting', 'chunking', 'embedding', 'enriching'])
+      expect(pass1EmptyState({ has_pdf: true, status } as never, 0)).toBe('This paper is still processing.')
+  })
+  it('says when the paper failed to process', () => {
+    expect(pass1EmptyState({ has_pdf: true, status: 'failed' } as never, 0)).toBe("This paper couldn't be processed, so it can't be marked.")
   })
   it('says what marks are before the first run', () => {
     expect(pass1EmptyState({ has_pdf: true, status: 'ready' } as never, 0)).toBe(MARKS_INTRO)

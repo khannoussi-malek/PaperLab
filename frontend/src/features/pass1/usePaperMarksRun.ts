@@ -28,6 +28,8 @@ const REFUSALS: Record<string, string> = {
   paper_not_ready: 'This paper is still processing.',
   no_sections: 'No sections found in this paper.',
   already_running: 'Marking is already running for this paper.',
+  no_model: 'No model is set up yet. Add one in Settings.',
+  model_not_found: 'The model you picked was removed. Try again to use the default model.',
 }
 
 /**

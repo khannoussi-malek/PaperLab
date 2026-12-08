@@ -4,7 +4,8 @@ import type { Paper, PaperMark, Section } from '@/entities'
 export function pass1EmptyState(paper: Pick<Paper, 'has_pdf' | 'status'> | undefined, marksCount: number): string | null {
   if (marksCount > 0) return null
   if (paper?.has_pdf === false) return "Marks need the paper's full text."
-  if (paper?.status === 'embedding') return 'This paper is still processing.'
+  if (paper?.status === 'failed') return "This paper couldn't be processed, so it can't be marked."
+  if (paper && paper.status !== 'ready') return 'This paper is still processing.'
   return MARKS_INTRO
 }
 

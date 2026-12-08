@@ -38,6 +38,12 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
   const run = usePaperMarksRun(paperId)
   const [layerOn, setLayerOn] = useMarksLayer()
   const [filter, setFilter] = useState<MarkFilter>('all')
+  // A mark opened from the PDF shows every mark, so a filter can't hide its row (state adjusted during render, not in an effect).
+  const [shownNonce, setShownNonce] = useState(0)
+  if (focusRequest && focusRequest.nonce !== shownNonce) {
+    setShownNonce(focusRequest.nonce)
+    setFilter('all')
+  }
   const listRef = useRef<HTMLDivElement>(null)
   const all = marks.data?.marks ?? []
   const empty = pass1EmptyState(paper, all.length)
