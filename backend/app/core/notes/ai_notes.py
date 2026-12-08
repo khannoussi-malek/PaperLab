@@ -4,11 +4,13 @@ an exact quote."""
 import asyncio
 import uuid
 from collections import Counter
+from collections.abc import Callable
 
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.chat import quotes
 from app.core.notes.notes import (
     Anchor,
     NoteView,
@@ -155,13 +157,13 @@ async def save_suggestion(session: AsyncSession, output_id: uuid.UUID, index: in
     return await _view(session, note)
 
 
-def quote_hits(chunk_text: str, quote: str) -> list[list[int]]:
+def quote_hits(chunk_text: str, quote: str, fold_text: Callable[[str], str] = fold) -> list[list[int]]:
     """Every occurrence of a folded quote in a chunk, as the indexes of the blocks it touches.
 
     A chunk's text is its blocks joined by a blank line and its bbox holds one rect per block (domain/chunking.py), so
-    block i of the text is rect i of the bbox.
+    block i of the text is rect i of the bbox. `fold_text` folds each block; the quote must be folded the same way.
     """
-    blocks = [fold(block) for block in chunk_text.split("\n\n")]
+    blocks = [fold_text(block) for block in chunk_text.split("\n\n")]
     spans, start = [], 0
     for block in blocks:
         spans.append((start, start + len(block)))
@@ -206,13 +208,32 @@ async def locate_quote(session: AsyncSession, paper_id: uuid.UUID, quoted_text: 
         raise InvalidInput("quote_ambiguous", pages=sorted({page for page, _ in places}), hint=QUOTE_AMBIGUOUS_HINT)
     [(page, rects)] = places
     paragraphs = list(rects)
+    lines = await _rects(session, paper_id, page, paragraphs, quoted_text)
+    return Anchor(paper_id, page, lines, normalize_quote(quoted_text))
+
+
+async def _rects(
+    session: AsyncSession, paper_id: uuid.UUID, page: int, paragraphs: list[Rect], quoted_text: str
+) -> list[Rect]:
+    """The quote's line rects when the PDF is on this machine, else the paragraphs it's in."""
     try:
         path = await get_paper_file(session, paper_id)
     except NotFound:  # the PDF isn't on this machine: the paragraphs will do
-        lines = []
-    else:
-        lines = await asyncio.to_thread(quote_rects, path, page, paragraphs, quoted_text)
-    return Anchor(paper_id, page, lines or paragraphs, normalize_quote(quoted_text))
+        return paragraphs
+    return await asyncio.to_thread(quote_rects, path, page, paragraphs, quoted_text) or paragraphs
+
+
+async def place_in_chunk(
+    session: AsyncSession, paper_id: uuid.UUID, chunk: Chunk, quote: str
+) -> tuple[int, list[list[float]]] | None:
+    """The page and rects of a quote's first hit in one chunk, or None when the chunk doesn't hold it. The quote is
+    folded as the quote rule folds it (quotes.fold rejoins a line-broken hyphen), so a kept quote is placed."""
+    hits = quote_hits(chunk.text, quotes.fold(quote), quotes.fold)
+    if not hits:
+        return None
+    paragraphs = [tuple(chunk.bbox[i]) for i in hits[0]]
+    rects = await _rects(session, paper_id, chunk.page, paragraphs, quote)
+    return chunk.page, [list(rect) for rect in rects]
 
 
 async def create_llm_note(session: AsyncSession, paper_id: uuid.UUID, body: str, quoted_text: str) -> NoteView:

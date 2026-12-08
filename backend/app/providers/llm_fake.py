@@ -128,6 +128,20 @@ def fake_quiz_check_reply(prompt: str) -> str:
     return f'Got: you named it [C1] "{quote}"\nMissed: why it matters [C1] "{quote}"\nJunk line'
 
 
+_FIRST_CHUNK = re.compile(r"\[C1\] \([^\n]*\)\n(.*?)(?:\n\n|\Z)", re.DOTALL)
+
+
+def fake_marks_reply(prompt: str) -> str:
+    """A claim of [C1]'s first eight words, an evidence line of words nine to sixteen when it has them, and a junk
+    line: the marks rule keeps the two sentences and drops the junk."""
+    passage = _FIRST_CHUNK.search(prompt)
+    words = passage.group(1).split() if passage else []
+    lines = [f'Claim: [C1] "{" ".join(words[:8])}"']
+    if len(words) >= 16:
+        lines.append(f'Evidence: [C1] "{" ".join(words[8:16])}"')
+    return "\n".join([*lines, "Junk line"])
+
+
 def fake_diagram_reply(prompt: str) -> str:
     """One node per double-quoted phrase of the description (else its first three words), left to right with arrows."""
     description = prompt.split("Description:\n", 1)[-1].split("\n\nLibraries you may load:", 1)[0]
@@ -282,6 +296,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
     from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
+    from app.core.papers.marks import SYSTEM_PROMPT as MARKS_SYSTEM
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
 
@@ -290,7 +305,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     pairs = [
         (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)),
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
-        (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)),
+        (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, one(fake_marks_reply)),
         (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.
         (PAPER_READING_SYSTEM_PROMPT,
@@ -304,10 +319,9 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
         (CLAIM_DETECT_SYSTEM_PROMPT, one(fake_claim_detect_reply)),
         (SECTION_REVIEW_SYSTEM_PROMPT, one(fake_section_review_reply)),
         (NUMBER_SUGGEST_SYSTEM_PROMPT, one(fake_number_suggest_reply)),
-        (CHART_SYSTEM_PROMPT, one(fake_chart_reply)),
-        (DIAGRAM_SYSTEM_PROMPT, one(fake_diagram_reply)),
+        (CHART_SYSTEM_PROMPT, one(fake_chart_reply)), (DIAGRAM_SYSTEM_PROMPT, one(fake_diagram_reply)),
         (DRAFT_REVIEW_SYSTEM_PROMPT, one(fake_draft_review_reply)),
         (DRAFT_VERIFY_SYSTEM_PROMPT,
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
-    return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM}), dict(reversed(pairs))
+    return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM}), dict(reversed(pairs))
