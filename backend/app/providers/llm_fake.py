@@ -68,6 +68,12 @@ def fake_check_reply(prompt: str) -> list[str]:
     # token 3 opens with the end of the Unsupported line ("1].\n"): the new line goes after it, not inside it
     end, newline, rest = FAKE_CHECK_TOKENS[3].partition("\n")
     return [*FAKE_CHECK_TOKENS[:3], end + newline, FAKE_REBUILD_LINE, rest, *FAKE_CHECK_TOKENS[4:]]
+# The nuggets draft on the fake stack (M83): two kept lines and one dropped (no citation), whatever marks were sent.
+FAKE_NUGGETS_TOKENS = [
+    "Claim: one memory store holds recall steady on long texts [M1]\n",
+    "Method: recall is checked on several benchmarks [M2][M3]\n",
+    "Idea: a nugget with no citation at all\n",
+]
 # The screening suggestion on the fake stack (M31b): an exclude with a reason, as the E2E spec expects.
 FAKE_SCREENING_TOKENS = ["EXCLUDE ", "wrong_study_type\n", "A review, ", "not a primary study."]
 
@@ -324,6 +330,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.evidence_cards import SYSTEM_PROMPT as EVIDENCE_CARD_SYSTEM_PROMPT
     from app.core.notes.five_cs_draft import SYSTEM_PROMPT as FIVE_CS_DRAFT_SYSTEM
     from app.core.notes.note_suggestions import SYSTEM_PROMPT as NOTE_SUGGESTIONS_SYSTEM_PROMPT
+    from app.core.notes.nuggets import SYSTEM_PROMPT as NUGGETS_SYSTEM
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
     from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
     from app.core.papers.background import SYSTEM_PROMPT as BACKGROUND_SYSTEM
@@ -334,6 +341,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     one = lambda reply: lambda prompt: [reply(prompt)]  # noqa: E731
     fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
+        (NUGGETS_SYSTEM, fixed(FAKE_NUGGETS_TOKENS)),
         (CHECK_SYSTEM_PROMPT, fake_check_reply), (FIVE_CS_DRAFT_SYSTEM, one(fake_five_cs_draft_reply)),
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, one(fake_marks_reply)),
@@ -356,4 +364,4 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
          fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
     return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM,
-                      FIVE_CS_DRAFT_SYSTEM}), dict(reversed(pairs))
+                      FIVE_CS_DRAFT_SYSTEM, NUGGETS_SYSTEM}), dict(reversed(pairs))

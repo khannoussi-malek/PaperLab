@@ -23,6 +23,7 @@ class NoteKind(StrEnum):
     FUTURE_WORK = "future_work"
     FIGURE = "figure"
     QA = "qa"
+    NUGGET = "nugget"
 
 
 class Note(Base):
@@ -36,7 +37,7 @@ class Note(Base):
     source_id: Mapped[uuid.UUID | None]
     # A saved chat suggestion: which :::note block of the answer (source_id) it came from (D96). NULL otherwise.
     source_block: Mapped[int | None] = mapped_column(SmallInteger)
-    # What the note is for (M22); NULL for an ordinary note. The database holds the six allowed values (0065).
+    # What the note is for (M22); NULL for an ordinary note. The database holds the allowed values (0065, 0084, 0087).
     kind: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
