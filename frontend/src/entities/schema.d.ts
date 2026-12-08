@@ -621,6 +621,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/{paper_id}/marks/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Marks
+         * @description Suggests marks section by section, streamed as progress and mark events, then done {kept, dropped}.
+         *     Checked before streaming, in order: 404 model_not_found / 409 no_model / 409 remote_model_needs_confirm, 404 paper,
+         *     409 needs_full_text, 409 paper_not_ready, 409 no_sections, 409 already_running. A model error sends error and stops;
+         *     the sections already saved stay.
+         */
+        post: operations["run_marks_api_papers__paper_id__marks_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Paper Marks
+         * @description The paper's marks that aren't dropped, in reading order, and each section's cut flag. 404: unknown paper.
+         */
+        get: operations["list_paper_marks_api_papers__paper_id__marks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marks/{mark_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Decide Mark
+         * @description Keeps, drops or recolours one mark (a recolour keeps it). 404: unknown mark. 422: a state or category outside
+         *     the set.
+         */
+        patch: operations["decide_mark_api_marks__mark_id__patch"];
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -6294,6 +6358,66 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** MarkOut */
+        MarkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "question" | "claim" | "evidence" | "assumption";
+            /** Quote */
+            quote: string;
+            /** Page */
+            page: number;
+            /** Bbox */
+            bbox: number[][];
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Section Chunk Id
+             * Format: uuid
+             */
+            section_chunk_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "suggested" | "kept" | "dropped";
+            /** Recoloured */
+            recoloured: boolean;
+        };
+        /** MarkPatch */
+        MarkPatch: {
+            /** State */
+            state?: ("kept" | "dropped") | null;
+            /** Category */
+            category?: ("question" | "claim" | "evidence" | "assumption") | null;
+        };
+        /** MarkSection */
+        MarkSection: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /** Cut */
+            cut: boolean;
+        };
+        /** MarksOut */
+        MarksOut: {
+            /** Marks */
+            marks: components["schemas"]["MarkOut"][];
+            /** Sections */
+            sections: components["schemas"]["MarkSection"][];
+        };
         /** McpCheckOut */
         McpCheckOut: {
             /** Ok */
@@ -10352,6 +10476,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_marks_api_papers__paper_id__marks_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_paper_marks_api_papers__paper_id__marks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_mark_api_marks__mark_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkOut"];
                 };
             };
             /** @description Validation Error */

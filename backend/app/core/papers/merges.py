@@ -145,6 +145,7 @@ STEPS = (
     _move("voice_turns"),  # and the timing of M's spoken questions
     _move("section_reads"),  # M's chunks are K's now, so are the reader's marks on them (M80)
     _move("quiz_rounds"),  # and the quiz rounds asked on those sections
+    _move("paper_marks"),  # and the pass-1 marks on them (M81)
 )
 _AWAITING = (
     "SELECT count(*) FROM workspace_search_hits WHERE paper_id IN (:k, :m) AND acquisition_status = 'awaiting_pdf'"

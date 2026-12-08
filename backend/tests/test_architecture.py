@@ -39,7 +39,8 @@ ALLOWED_UPWARD: dict[tuple[str, str], str] = {
 FAKE_MODEL_READS = (
     "chat.answer_check", "chat.chat", "chat.chat_charts", "chat.claim_detect", "chat.claims", "chat.each_paper",
     "manuscripts.diagram", "manuscripts.draft_review", "manuscripts.section_review", "notes.checks",
-    "notes.evidence_cards", "notes.note_suggestions", "notes.number_suggest", "notes.quiz", "search.screening_suggest",
+    "notes.evidence_cards", "notes.note_suggestions", "notes.number_suggest", "notes.quiz", "papers.marks",
+    "search.screening_suggest",
 )
 ALLOWED_UPWARD |= {("app.providers.llm_fake", f"app.core.{name}"): "fake model" for name in FAKE_MODEL_READS}
 

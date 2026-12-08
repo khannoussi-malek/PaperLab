@@ -39,6 +39,7 @@ export const api = {
 
 export { AlreadyInLibraryError, ApiError, errorDetail, isConflict, NoFreePdfError, PaperMergedError } from '../http'
 export { ALREADY_SAVED } from './chat'
+export { marksApi } from './marks'
 export { citationsUrl, zoteroZipUrl } from './citations'
 export { notesZipUrl, packageRecordUrl, packageUrl } from './workspaces'
 export { evidenceCardsCsvUrl } from './evidence'

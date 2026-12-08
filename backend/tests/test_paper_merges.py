@@ -61,6 +61,7 @@ PAPER_ID_COLUMNS = [
     ("voice_turns", "paper_id"),
     ("section_reads", "paper_id"),
     ("quiz_rounds", "paper_id"),
+    ("paper_marks", "paper_id"),
 ]
 
 
@@ -156,6 +157,8 @@ async def seed_both(session):
         "VALUES (:m, 'quiz_question', 'Question: Why?', 'f', 1) RETURNING id) "
         "INSERT INTO quiz_rounds (paper_id, section_chunk_id, step, question_id) "
         "SELECT :m, :chunk, 'problem', id FROM q",
+        "INSERT INTO paper_marks (paper_id, chunk_id, section_chunk_id, category, quote, page, bbox) "
+        "VALUES (:m, :chunk, :chunk, 'claim', 'Sleep helps the memory consolidate.', 1, '[[0, 0, 1, 1]]')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:m, '2 Method', 'conclusion')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:k, '1 Introduction', 'intro')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:m, '1 Introduction', 'abstract')",
@@ -235,6 +238,7 @@ MOVED = {
     "voice_turns": 1,
     "section_reads": 1,
     "quiz_rounds": 1,
+    "paper_marks": 1,
     "manuscript_cite_keys": 1,
     "manuscript_evidence": 1,  # M's b; its a duplicated K's
     "manuscript_claim_checks": 1,  # likewise
@@ -270,6 +274,7 @@ AFTER = {  # K's rows after the merge: its own plus M's moved or unioned ones
     "voice_turns.paper_id": 1,
     "section_reads.paper_id": 1,
     "quiz_rounds.paper_id": 1,
+    "paper_marks.paper_id": 1,
     "paper_events.paper_id": 2,  # M's moved one, and the merge's own pdf_attached for K (R21)
 }
 

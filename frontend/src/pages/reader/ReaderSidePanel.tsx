@@ -5,6 +5,7 @@ import { ChatPanel } from '@/features/chat/ChatPanel'
 import { DataPanel } from '@/features/datasets/DataPanel'
 import { LensPanel } from '@/features/lenses/LensPanel'
 import { QuizPanel } from '@/features/quiz/QuizPanel'
+import { FirstPassPanel } from '@/features/pass1/FirstPassPanel'
 import type { useLensReader } from '@/features/lenses/useLensReader'
 import { SimilarTab } from '@/features/discovery/SimilarTab'
 import { NotesPanel } from '@/features/notes/NotesPanel'
@@ -14,6 +15,7 @@ import { RightPanel } from '@/features/reader/RightPanel'
 import type { NoteDraft } from '@/features/reader/selection'
 import type { PdfRect } from '@/lib/coords'
 import { scrollToElement, scrollToPage } from '@/features/reader/readerScroll'
+import type { usePaperMarkLayer } from './usePaperMarkLayer'
 
 const STILL_EMBEDDING = 'Still preparing full search. Until it finishes, long papers answer from keyword matches.'
 
@@ -47,14 +49,15 @@ type Props = {
   onColorNote: (note: Note, color: string) => Promise<boolean>
   onDeleteNote: (note: Note) => Promise<void>
   onFlashChunk: (page: number, rects: PdfRect[]) => void
+  paperMarks: ReturnType<typeof usePaperMarkLayer>
 }
 
-/** The reader's right-hand panel: the Notes, Chat, Data, Similar, References, Evidence, Lens and Quiz tabs. */
+/** The reader's right-hand panel: the Notes, Chat, Data, Similar, References, Evidence, Lens, First pass and Quiz tabs. */
 export function ReaderSidePanel(props: Props) {
   const { paperId, paper, noPdf, tab, showTab, panelWidth, onWidthChange, lensReader } = props
   const { notes, draft, draftColor, onDraftColorChange, activeNoteId, wholePaperDraft, movedToNotes, onMovedToNotesChange } = props
   const { onNewPaperNote, onCancelPaperNote, onPaperNoteDirty, onSavePaperNote, onSaveDraft, onCancelDraft, onAddNumber } = props
-  const { onSelectNote, onShowPromotedNote, onUpdateNote, onColorNote, onDeleteNote, onFlashChunk } = props
+  const { onSelectNote, onShowPromotedNote, onUpdateNote, onColorNote, onDeleteNote, onFlashChunk, paperMarks } = props
   // The Quiz tab's "Ask your own": the chat input takes the text, unsent, and its tab opens. A new nonce re-fills it.
   const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
   const askOwn = (text: string) => {
@@ -118,6 +121,16 @@ export function ReaderSidePanel(props: Props) {
       references={<ReferencesTab paperId={paperId} active={tab === 'references'} />}
       evidence={<EvidencePanel paperId={paperId} hasPdf={!noPdf} onShowRegion={onFlashChunk} />}
       lens={<LensPanel paperId={paperId} reader={lensReader} hasPdf={!noPdf} />}
+      pass1={
+        <FirstPassPanel
+          paperId={paperId}
+          paper={paper}
+          sections={lensReader.sections}
+          focusRequest={paperMarks.focusRequest}
+          active={tab === 'pass1'}
+          onJump={paperMarks.jumpMark}
+        />
+      }
       quiz={
         <QuizPanel
           paperId={paperId}
