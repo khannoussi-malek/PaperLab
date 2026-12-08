@@ -33,12 +33,12 @@ export function exitTestLine(kind: ExitKind, status: ExitTestStatus): { text: st
   return { text: `${label}: checked ${date}: ${status.missing} missing, ${status.unsupported} unsupported`, action: 'open' }
 }
 
-const STREAMED = /^(Missing|Unsupported|Supported): (\S.*)$/
+const STREAMED = /^(Missing|Unsupported|Not challenged|Supported): (\S.*)$/
 
 /** A stream token is one line the server kept, "Missing: …". Anything else is dropped; nothing else is parsed here. */
 export function streamedLine(token: string): CheckLine | null {
   const match = STREAMED.exec(token.trim())
-  return match ? { verdict: match[1].toLowerCase() as CheckLine['verdict'], text: match[2] } : null
+  return match ? { verdict: match[1].toLowerCase().replace(' ', '_') as CheckLine['verdict'], text: match[2] } : null
 }
 
 const plain = (message: string, extra: Partial<ChatProblem> = {}): ChatProblem => ({ message, retryable: false, reindex: false, ...extra })

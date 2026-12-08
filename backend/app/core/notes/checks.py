@@ -37,6 +37,7 @@ CHECK_QUERIES = 12
 CHECK_K = 3
 MAX_WORDS = 25
 MAX_LINES = 12
+MAX_NOT_CHALLENGED = 3  # a rebuild check names a few assumptions, not a list of every one
 MIN_QUERY_WORDS = 4
 OUTLINE_CHARS = 1_000
 
@@ -171,6 +172,8 @@ class LineFilter:
             return None
         if len(self.lines) >= MAX_LINES:
             return None
+        if verdict == "not_challenged" and sum(line.verdict == verdict for line in self.lines) >= MAX_NOT_CHALLENGED:
+            return None
         return CheckLine(verdict, text, cited)
 
 
@@ -203,9 +206,13 @@ class KeptLines:
             *done, buffer = buffer.split("\n")
             for raw_line in done:
                 if line := self.filter.feed(raw_line):
-                    yield f"{_LABEL.get(line.verdict, line.verdict.capitalize())}: {line.text}\n"
+                    yield _token(line)
         if line := self.filter.feed(buffer):
-            yield f"{line.verdict.capitalize()}: {line.text}\n"
+            yield _token(line)
+
+
+def _token(line: CheckLine) -> str:
+    return f"{_LABEL.get(line.verdict, line.verdict.capitalize())}: {line.text}\n"
 
 
 @dataclass(frozen=True)

@@ -222,6 +222,19 @@ async def test_kept_lines_label_not_challenged():
     ]
 
 
+@pytest.mark.anyio
+async def test_kept_lines_label_a_last_not_challenged_line_with_no_newline():
+    kept = KeptLines(_Llm(["Not challenged: the labels being clean [C1]"]), 1, REBUILD)
+    assert [t async for t in kept.stream("s", "p")] == ["Not challenged: the labels being clean [C1]\n"]
+
+
+def test_a_rebuild_check_keeps_at_most_three_not_challenged_lines():
+    topics = ["clean labels", "fixed vocabulary", "stable hardware", "honest raters"]
+    reply = parse_check("\n".join(f"Not challenged: {t} [C1]" for t in topics), 1, REBUILD)
+    assert [line.text for line in reply.lines] == [f"{t} [C1]" for t in topics[:3]]
+    assert reply.dropped == 1
+
+
 def test_check_prompt_v3_asks_only_the_rebuild_for_not_challenged():
     assert checks.CHECK_PROMPT_VERSION == 3
     assert "Not challenged:" in checks.SYSTEM_PROMPT

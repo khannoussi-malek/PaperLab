@@ -62,5 +62,6 @@ def test_each_bundled_skill_lives_in_the_file_of_its_version_and_older_files_are
 
 def test_the_hint_skill_never_gives_the_answer_until_asked():
     hint = next(s for s in BUNDLED if s.slug == "hint-not-answer")
-    assert "Never state the answer" in hint.instructions
-    assert '"show me"' in hint.instructions
+    first, _, last = hint.instructions.rpartition("\n\n")
+    assert "Don't state the answer outright" in first and "show me" not in first
+    assert "two attempts" in last and '"show me"' in last
