@@ -49,7 +49,7 @@ export function FiveCsDraftSection({ paperId, paper, onJump }: Props) {
           {current ? 'Draft again' : 'Draft from my marks'}
         </Button>
       </div>
-      {keptMarks.length < MIN_KEPT && <p className="text-sm text-muted-foreground">Keep at least {MIN_KEPT} marks to draft the five Cs.</p>}
+      {marks.data && keptMarks.length < MIN_KEPT && <p className="text-sm text-muted-foreground">Keep at least {MIN_KEPT} marks to draft the five Cs.</p>}
       {run.status === 'running' && (
         <div role="status" className="flex items-center justify-between gap-2 text-sm">
           <span>Drafting…</span>
