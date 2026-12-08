@@ -5,6 +5,7 @@ import {
   connectionKey,
   connectionNote,
   countsLine,
+  drawnLabel,
   DEFAULT_LAYERS,
   degrees,
   focusedIds,
@@ -286,6 +287,14 @@ describe('the panel', () => {
     expect(connectionNote(mine, 'a')).toBe('your link to it: builds on')
     expect(connectionNote(mine, 'b')).toBe('your link from it: builds on')
     expect(connectionNote(link('a', 'b', 'similar'), 'a')).toBeNull()
+  })
+
+  it('puts a typed link\'s kind before its label', () => {
+    const typed = { ...link('a', 'b', 'manual'), id: 'l1', label: 'recall on long texts', relation: 'contradicts' as const }
+    expect(drawnLabel(typed)).toBe('contradicts · recall on long texts')
+    expect(connectionNote(typed, 'a')).toBe('your link to it: contradicts · recall on long texts')
+    expect(drawnLabel({ label: 'builds on', relation: null })).toBe('builds on')
+    expect(drawnLabel({ label: null })).toBeNull()
   })
 
   it('lists the papers two and three links away under their own headings, by title', () => {

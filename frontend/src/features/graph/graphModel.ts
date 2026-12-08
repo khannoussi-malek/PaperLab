@@ -77,6 +77,10 @@ export function hopDistances(links: GraphLink[], from: string, maxHops: number):
 export const focusedIds = (links: GraphLink[], focusId: string, hops: number): Set<string> =>
   new Set(hopDistances(links, focusId, hops).keys())
 
+/** The label drawn on a link: a typed link's kind first ("contradicts · their own words"), else the owner's label. */
+export const drawnLabel = (link: Pick<GraphLink, 'label' | 'relation'>): string | null =>
+  link.label ? (link.relation ? `${link.relation} · ${link.label}` : link.label) : null
+
 /**
  * The muted note after a connected paper in the panel (K20): which way a Citations or Your links row points, seen from
  * the focused paper, with a Your links row's own label after it. Null for the kinds that have no direction.
@@ -86,7 +90,8 @@ export function connectionNote(link: GraphLink, focusId: string): string | null 
   if (link.kind === 'cites') return outgoing ? 'this paper cites it' : 'it cites this paper'
   if (link.kind !== 'manual') return null
   const direction = outgoing ? 'your link to it' : 'your link from it'
-  return link.label ? `${direction}: ${link.label}` : direction
+  const label = drawnLabel(link)
+  return label ? `${direction}: ${label}` : direction
 }
 
 /** A connection row's React key: a manual link's own id, else the kind and both ends in order, so the two rows of a

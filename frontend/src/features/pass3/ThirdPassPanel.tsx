@@ -1,4 +1,5 @@
 import type { Paper, PaperMark } from '@/entities'
+import { LinksSection } from './LinksSection'
 import { NuggetsSection } from './NuggetsSection'
 
 type Props = {
@@ -13,6 +14,7 @@ export function ThirdPassPanel({ paperId, paper, onJump }: Props) {
     <aside aria-label="Third pass" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-4">
       <p className="text-sm text-muted-foreground">Turn what you read into pieces you can reuse. Nothing is kept until you keep it.</p>
       <NuggetsSection paperId={paperId} paper={paper} onJump={onJump} />
+      <LinksSection paperId={paperId} paper={paper} />
     </aside>
   )
 }

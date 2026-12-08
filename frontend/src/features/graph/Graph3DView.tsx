@@ -3,7 +3,7 @@ import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-grap
 import { CHART_INK } from '@/features/charts/palette'
 import { GraphLoadError } from './GraphCanvas'
 import { entranceScale, logoStart } from './logoStart'
-import { carryPositions, degrees, FADED, nodeLabel, sizedNodes, tooltipFor, withAlpha, type SizedNode } from './graphModel'
+import { carryPositions, drawnLabel, degrees, FADED, nodeLabel, sizedNodes, tooltipFor, withAlpha, type SizedNode } from './graphModel'
 import { useBoxSize } from '@/lib/useBoxSize'
 import { emphasis, labelledIds, linkState, shortTitle } from './paperModel'
 import { hasWebGL, WEBGL_FAILED, WEBGL_OFF, type ViewProps } from './viewModel'
@@ -148,7 +148,7 @@ export function Graph3DView({ nodes, links, theme, colors, focusId, inFocus, onS
       source: link.source,
       target: link.target,
       kind: link.kind,
-      label: link.label ?? null,
+      label: drawnLabel(link),
     }))
     return { nodes: graphNodes, links: graphLinks }
   }, [nodes, links, colors, theme])

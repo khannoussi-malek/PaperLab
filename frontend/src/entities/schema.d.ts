@@ -889,6 +889,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/{paper_id}/links/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Link Candidates
+         * @description Papers this one can be compared with: linked ones first, then ones sharing a workspace; ready only, at most
+         *     20. 404: unknown paper.
+         */
+        get: operations["link_candidates_api_papers__paper_id__links_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/links/draft/{other_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Links
+         * @description Typed links between this paper and another: kept lines streamed as tokens, then done. Checked before
+         *     streaming, in order: 404 model_not_found / 409 no_model / 409 remote_model_needs_confirm, 422 same_paper,
+         *     404 either paper, 409 paper_not_ready. A reply with no kept line still saves its output.
+         */
+        post: operations["run_links_api_papers__paper_id__links_draft__other_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/links/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Links Draft
+         * @description The paper's newest links draft, or null. 404: unknown paper.
+         */
+        get: operations["get_links_draft_api_papers__paper_id__links_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/links/draft/{output_id}/lines/{index}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Link
+         * @description Line `index` kept as the pair's typed link; keeping it again returns the same link. 404 draft_not_found,
+         *     line_not_found, or the other paper; 409 paper_not_ready, link_exists (the pair already has a typed link).
+         */
+        post: operations["keep_link_api_papers__paper_id__links_draft__output_id__lines__index__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/links/draft/{output_id}/lines/{index}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Link
+         * @description Line `index` hidden for good. 404 draft_not_found, line_not_found; 409 line_kept.
+         */
+        post: operations["drop_link_api_papers__paper_id__links_draft__output_id__lines__index__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/links/typed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Typed Links
+         * @description This paper's typed links, newest first, each told from this paper's side. 404: unknown paper.
+         */
+        get: operations["typed_links_api_papers__paper_id__links_typed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -3967,7 +4091,7 @@ export interface paths {
         head?: never;
         /**
          * Rename Link
-         * @description Only the label changes. 404 gone, 422 a bad label.
+         * @description The label, the kind, or both; the pair and its direction stay as drawn. 404 gone, 422 a bad label.
          */
         patch: operations["rename_link_api_links__link_id__patch"];
         trace?: never;
@@ -5940,6 +6064,8 @@ export interface components {
             id?: string | null;
             /** Label */
             label?: string | null;
+            /** Relation */
+            relation?: ("agrees" | "extends" | "contradicts") | null;
         };
         /**
          * GraphNode
@@ -6386,6 +6512,20 @@ export interface components {
             /** Saturated */
             saturated: boolean;
         };
+        /** LinkCandidateOut */
+        LinkCandidateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+            /** Linked */
+            linked: boolean;
+        };
         /** LinkIn */
         LinkIn: {
             /**
@@ -6400,6 +6540,29 @@ export interface components {
             to_paper: string;
             /** Label */
             label: string;
+        };
+        /** LinkLineOut */
+        LinkLineOut: {
+            /** Index */
+            index: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "agrees" | "extends" | "contradicts";
+            /** Text */
+            text: string;
+            /** A Quote */
+            a_quote: string;
+            /** B Quote */
+            b_quote: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "offered" | "kept" | "dropped";
+            /** Link Id */
+            link_id: string | null;
         };
         /** LinkOut */
         LinkOut: {
@@ -6420,11 +6583,50 @@ export interface components {
             to_paper: string;
             /** Label */
             label: string;
+            /** Kind */
+            kind?: ("agrees" | "extends" | "contradicts") | null;
+            /**
+             * Provenance
+             * @default human
+             * @enum {string}
+             */
+            provenance: "human" | "llm" | "llm_edited";
+            /** From Quote */
+            from_quote?: string | null;
+            /** To Quote */
+            to_quote?: string | null;
         };
-        /** LinkUpdate */
+        /**
+         * LinkUpdate
+         * @description Either or both. A kind of null makes the link untyped again.
+         */
         LinkUpdate: {
             /** Label */
-            label: string;
+            label?: string | null;
+            /** Kind */
+            kind?: ("agrees" | "extends" | "contradicts") | null;
+        };
+        /** LinksDraftOut */
+        LinksDraftOut: {
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Other Id
+             * Format: uuid
+             */
+            other_id: string;
+            /** Other Title */
+            other_title: string | null;
+            /** Lines */
+            lines: components["schemas"]["LinkLineOut"][];
         };
         /** LocateIn */
         LocateIn: {
@@ -9702,6 +9904,37 @@ export interface components {
             /** Decided */
             decided: number;
         };
+        /** TypedLinkOut */
+        TypedLinkOut: {
+            /**
+             * Link Id
+             * Format: uuid
+             */
+            link_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "agrees" | "extends" | "contradicts";
+            /** Label */
+            label: string;
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "human" | "llm" | "llm_edited";
+            /**
+             * Other Id
+             * Format: uuid
+             */
+            other_id: string;
+            /** Other Title */
+            other_title: string;
+            /** This Quote */
+            this_quote: string | null;
+            /** Other Quote */
+            other_quote: string | null;
+        };
         /** UnfetchedPaperOut */
         UnfetchedPaperOut: {
             /**
@@ -11360,6 +11593,199 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_candidates_api_papers__paper_id__links_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkCandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_links_api_papers__paper_id__links_draft__other_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                other_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_links_draft_api_papers__paper_id__links_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinksDraftOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_link_api_papers__paper_id__links_draft__output_id__lines__index__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_link_api_papers__paper_id__links_draft__output_id__lines__index__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    typed_links_api_papers__paper_id__links_typed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypedLinkOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
