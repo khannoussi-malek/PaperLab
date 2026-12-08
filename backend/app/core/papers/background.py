@@ -37,12 +37,14 @@ class PreparedBackground:
 
 
 def _replaceable():
-    """The paper's items a re-run replaces: the model's suggested questions and its unmarked background lines."""
+    """What a re-run replaces: the model's suggested questions and its unmarked, unticked background lines."""
     return and_(
         ReadingPlanItem.provenance == "llm",
         or_(
             and_(ReadingPlanItem.kind == "question", ReadingPlanItem.state == "suggested"),
-            and_(ReadingPlanItem.kind == "background", ReadingPlanItem.mark.is_(None)),
+            and_(
+                ReadingPlanItem.kind == "background", ReadingPlanItem.mark.is_(None), ReadingPlanItem.done_at.is_(None)
+            ),
         ),
     )
 

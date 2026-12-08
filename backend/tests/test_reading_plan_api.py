@@ -127,12 +127,28 @@ async def test_patch_rules(client, session):
 
 async def test_delete_item(client, session):
     paper, _ = await paper_with_headings(session, HEADINGS)
-    [question] = await add_items(session, item(paper, "question", "Why does recall hold?"))
+    suggested, own, kept, concept = await add_items(
+        session,
+        item(paper, "question", "Why does recall hold?", state="suggested"),
+        item(paper, "question", "Why this dataset?", provenance="human"),
+        item(paper, "question", "Why this metric?"),
+        item(paper, "background", "layer normalization"),
+    )
 
-    first = await client.delete(f"/api/plan/{question.id}")
-    second = await client.delete(f"/api/plan/{question.id}")
-
+    first = await client.delete(f"/api/plan/{suggested.id}")
+    second = await client.delete(f"/api/plan/{suggested.id}")
     assert (first.status_code, second.status_code) == (204, 404)
+    assert (await client.delete(f"/api/plan/{own.id}")).status_code == 204
+    # only a suggestion or the reader's own question is removed (spec 5.2): kept AI items and concepts stay
+    for refused in (kept, concept):
+        response = await client.delete(f"/api/plan/{refused.id}")
+        assert (response.status_code, response.json()["detail"]) == (422, "not_removable")
+
+
+async def test_text_over_the_boundary_cap_is_refused_before_the_rules(client, session):
+    paper, _ = await paper_with_headings(session, HEADINGS)
+    response = await client.post(f"/api/papers/{paper.id}/plan/questions", json={"text": "why? " * 1000})
+    assert response.status_code == 422 and isinstance(response.json()["detail"], list)  # the schema's, not the rule's
 
 
 async def test_plan_joins_library_copy_and_survives_ref_delete(client, session):

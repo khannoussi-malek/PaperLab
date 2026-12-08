@@ -119,6 +119,10 @@ async def patch_item(session: AsyncSession, item_id: uuid.UUID, changes: dict) -
 
 
 async def delete_item(session: AsyncSession, item_id: uuid.UUID) -> None:
-    """Raises NotFound(plan_item_not_found). Commits."""
-    await session.delete(await _item(session, item_id))
+    """Drops a suggested question or removes the reader's own (spec §5.2). Raises NotFound(plan_item_not_found),
+    InvalidInput(not_removable) for a concept or a kept AI question. Commits."""
+    item = await _item(session, item_id)
+    if item.kind != "question" or (item.state != "suggested" and item.provenance != "human"):
+        raise InvalidInput("not_removable")
+    await session.delete(item)
     await session.commit()

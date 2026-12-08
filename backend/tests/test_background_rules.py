@@ -35,12 +35,13 @@ def test_pointer_forms_other_than_Rk_dropped():
         "Assumes: layer normalization [r3]",
         "Assumes: layer normalization [ R3 ]",
         "Assumes: layer normalization [R3, R4]",
+        "Assumes: layer normalization [R01]",
         "Assumes: layer normalization",
     ])  # fmt: skip
 
     reply = parse(content, n_refs=4, passages=[])
 
-    assert (reply.items, reply.dropped) == ([], 7)
+    assert (reply.items, reply.dropped) == ([], 8)
 
 
 def test_concept_over_eight_words_dropped():

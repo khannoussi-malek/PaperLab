@@ -2,7 +2,7 @@
 # ruff: noqa: F811 (pytest fixtures are imported, then named as parameters)
 
 import pytest
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 from test_briefs_api import HEADINGS
 from test_sections import paper_with_headings
 
@@ -136,7 +136,13 @@ async def test_rerun_keeps_reader_items_and_skips_repeats(session):
     )
     human = ReadingPlanItem(paper_id=paper.id, kind="question", text="Why is recall measured so?",
                             provenance="human", state="kept")  # fmt: skip
-    session.add(human)
+    kept_ai = ReadingPlanItem(paper_id=paper.id, kind="question", text="Why is the cut at ten?",
+                              provenance="llm", state="kept")  # fmt: skip
+    edited = ReadingPlanItem(paper_id=paper.id, kind="background", text="beam search, edited",
+                             provenance="llm_edited", state="kept")  # fmt: skip
+    ticked = ReadingPlanItem(paper_id=paper.id, kind="background", text="greedy decoding",
+                             provenance="llm", state="kept", done_at=func.now())  # fmt: skip
+    session.add_all([human, kept_ai, edited, ticked])
     await session.commit()
 
     again = await background.prepare_background(session, paper.id)
@@ -146,6 +152,9 @@ async def test_rerun_keeps_reader_items_and_skips_repeats(session):
     after = {i.text: i for i in await items_of(session, paper.id)}
     assert after[CONCEPT].id == before[CONCEPT].id and after[CONCEPT].mark == "look_up"
     assert after["Why is recall measured so?"].id == human.id
+    # a kept AI question, an edited AI concept and a ticked-done concept are the reader's now: a re-run keeps them
+    for survivor in (kept_ai, edited, ticked):
+        assert after[survivor.text].id == survivor.id
     assert after[QUESTION].id != before[QUESTION].id and after[QUESTION].state == "suggested"
     assert after[NO_SOURCE_CONCEPT].id != before[NO_SOURCE_CONCEPT].id
     assert sum(1 for i in await items_of(session, paper.id) if i.text == CONCEPT) == 1

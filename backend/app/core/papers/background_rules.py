@@ -17,7 +17,7 @@ _CAPS = {"background": MAX_ASSUMES, "question": MAX_ASKS}
 # A label, then the rest of the line; a leading list marker is not part of it.
 _LINE = re.compile(r"^\s*(?:(?:[-*]|\d+\.)\s*)?(?P<label>assumes|ask)\s*:\s*(?P<body>.*?)\s*$", re.IGNORECASE)
 # The pointer closes the concept: the exact [Rk] form or the literal (no source).
-_POINTER = re.compile(r"\s*(?:\[R(?P<k>\d+)\]|\(no source\))$")
+_POINTER = re.compile(r"\s*(?:\[R(?P<k>[1-9]\d*)\]|\(no source\))$")
 _WORD = re.compile(r"\w+(?:-\w+)*")
 
 

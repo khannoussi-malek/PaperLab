@@ -53,7 +53,7 @@ async def run_background(paper_id: uuid.UUID, llm: CheckLLMDep, run: RunPrepared
 def _ref_out(ref: ExternalRef | None) -> PlanRef | None:
     if ref is None:
         return None
-    first_author = ref.authors[0] if ref.authors else None
+    first_author = (ref.authors[0].strip() if ref.authors else "") or None
     return PlanRef(
         id=ref.id, title=ref.title, year=ref.year, first_author=first_author, library_paper_id=ref.imported_as
     )

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 Kind = Literal["background", "question"]
 Provenance = Literal["human", "llm", "llm_edited"]
@@ -36,12 +36,16 @@ class PlanOut(BaseModel):
     has_references: bool  # the paper has a stored cited reference: pointers are possible
 
 
+# A boundary cap well above the rules' 300 characters, so their own error codes still answer anything near the limit.
+MAX_BODY_TEXT = 2_000
+
+
 class QuestionIn(BaseModel):
-    text: str
+    text: str = Field(max_length=MAX_BODY_TEXT)
 
 
 class PlanPatch(BaseModel):
     mark: Mark | None = None  # background lines only
     state: Literal["kept"] | None = None  # keeps a suggested question
-    text: str | None = None  # the item's wording, checked like the item's kind
+    text: str | None = Field(None, max_length=MAX_BODY_TEXT)  # the item's wording, checked like the item's kind
     done: bool | None = None
