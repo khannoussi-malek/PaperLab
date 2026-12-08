@@ -20,9 +20,9 @@ from pathlib import Path
 import httpx
 
 KEEP_RATE_TARGET = 0.7  # share of the model's mark lines the rule keeps
-CATEGORY_TARGET = 24  # of 30 judged marks in the right category
+CATEGORY_TARGET = 0.8  # share of judged marks in the right category (24 of 30 for three papers)
 POINTER_TARGET = 0.7  # share of [Rk] pointers judged relevant
-SUPPORTED_TARGET = 10  # of 12 draft lines supported by their cited marks
+SUPPORTED_TARGET = 0.83  # share of draft lines supported by their cited marks (10 of 12 for three papers)
 JUDGED_MARKS_PER_PAPER = 10
 KEEP_FOR_DRAFT = 12
 REFS_WAIT_SECONDS = 180
@@ -37,13 +37,14 @@ class Totals:
     pointers: int
     pointers_relevant: int
     invented: int
+    unknown_refs: int  # papers whose references never arrived, so their invented count is unknown
     lines: int
     lines_supported: int
 
 
 def totals(result: dict) -> Totals:
     """Pure: the counts the targets are judged on."""
-    papers = result["papers"]
+    papers = [p for p in result["papers"] if "error" not in p]
     marks = [m for p in papers for m in p["judged_marks"]]
     pointers = [b for p in papers for b in p["background"] if b["ref_title"]]
     lines = [line for p in papers for line in p["draft"]]
@@ -54,7 +55,8 @@ def totals(result: dict) -> Totals:
         categories_ok=sum(bool(m.get("category_ok")) for m in marks),
         pointers=len(pointers),
         pointers_relevant=sum(bool(b.get("pointer_relevant")) for b in pointers),
-        invented=sum(p["invented_pointers"] for p in papers),
+        invented=sum(p["invented_pointers"] or 0 for p in papers),
+        unknown_refs=sum(p["invented_pointers"] is None for p in papers),
         lines=len(lines),
         lines_supported=sum(bool(line.get("supported")) for line in lines),
     )
@@ -73,8 +75,12 @@ def summarise(result: dict) -> str:
     t = totals(result)
     keep_rate = _share(t.marks_kept, t.marks_kept + t.marks_dropped)
     relevant = _share(t.pointers_relevant, t.pointers)
+    right = _share(t.categories_ok, t.categories)
+    supported = _share(t.lines_supported, t.lines)
+    unknown = f", unknown for {t.unknown_refs} paper(s) whose references never arrived" if t.unknown_refs else ""
     out = [f"Model: {result.get('model', '?')}", ""]
-    for paper in result["papers"]:
+    out += [f"- Failed: {p['paper_id']}: {p['error']}" for p in result["papers"] if "error" in p]
+    for paper in (p for p in result["papers"] if "error" not in p):
         out += [f"## {paper['title']}", "", "| Mark | Category | Right? |", "|---|---|---|"]
         out += [
             f"| {m['quote'][:90]} | {m['category']} | {_yes(m.get('category_ok'))} |" for m in paper["judged_marks"]
@@ -91,12 +97,12 @@ def summarise(result: dict) -> str:
         f"- Mark lines kept by the rule: {keep_rate:.2f} "
         f"(target ≥ {KEEP_RATE_TARGET}: {_met(keep_rate >= KEEP_RATE_TARGET)})",
         f"- Marks in the right category: {t.categories_ok}/{t.categories} "
-        f"(target ≥ {CATEGORY_TARGET}/30: {_met(t.categories_ok >= CATEGORY_TARGET)})",
+        f"(target ≥ {CATEGORY_TARGET} of them: {_met(right >= CATEGORY_TARGET)})",
         f"- Pointers judged relevant: {relevant:.2f} of {t.pointers} "
         f"(target ≥ {POINTER_TARGET}: {_met(relevant >= POINTER_TARGET)})",
-        f"- Invented pointers: {t.invented} (target 0: {_met(t.invented == 0)})",
+        f"- Invented pointers: {t.invented}{unknown} (target 0: {_met(t.invented == 0 and not t.unknown_refs)})",
         f"- Draft lines supported by their marks: {t.lines_supported}/{t.lines} "
-        f"(target ≥ {SUPPORTED_TARGET}/12: {_met(t.lines_supported >= SUPPORTED_TARGET)})",
+        f"(target ≥ {SUPPORTED_TARGET} of them: {_met(supported >= SUPPORTED_TARGET)})",
     ]
     return "\n".join(out) + "\n"
 
@@ -126,8 +132,8 @@ def _events(response: httpx.Response) -> dict[str, list[dict]]:
 
 def _stream(client: httpx.Client, path: str, body: dict) -> dict[str, list[dict]]:
     events = _events(client.post(path, json=body))
-    if "error" in events:
-        print(f"  {path}: {events['error'][-1].get('message')}", file=sys.stderr)
+    if "error" in events:  # stop here: reading the paper's output now would judge an older run's
+        raise RuntimeError(f"{path}: {events['error'][-1].get('message')}")
     return events
 
 
@@ -137,8 +143,8 @@ def _marks(client: httpx.Client, pid: str, body: dict) -> tuple[dict, list[dict]
     return done, marks
 
 
-def _references(client: httpx.Client, pid: str) -> set[str]:
-    """Fetches the paper's references and waits for them; the ids of its cited ones."""
+def _references(client: httpx.Client, pid: str) -> set[str] | None:
+    """Fetches the paper's references and waits for them; the ids of its cited ones, None if they never arrive."""
     client.post(f"/api/papers/{pid}/references/refresh")
     deadline = time.monotonic() + REFS_WAIT_SECONDS
     while time.monotonic() < deadline:
@@ -146,7 +152,7 @@ def _references(client: httpx.Client, pid: str) -> set[str]:
         if refs["state"] in ("ready", "failed"):
             return {row["id"] for row in refs["rows"]}
         time.sleep(3)
-    return set()
+    return None
 
 
 def _paper(client: httpx.Client, pid: str, body: dict) -> dict:
@@ -163,7 +169,7 @@ def _paper(client: httpx.Client, pid: str, body: dict) -> dict:
     items = client.get(f"/api/papers/{pid}/plan").json()["items"]
     background = [{"text": i["text"], "ref_title": (i["ref"] or {}).get("title"), "pointer_relevant": None}
                   for i in items if i["kind"] == "background"]  # fmt: skip
-    invented = sum(1 for i in items if i["ref"] and i["ref"]["id"] not in cited)
+    invented = None if cited is None else sum(1 for i in items if i["ref"] and i["ref"]["id"] not in cited)
     print("  five Cs draft", file=sys.stderr)
     _stream(client, f"/api/papers/{pid}/five-cs/draft", body)
     draft = client.get(f"/api/papers/{pid}/five-cs/draft").json() or {"lines": []}
@@ -178,10 +184,25 @@ def _paper(client: httpx.Client, pid: str, body: dict) -> dict:
     }  # fmt: skip
 
 
-def run(paper_ids: list[str], api: str, model_id: str | None) -> dict:
+def _raise_for_status(response: httpx.Response) -> None:
+    if response.is_error:
+        response.read()
+        raise RuntimeError(f"HTTP {response.status_code} {response.request.url.path}: {response.text[:300]}")
+
+
+def run(paper_ids: list[str], api: str, model_id: str | None, out: Path) -> None:
+    """Writes OUT after every paper, so a failure keeps the papers already done; a failed paper is kept as its error."""
     body = {"model_id": model_id, "confirm_remote": True}
-    with httpx.Client(base_url=api, timeout=1800) as client:
-        return {"model": model_id, "papers": [_paper(client, pid, body) for pid in paper_ids]}
+    result: dict = {"model": model_id, "papers": []}
+    hooks = {"response": [_raise_for_status]}
+    with httpx.Client(base_url=api, timeout=1800, event_hooks=hooks) as client:
+        for pid in paper_ids:
+            try:
+                result["papers"].append(_paper(client, pid, body))
+            except (httpx.HTTPError, RuntimeError, KeyError, ValueError) as exc:
+                print(f"  failed: {exc}", file=sys.stderr)
+                result["papers"].append({"paper_id": pid, "error": str(exc)})
+            out.write_text(json.dumps(result, indent=2))
 
 
 def main(argv: list[str]) -> int:
@@ -197,8 +218,7 @@ def main(argv: list[str]) -> int:
     sum_p.add_argument("report")
     args = parser.parse_args(argv)
     if args.command == "run":
-        result = run(args.paper_ids, args.api, args.model_id)
-        Path(args.out).write_text(json.dumps(result, indent=2))
+        run(args.paper_ids, args.api, args.model_id, Path(args.out))
     else:
         Path(args.report).write_text(summarise(json.loads(Path(args.judged).read_text())))
     return 0
