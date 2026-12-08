@@ -5,7 +5,7 @@ background and question items the model suggests."""
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import and_, delete, not_, or_, select
+from sqlalchemy import and_, delete, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chat.chat import Prepared, chunk_sources, cut_to_budget
@@ -140,12 +140,12 @@ def _item(paper_id: uuid.UUID, output_id: uuid.UUID, ref_ids: list[uuid.UUID], i
     if item.kind == "question":
         return ReadingPlanItem(
             paper_id=paper_id, kind="question", text=item.text, state="suggested", provenance="llm",
-            output_id=output_id,
+            output_id=output_id, created_at=func.clock_timestamp(),
         )  # fmt: skip
     ref_id = ref_ids[item.ref - 1] if item.ref is not None else None
     return ReadingPlanItem(
         paper_id=paper_id, kind="background", text=item.text, ref_id=ref_id, state="kept", provenance="llm",
-        output_id=output_id,
+        output_id=output_id, created_at=func.clock_timestamp(),  # per row: the list keeps the reply's order
     )  # fmt: skip
 
 

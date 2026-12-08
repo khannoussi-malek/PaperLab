@@ -49,8 +49,9 @@ async def test_background_run_streams_kept_lines_and_saves(client, session, fake
     assert events[-1][1]["output_id"]
     body = await plan(client, paper.id)
     kinds = [i["kind"] for i in body["items"]]
-    assert kinds == ["background", "background", "question"]  # background first; one save's rows share created_at
-    assert CONCEPT in {i["text"] for i in body["items"]}
+    assert kinds == ["background", "background", "question"]
+    # the reply's own order: each row of one save gets its own timestamp
+    assert [i["text"] for i in body["items"][:2]] == [CONCEPT, "basic probability"]
     assert body["has_references"] is True
 
 
