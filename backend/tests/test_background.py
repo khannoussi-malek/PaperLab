@@ -61,9 +61,9 @@ async def test_prompt_lists_cited_refs_in_position_order(session):
     prep = await background.prepare_background(session, paper.id)
 
     prompt = prep.prepared.prompt
-    assert "[R1] First cited (Ann Lee, 2001)" in prompt
-    assert prompt.index("[R1] First cited") < prompt.index("[R2] Second cited") < prompt.index("[R3] Third cited")
-    assert "[R4]" not in prompt and "Only cited by" not in prompt
+    assert "[A] First cited (Ann Lee, 2001)" in prompt
+    assert prompt.index("[A] First cited") < prompt.index("[B] Second cited") < prompt.index("[C] Third cited")
+    assert "[D]" not in prompt and "Only cited by" not in prompt
     assert prep.ref_ids and len(prep.ref_ids) == 3
 
 
@@ -75,8 +75,8 @@ async def test_prompt_lists_at_most_80_refs(session):
 
     prep = await background.prepare_background(session, paper.id)
 
-    assert "[R80] Ref number 80" in prep.prepared.prompt
-    assert "[R81]" not in prep.prepared.prompt
+    assert "[CB] Ref number 80" in prep.prepared.prompt
+    assert "[CC]" not in prep.prepared.prompt
     assert len(prep.ref_ids) == background.MAX_REFS
 
 
@@ -104,7 +104,7 @@ async def test_no_references_only_no_source_survives(session):
     saved = {(i.kind, i.text, i.ref_id) for i in await items_of(session, paper.id)}
     assert saved == {("background", NO_SOURCE_CONCEPT, None), ("question", QUESTION, None)}
     assert output_id is not None
-    assert "[R1]" not in str(saved) and "[R99]" in lines.raw
+    assert "[A]" not in str(saved) and "[ZZ]" in lines.raw
 
 
 async def test_save_maps_rk_to_ref_and_writes_output(session):
@@ -177,5 +177,5 @@ async def test_stream_yields_only_kept_lines(session):
 
     yielded = "".join([text async for text in lines.stream(prep.prepared.system, prep.prepared.prompt)])
 
-    assert yielded == (f"Assumes: {CONCEPT} [R1]\nAssumes: {NO_SOURCE_CONCEPT} (no source)\nAsk: {QUESTION}\n")
-    assert "[R99]" in lines.raw and "[R99]" not in yielded
+    assert yielded == (f"Assumes: {CONCEPT} [A]\nAssumes: {NO_SOURCE_CONCEPT} (no source)\nAsk: {QUESTION}\n")
+    assert "[ZZ]" in lines.raw and "[ZZ]" not in yielded

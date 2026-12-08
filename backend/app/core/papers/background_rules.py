@@ -16,8 +16,9 @@ COPY_WORDS = 8  # a line sharing this many consecutive words with a passage copi
 _CAPS = {"background": MAX_ASSUMES, "question": MAX_ASKS}
 # A label, then the rest of the line; a leading list marker is not part of it.
 _LINE = re.compile(r"^\s*(?:(?:[-*]|\d+\.)\s*)?(?P<label>assumes|ask)\s*:\s*(?P<body>.*?)\s*$", re.IGNORECASE)
-# The pointer closes the concept: the exact [Rk] form or the literal (no source).
-_POINTER = re.compile(r"\s*(?:\[R(?P<k>[1-9]\d*)\]|\(no source\))$")
+# The pointer closes the concept: a reference's letter label ([A], [AB]) or the literal (no source). Labels carry no
+# number, so the paper's own in-text citations ([46]) can't pass for a position in our list (2026-12-08 eval).
+_POINTER = re.compile(r"\s*(?:\[(?P<label>[A-Z]{1,2})\]|\(no source\))$")
 _WORD = re.compile(r"\w+(?:-\w+)*")
 
 
@@ -25,13 +26,29 @@ _WORD = re.compile(r"\w+(?:-\w+)*")
 class ParsedItem:
     kind: Literal["background", "question"]
     text: str
-    ref: int | None  # 1-based k of [Rk]; None for (no source) and for questions
+    ref: int | None  # 1-based position of the labelled reference; None for (no source) and for questions
 
 
 @dataclass(frozen=True)
 class BackgroundReply:
     items: list[ParsedItem]
     dropped: int  # every non-blank line not kept
+
+
+def ref_label(k: int) -> str:
+    """Pure: the 1-based position's label, spreadsheet-column style: A..Z, AA..AZ, BA.. (two letters cover 702)."""
+    label = ""
+    while k:
+        k, rest = divmod(k - 1, 26)
+        label = chr(ord("A") + rest) + label
+    return label
+
+
+def _position(label: str) -> int:
+    k = 0
+    for letter in label:
+        k = k * 26 + ord(letter) - ord("A") + 1
+    return k
 
 
 def _words(text: str) -> list[str]:
@@ -59,7 +76,7 @@ def _concept(body: str, n_refs: int) -> ParsedItem | None:
     concept = body[: pointer.start()].strip()
     if not concept or len(_words(concept)) > MAX_CONCEPT_WORDS or "[" in concept or "]" in concept:
         return None
-    ref = int(pointer["k"]) if pointer["k"] is not None else None
+    ref = _position(pointer["label"]) if pointer["label"] is not None else None
     if ref is not None and not 1 <= ref <= n_refs:
         return None
     return ParsedItem("background", concept, ref)
