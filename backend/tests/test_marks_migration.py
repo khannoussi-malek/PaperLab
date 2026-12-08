@@ -32,7 +32,7 @@ def alembic(database_url: str, *args: str) -> None:
 
 def mark_for(paper, chunk, **fields) -> PaperMark:
     values = {"category": "claim", "quote": "The method reduces the error by a third", **fields}
-    return PaperMark(paper_id=paper.id, chunk_id=chunk.id, section_chunk_id=chunk.id, **values)
+    return PaperMark(paper_id=paper.id, chunk_id=chunk.id, section_chunk_id=chunk.id, page=1, bbox=[[0, 0, 1, 1]], **values)
 
 
 async def test_a_mark_gets_the_suggested_state_by_default(session):

@@ -24,8 +24,8 @@ def upgrade() -> None:
             category text NOT NULL CONSTRAINT paper_marks_category
                 CHECK (category IN ('question', 'claim', 'evidence', 'assumption')),
             quote text NOT NULL,
-            page integer,
-            bbox jsonb,
+            page integer NOT NULL,
+            bbox jsonb NOT NULL,
             state text NOT NULL DEFAULT 'suggested' CONSTRAINT paper_marks_state
                 CHECK (state IN ('suggested', 'kept', 'dropped')),
             recoloured boolean NOT NULL DEFAULT false,

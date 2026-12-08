@@ -22,9 +22,9 @@ class PaperMark(Base):
     section_chunk_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chunks.id", ondelete="CASCADE"))
     category: Mapped[str] = mapped_column(Text)
     quote: Mapped[str] = mapped_column(Text)
-    page: Mapped[int | None] = mapped_column(Integer)
+    page: Mapped[int] = mapped_column(Integer)
     # Rects on the page: the quote's line rects when found, else its paragraph's.
-    bbox: Mapped[list | None] = mapped_column(JSONB)
+    bbox: Mapped[list] = mapped_column(JSONB)
     state: Mapped[str] = mapped_column(Text, server_default=text("'suggested'"))
     # The reader changed the category.
     recoloured: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

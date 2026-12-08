@@ -157,8 +157,8 @@ async def seed_both(session):
         "VALUES (:m, 'quiz_question', 'Question: Why?', 'f', 1) RETURNING id) "
         "INSERT INTO quiz_rounds (paper_id, section_chunk_id, step, question_id) "
         "SELECT :m, :chunk, 'problem', id FROM q",
-        "INSERT INTO paper_marks (paper_id, chunk_id, section_chunk_id, category, quote) "
-        "VALUES (:m, :chunk, :chunk, 'claim', 'Sleep helps the memory consolidate.')",
+        "INSERT INTO paper_marks (paper_id, chunk_id, section_chunk_id, category, quote, page, bbox) "
+        "VALUES (:m, :chunk, :chunk, 'claim', 'Sleep helps the memory consolidate.', 1, '[[0, 0, 1, 1]]')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:m, '2 Method', 'conclusion')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:k, '1 Introduction', 'intro')",
         "INSERT INTO section_role_overrides (paper_id, section_title, role) VALUES (:m, '1 Introduction', 'abstract')",
