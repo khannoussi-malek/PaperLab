@@ -20,6 +20,10 @@ vi.mock('@/services/queries/quiz', () => ({
 vi.mock('@/services/queries', () => ({
   useChatModels: () => ({ data: [{ id: 'm1', is_default: true }] }),
 }))
+vi.mock('@/services/queries/readingPlan', () => ({
+  usePlan: () => ({ data: { items: [], has_references: true } }),
+  usePatchPlanItem: () => ({ mutate: vi.fn() }),
+}))
 
 const section = (over: Partial<Section>): Section => ({
   title: '3.2 Attention',
@@ -54,7 +58,7 @@ function renderPanel(props: Partial<Parameters<typeof QuizPanel>[0]> = {}) {
   const onJumpToChunk = vi.fn()
   const onAskYourOwn = vi.fn()
   render(
-    <QuizPanel paperId="p1" hasPdf paper={paper} reader={{ sections }} onJumpToChunk={onJumpToChunk} onAskYourOwn={onAskYourOwn} {...props} />,
+    <QuizPanel paperId="p1" hasPdf paper={paper} reader={{ sections }} onJumpToChunk={onJumpToChunk} onAskYourOwn={onAskYourOwn} onShowReferences={vi.fn()} {...props} />,
   )
   return { onJumpToChunk, onAskYourOwn }
 }
@@ -117,7 +121,7 @@ describe('QuizPanel', () => {
   it('shows no score, count of correct answers, or percentage', () => {
     reads.data = ['c1']
     quiz.data = { sections: [{ chunk_id: 'c1', rounds: [round] }] }
-    const { container } = render(<QuizPanel paperId="p1" hasPdf paper={paper} reader={{ sections }} onJumpToChunk={() => {}} onAskYourOwn={() => {}} />)
+    const { container } = render(<QuizPanel paperId="p1" hasPdf paper={paper} reader={{ sections }} onJumpToChunk={() => {}} onAskYourOwn={() => {}} onShowReferences={() => {}} />)
     expect(container.textContent).not.toMatch(/\d+\s*\/\s*\d+|score|correct|%/i)
   })
 
