@@ -40,11 +40,20 @@ class PreparedNuggets:
 
 
 @dataclass(frozen=True)
+class NuggetMarkView:
+    id: uuid.UUID
+    k: int  # the [Mk] the reply cited
+    quote: str  # from the server, so the line always shows what it rests on, even once the mark is dropped
+    page: int
+    kept: bool
+
+
+@dataclass(frozen=True)
 class NuggetLineView:
     index: int
     type: str
     text: str
-    marks: list[tuple[uuid.UUID, int]]  # (mark id, k)
+    marks: list[NuggetMarkView]
     state: State
     note_id: uuid.UUID | None
 
@@ -63,14 +72,14 @@ def _mark_line(k: int, mark: PaperMark) -> str:
 
 
 async def _kept_notes(session: AsyncSession, paper_id: uuid.UUID) -> dict[tuple[uuid.UUID, int], uuid.UUID]:
-    """(draft id, line index) → note id, for the paper's live nugget notes that came from a nuggets draft."""
+    """(draft id, line index) → note id, for the paper's live notes that came from a nuggets draft. Any kind: a kept
+    nugget the reader re-kinded still settles its line, as `_existing` sees it."""
     query = (
         select(Note.source_id, Note.source_block, Note.id)
         .join(note_papers, note_papers.c.note_id == Note.id)
         .join(LLMOutput, LLMOutput.id == Note.source_id)
         .where(
-            note_papers.c.paper_id == paper_id, Note.kind == NoteKind.NUGGET, LLMOutput.kind == OUTPUT_KIND,
-            Note.source_block.is_not(None),
+            note_papers.c.paper_id == paper_id, LLMOutput.kind == OUTPUT_KIND, Note.source_block.is_not(None),
         )
     )  # fmt: skip
     return {(source_id, block): note_id for source_id, block, note_id in (await session.execute(query)).all()}
@@ -195,14 +204,23 @@ async def latest_nuggets(session: AsyncSession, paper_id: uuid.UUID) -> NuggetDr
     k_of = {uuid.UUID(mark_id): k for k, mark_id in enumerate(result["marks"], start=1)}
     kept = await _kept_notes(session, paper_id)
     dropped = set(result.get("dropped_lines", []))
+    cited_ids = {mark_id for line in result["lines"] for mark_id in _mark_ids(line)}
+    rows = await session.scalars(select(PaperMark).where(PaperMark.id.in_(cited_ids))) if cited_ids else []
+    by_id = {mark.id: mark for mark in rows}
     views = []
     for index, line in enumerate(result["lines"]):
         note_id = kept.get((output.id, index))
         state: State = "kept" if note_id else "dropped" if index in dropped else "offered"
-        marks = [(mark_id, k_of[mark_id]) for mark_id in _mark_ids(line)]
+        marks = [
+            NuggetMarkView(i, k_of[i], by_id[i].quote, by_id[i].page, by_id[i].state == "kept")
+            for i in _mark_ids(line)
+            if i in by_id  # a deleted mark (its paper re-ingested) has nothing left to show
+        ]
         views.append(NuggetLineView(index, line["type"], line["text"], marks, state, note_id))
-    cited = {mark_id for view in views if view.state == "offered" for mark_id, _ in view.marks}
-    stale = not cited <= await _live_marks(session, cited)
+    offered = [view for view in views if view.state == "offered"]
+    stale = any(not mark.kept for view in offered for mark in view.marks) or any(
+        len(view.marks) < len(result["lines"][view.index]["mark_ids"]) for view in offered
+    )
     return NuggetDraftView(output.id, output.created_at, len(k_of), stale, views)
 
 
@@ -222,7 +240,8 @@ async def _existing(session: AsyncSession, output_id: uuid.UUID, index: int) -> 
 
 async def keep_nugget(session: AsyncSession, paper_id: uuid.UUID, output_id: uuid.UUID, index: int) -> NoteView:
     """One nugget note from line `index` of a draft, anchored at its marks; keeping it again returns the same note.
-    Raises NotFound(draft_not_found | line_not_found); Conflict(draft_stale) when a cited mark is no longer kept."""
+    Keeping a dropped line (a stale tab) keeps it: the note wins over the drop. Raises NotFound(draft_not_found |
+    line_not_found); Conflict(draft_stale) when a cited mark is no longer kept."""
     output, line = await _draft_line(session, paper_id, output_id, index)
     if existing := await _existing(session, output_id, index):
         return (await _with_anchors(session, [existing]))[0]
@@ -244,7 +263,8 @@ async def keep_nugget(session: AsyncSession, paper_id: uuid.UUID, output_id: uui
     await _link(session, note.id, [paper_id])
     spots: dict[tuple, dict] = {}
     for mark in (marks[mark_id] for mark_id in ids):
-        key = (mark.page, str(mark.bbox))  # note_anchors' key: two marks on one spot are one anchor
+        # note_anchors' key compares bbox as jsonb, where 72 equals 72.0: two marks on one spot are one anchor
+        key = (mark.page, tuple(tuple(float(x) for x in rect) for rect in mark.bbox))
         spots.setdefault(key, {
             "note_id": note.id, "paper_id": paper_id, "page": mark.page, "bbox": mark.bbox, "quoted_text": mark.quote,
         })  # fmt: skip
@@ -258,9 +278,12 @@ async def keep_nugget(session: AsyncSession, paper_id: uuid.UUID, output_id: uui
 async def drop_nugget(session: AsyncSession, paper_id: uuid.UUID, output_id: uuid.UUID, index: int) -> None:
     """Hides line `index` of a draft for good. Raises NotFound(draft_not_found | line_not_found);
     Conflict(line_kept) when the line is already a note."""
-    output, _ = await _draft_line(session, paper_id, output_id, index)
+    await _draft_line(session, paper_id, output_id, index)
     if await _existing(session, output_id, index):
         raise Conflict("line_kept")
+    # locked: two drops at once (two tabs) must not each write back a list missing the other's index
+    output = await session.scalar(select(LLMOutput).where(LLMOutput.id == output_id).with_for_update())
+    await session.refresh(output)
     result = output.check_result
     dropped = sorted({*result.get("dropped_lines", []), index})
     output.check_result = {**result, "dropped_lines": dropped}  # a new dict: JSONB changes in place go unseen

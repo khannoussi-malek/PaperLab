@@ -40,6 +40,8 @@ async def test_run_streams_only_kept_lines_and_get_shows_them(client, session, f
         (1, "method", "offered", None),
     ]
     assert [mark["k"] for mark in body["lines"][1]["marks"]] == [2, 3]
+    assert set(body["lines"][0]["marks"][0]) == {"id", "k", "quote", "page", "kept"}
+    assert body["lines"][0]["marks"][0]["kept"] is True
 
 
 async def test_run_refuses_with_fewer_than_three_kept_marks(client, session, fake_llm):

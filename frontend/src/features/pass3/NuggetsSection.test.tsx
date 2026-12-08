@@ -2,12 +2,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MarksOut, NuggetDraft, Paper, PaperMark } from '@/entities'
+import { ApiError } from '@/services/api'
 import { NuggetsSection } from './NuggetsSection'
 
 const marks: { data: MarksOut | undefined } = { data: undefined }
 const draft: { data: NuggetDraft | null | undefined } = { data: undefined }
 const keep = { mutate: vi.fn(), isPending: false, error: null as Error | null }
-const drop = { mutate: vi.fn(), isPending: false }
+const drop = { mutate: vi.fn(), isPending: false, error: null as Error | null }
 const run = { status: 'idle', host: null as string | null, problem: null, progress: null, start: vi.fn(), confirm: vi.fn(), stop: vi.fn() }
 
 vi.mock('@/services/queries/marks', () => ({ usePaperMarks: () => marks }))
@@ -23,9 +24,9 @@ const DRAFT: NuggetDraft = {
   n_marks: 3,
   stale: false,
   lines: [
-    { index: 0, type: 'claim', text: 'Attention can replace recurrence.', marks: [{ id: 'm1', k: 1 }], state: 'offered', note_id: null },
-    { index: 1, type: 'method', text: 'Train for one day.', marks: [{ id: 'm2', k: 2 }], state: 'kept', note_id: 'n1' },
-    { index: 2, type: 'idea', text: 'A dropped idea.', marks: [{ id: 'm3', k: 3 }], state: 'dropped', note_id: null },
+    { index: 0, type: 'claim', text: 'Attention can replace recurrence.', marks: [{ id: 'm1', k: 1, quote: 'Quote of m1', page: 2, kept: true }], state: 'offered', note_id: null },
+    { index: 1, type: 'method', text: 'Train for one day.', marks: [{ id: 'm2', k: 2, quote: 'Quote of m2', page: 3, kept: true }], state: 'kept', note_id: 'n1' },
+    { index: 2, type: 'idea', text: 'A dropped idea.', marks: [{ id: 'm3', k: 3, quote: 'Quote of m3', page: 4, kept: true }], state: 'dropped', note_id: null },
   ],
 }
 
@@ -36,6 +37,8 @@ beforeEach(() => {
   draft.data = DRAFT
   keep.mutate.mockReset()
   drop.mutate.mockReset()
+  keep.error = null
+  drop.error = null
   run.status = 'idle'
 })
 
@@ -90,6 +93,31 @@ describe('NuggetsSection', () => {
     draft.data = { ...DRAFT, lines: DRAFT.lines.filter((line) => line.state !== 'offered') }
     renderSection()
     expect(screen.getByText('No new nuggets in this draft. Keep more marks, or suggest again.')).toBeTruthy()
+  })
+
+  it('the quote comes from the draft, so it shows before the marks load; a dropped mark says so', () => {
+    marks.data = undefined
+    draft.data = { ...DRAFT, lines: [{ ...DRAFT.lines[0], marks: [{ ...DRAFT.lines[0].marks[0], kept: false }] }] }
+    renderSection()
+    expect(screen.getByText('Quote of m1')).toBeTruthy()
+    expect(screen.getByText('(no longer kept)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '[M1] Show mark' }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('a keep or drop that fails says so', () => {
+    keep.error = new ApiError('boom', 500, {})
+    const { rerender } = renderSection()
+    expect(screen.getByRole('alert').textContent).toBe("The nugget couldn't be kept. Try again.")
+    keep.error = null
+    drop.error = new ApiError('line_not_found', 404, { detail: 'line_not_found' })
+    rerender(<NuggetsSection paperId="p1" paper={PAPER} onJump={vi.fn()} />)
+    expect(screen.getByRole('alert').textContent).toBe("The nugget couldn't be dropped. Try again.")
+  })
+
+  it('focus moves to the heading after Keep, since the button goes away', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep: Attention can replace recurrence.' }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Nuggets' }))
   })
 
   it('a cloud model asks first', () => {

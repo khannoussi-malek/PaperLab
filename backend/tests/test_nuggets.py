@@ -7,7 +7,7 @@ from test_five_cs_draft import QUOTES, add_mark, three_kept
 from test_sections import paper_with_headings
 
 from app.core.notes import nuggets
-from app.domain.errors import Conflict
+from app.domain.errors import Conflict, NotFound
 from app.models import LLMOutput, Note, NoteKind, PaperMark, Provenance, note_anchors
 from app.providers.llm_fake import FAKE_NUGGETS_TOKENS, FakeLLM
 
@@ -43,7 +43,7 @@ async def test_a_run_saves_the_kept_lines_and_the_raw_reply_stays_on_the_server(
     assert output.content == "".join(FAKE_NUGGETS_TOKENS)
     assert output.check_result["dropped"] == 1 and output.check_result["dropped_lines"] == []
     view = await nuggets.latest_nuggets(session, paper.id)
-    assert [(line.type, line.state, line.marks) for line in view.lines] == [
+    assert [(line.type, line.state, [(m.id, m.k) for m in line.marks]) for line in view.lines] == [
         ("claim", "offered", [(kept[0].id, 1)]),
         ("method", "offered", [(kept[1].id, 2), (kept[2].id, 3)]),
     ]
@@ -146,8 +146,56 @@ async def test_deleting_the_note_offers_the_line_again(session):
 async def test_an_unknown_draft_or_line_is_not_found(session):
     paper, _, _ = await three_kept(session)
     output_id, _ = await suggest(session, paper)
-    with pytest.raises(Exception, match="line_not_found"):
+    with pytest.raises(NotFound, match="line_not_found"):
         await nuggets.keep_nugget(session, paper.id, output_id, 5)
     other, _ = await paper_with_headings(session, HEADINGS, texts=["a.", "b.", "c.", "d."])
-    with pytest.raises(Exception, match="draft_not_found"):
+    with pytest.raises(NotFound, match="draft_not_found"):
         await nuggets.drop_nugget(session, other.id, output_id, 0)
+
+
+async def test_a_line_shows_its_marks_quotes_even_after_a_mark_is_dropped(session):
+    paper, _, kept = await three_kept(session)
+    await suggest(session, paper)
+    await session.execute(update(PaperMark).where(PaperMark.id == kept[0].id).values(state="dropped"))
+    await session.commit()
+
+    line = (await nuggets.latest_nuggets(session, paper.id)).lines[0]
+
+    assert [(m.id, m.quote, m.kept) for m in line.marks] == [(kept[0].id, QUOTES[0], False)]
+
+
+async def test_a_kept_nugget_whose_kind_changed_still_settles_its_line(session):
+    paper, _, _ = await three_kept(session)
+    output_id, _ = await suggest(session, paper)
+    view = await nuggets.keep_nugget(session, paper.id, output_id, 0)
+    await session.execute(update(Note).where(Note.id == view.id).values(kind=NoteKind.SUMMARY))
+    await session.commit()
+
+    assert (await nuggets.latest_nuggets(session, paper.id)).lines[0].state == "kept"
+    assert (await nuggets.keep_nugget(session, paper.id, output_id, 0)).id == view.id
+    with pytest.raises(Conflict, match="line_kept"):
+        await nuggets.drop_nugget(session, paper.id, output_id, 0)
+
+
+async def test_keeping_a_dropped_line_keeps_it(session):
+    paper, _, _ = await three_kept(session)
+    output_id, _ = await suggest(session, paper)
+    await nuggets.drop_nugget(session, paper.id, output_id, 0)  # then a stale tab keeps it: keeping wins
+    await nuggets.keep_nugget(session, paper.id, output_id, 0)
+    assert (await nuggets.latest_nuggets(session, paper.id)).lines[0].state == "kept"
+
+
+async def test_two_marks_on_one_spot_with_int_and_float_boxes_make_one_anchor(session):
+    paper, _, kept = await three_kept(session)
+    await session.execute(update(PaperMark).where(PaperMark.id == kept[1].id).values(bbox=[[72, 100, 540, 120]]))
+    await session.execute(
+        update(PaperMark)
+        .where(PaperMark.id == kept[2].id)
+        .values(page=kept[1].page, bbox=[[72.0, 100.0, 540.0, 120.0]])
+    )
+    await session.commit()
+    output_id, _ = await suggest(session, paper)
+
+    view = await nuggets.keep_nugget(session, paper.id, output_id, 1)
+
+    assert len(view.anchors) == 1

@@ -4,14 +4,20 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.five_cs_draft import DraftMarkOut
+
+class NuggetMarkOut(BaseModel):
+    id: uuid.UUID
+    k: int  # the [Mk] the reply cited
+    quote: str
+    page: int
+    kept: bool  # false once the reader drops the mark: the line is then stale
 
 
 class NuggetLineOut(BaseModel):
     index: int
     type: Literal["claim", "method", "idea"]
     text: str
-    marks: list[DraftMarkOut]
+    marks: list[NuggetMarkOut]
     state: Literal["offered", "kept", "dropped"]
     note_id: uuid.UUID | None  # the nugget note a kept line became
 

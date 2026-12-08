@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { sileo } from 'sileo'
 import type { MarkPatch, MarksOut, PaperMark } from '@/entities'
 import { marksApi } from '@/services/api/marks'
+import { invalidateNuggets } from './nuggets'
 
 const marksKey = (paperId: string) => ['paper-marks', paperId] as const
 
@@ -37,7 +38,8 @@ export function usePatchMark(paperId: string) {
       client.setQueryData(key, context?.previous)
       sileo.error({ title: "Couldn't save the mark" })
     },
-    onSettled: () => client.invalidateQueries({ queryKey: key }),
+    // the nuggets draft flags a line whose mark is no longer kept: refetch it too, so the flag shows before Keep
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: key }), invalidateNuggets(client, paperId)]),
   })
 }
 

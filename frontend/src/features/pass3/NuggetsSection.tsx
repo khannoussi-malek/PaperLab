@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import type { NuggetLine, Paper, PaperMark } from '@/entities'
 import { Button } from '@/components/ui/button'
 import { isConflict } from '@/services/api'
@@ -19,6 +20,8 @@ const HELP = 'A claim, method or idea from this paper, in your own words. Write 
 const TOO_FEW = 'Keep at least 3 marks in First pass to suggest nuggets.'
 const STALE_LINE = 'Some marks this draft rests on have changed. Suggest again.'
 const NOTHING_LEFT = 'No new nuggets in this draft. Keep more marks, or suggest again.'
+const KEEP_FAILED = "The nugget couldn't be kept. Try again."
+const DROP_FAILED = "The nugget couldn't be dropped. Try again."
 
 /** "Nuggets": AI suggestions from the reader's kept marks, each kept or dropped on its own after its quote is read. */
 export function NuggetsSection({ paperId, paper, onJump }: Props) {
@@ -32,12 +35,21 @@ export function NuggetsSection({ paperId, paper, onJump }: Props) {
   const byId = new Map((marks.data?.marks ?? []).map((mark) => [mark.id, mark]))
   const shown = current ? current.lines.filter((line) => line.state !== 'dropped') : []
   const offered = shown.filter((line) => line.state === 'offered')
-  const stale = !!current && (current.stale || isConflict(keep.error, 'draft_stale'))
+  const staleKeep = isConflict(keep.error, 'draft_stale')
+  const stale = !!current && (current.stale || staleKeep)
+  const failed = keep.error && !staleKeep ? KEEP_FAILED : drop.error ? DROP_FAILED : null
+  // the clicked button goes away (the row reads "Kept as a note" or leaves), so focus lands on the heading
+  const heading = useRef<HTMLHeadingElement>(null)
+  const settle = (action: (line: { outputId: string; index: number }) => void, index: number) => {
+    if (!current) return
+    action({ outputId: current.output_id, index })
+    heading.current?.focus()
+  }
 
   return (
     <section aria-labelledby="nuggets-heading" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h3 id="nuggets-heading" className="text-sm font-semibold">Nuggets</h3>
+        <h3 id="nuggets-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Nuggets</h3>
         <Button size="sm" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
           {current ? 'Suggest again' : 'Suggest nuggets'}
         </Button>
@@ -71,13 +83,14 @@ export function NuggetsSection({ paperId, paper, onJump }: Props) {
                 line={line}
                 byId={byId}
                 busy={keep.isPending || drop.isPending}
-                onKeep={() => keep.mutate({ outputId: current.output_id, index: line.index })}
-                onDrop={() => drop.mutate({ outputId: current.output_id, index: line.index })}
+                onKeep={() => settle((ref) => keep.mutate(ref), line.index)}
+                onDrop={() => settle((ref) => drop.mutate(ref), line.index)}
                 onJump={onJump}
               />
             ))}
           </ul>
           {stale && <p role="alert" className="text-sm text-destructive">{STALE_LINE}</p>}
+          {failed && <p role="alert" className="text-sm text-destructive">{failed}</p>}
         </>
       )}
     </section>
@@ -102,20 +115,17 @@ function NuggetRow({ line, byId, busy, onKeep, onDrop, onJump }: RowProps) {
         <span>{line.text}</span>
       </div>
       {line.marks.map((cited) => {
-        const mark = byId.get(cited.id)
+        // the quote comes from the draft, so it shows even before the marks load; the jump needs the loaded mark
+        const mark = cited.kept ? byId.get(cited.id) : undefined
         return (
           <div key={cited.id} className="flex items-start gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`[M${cited.k}] Show mark`}
-              title={mark?.state === 'kept' ? undefined : 'This mark is no longer kept'}
-              disabled={mark?.state !== 'kept'}
-              onClick={() => mark && onJump(mark)}
-            >
+            <Button size="sm" variant="ghost" aria-label={`[M${cited.k}] Show mark`} disabled={!mark} onClick={() => mark && onJump(mark)}>
               [M{cited.k}]
             </Button>
-            {mark && <blockquote className="border-l-2 pl-2 text-muted-foreground">{mark.quote}</blockquote>}
+            <blockquote className="border-l-2 pl-2 text-muted-foreground">
+              {cited.quote}
+              {!cited.kept && <span className="ml-1 text-xs">(no longer kept)</span>}
+            </blockquote>
           </div>
         )
       })}

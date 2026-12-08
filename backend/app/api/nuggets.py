@@ -12,9 +12,8 @@ from app.api.chat import STREAM_RESPONSES
 from app.api.chat_stream import stream_output
 from app.api.deps import CheckLLMDep, SessionDep
 from app.core.notes import nuggets
-from app.schemas.five_cs_draft import DraftMarkOut
 from app.schemas.notes import NoteOut
-from app.schemas.nuggets import NuggetDraftOut, NuggetLineOut
+from app.schemas.nuggets import NuggetDraftOut, NuggetLineOut, NuggetMarkOut
 
 router = APIRouter(tags=["nuggets"])
 
@@ -59,7 +58,7 @@ async def get_nuggets(paper_id: uuid.UUID, session: SessionDep) -> NuggetDraftOu
             text=line.text,
             state=line.state,
             note_id=line.note_id,
-            marks=[DraftMarkOut(id=i, k=k) for i, k in line.marks],
+            marks=[NuggetMarkOut(id=m.id, k=m.k, quote=m.quote, page=m.page, kept=m.kept) for m in line.marks],
         )  # fmt: skip
         for line in view.lines
     ]

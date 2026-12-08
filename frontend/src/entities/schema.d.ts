@@ -7056,7 +7056,7 @@ export interface components {
             /** Text */
             text: string;
             /** Marks */
-            marks: components["schemas"]["DraftMarkOut"][];
+            marks: components["schemas"]["NuggetMarkOut"][];
             /**
              * State
              * @enum {string}
@@ -7064,6 +7064,22 @@ export interface components {
             state: "offered" | "kept" | "dropped";
             /** Note Id */
             note_id: string | null;
+        };
+        /** NuggetMarkOut */
+        NuggetMarkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** K */
+            k: number;
+            /** Quote */
+            quote: string;
+            /** Page */
+            page: number;
+            /** Kept */
+            kept: boolean;
         };
         /** NumberAddedOut */
         NumberAddedOut: {
