@@ -168,11 +168,11 @@ def test_an_elided_quote_is_dropped_out_of_order_or_split_over_passages():
 
 def test_a_quote_cut_short_is_kept_and_a_piece_under_three_words_is_left_out():
     cut_short = 'Got: x [C1] "The inductive part enables us to add any new themes..."'
-    short_piece = 'Got: x [C1] "AUC [...] treats the related work [...] the data"'
+    short_piece = 'Got: x [C1] "AUC [...] treats the related work as the basis [...] the data"'
     only_short = 'Got: x [C1] "The deductive ... the data"'
 
     assert parse_quiz_line(cut_short, [TWO], cut=False).quote == "The inductive part enables us to add any new themes"
-    assert parse_quiz_line(short_piece, [TWO], cut=False).quote == "treats the related work"
+    assert parse_quiz_line(short_piece, [TWO], cut=False).quote == "treats the related work as the basis"
     assert parse_quiz_line(only_short, [TWO], cut=False) is None
 
 
@@ -188,3 +188,31 @@ def test_never_says_keeps_a_number_the_section_lacks():
     section = "The participants slept in the lab for six weeks."
 
     assert parse_quiz_line(f"Wrong: they had 500 participants {NEVER_SAYS}", [section], cut=False) is not None
+
+
+def test_an_elided_quote_stays_under_the_quote_cap():
+    passage = " ".join(["word"] * 45) + " end " + " ".join(["other"] * 45) + " stop"
+    line = 'Got: x [C1] "' + " ".join(["word"] * 45) + " end ... " + " ".join(["other"] * 45) + ' stop"'
+
+    assert parse_quiz_line(line, [passage], cut=False) is None
+
+
+def test_an_elided_quote_must_keep_its_numbers_and_most_of_its_words():
+    passage = "The model achieves an AUC of 0.87 on the held-out test set."
+
+    assert parse_quiz_line('Got: x [C1] "The model achieves an [...] AUC [...] 0.87"', [passage], cut=False) is None
+    four_dots = 'Got: x [C1] "The model achieves an AUC .... on the held-out test set"'
+    assert parse_quiz_line(four_dots, [passage], cut=False)
+
+
+@pytest.mark.parametrize(
+    ("section", "wrong"),
+    [
+        ("The model predicts 2 classes, not 3, from the data.", "it predicts 3 classes"),
+        ("The study randomised participants into two arms of the trial.", "the study did not randomise participants"),
+        ("The estimated bias was 10.0 across all runs of the model.", "the bias was 0.0"),
+        ("The grid had 2 and 4 layers in the encoder.", "it was 2 and 4"),
+    ],
+)
+def test_never_says_keeps_a_wrong_with_a_number_or_a_negation(section, wrong):
+    assert parse_quiz_line(f"Wrong: {wrong} {NEVER_SAYS}", [section], cut=False) is not None
