@@ -88,6 +88,10 @@ async def test_patch_changes_only_the_label_and_delete_returns_204(session, clie
         "from_paper": str(left.id),
         "to_paper": str(right.id),
         "label": "contradicts",
+        "kind": None,  # an untyped link: the label is the owner's own words
+        "provenance": "human",
+        "from_quote": None,
+        "to_quote": None,
     }
 
     assert (await client.patch(f"/api/links/{link.id}", json={"label": "  "})).status_code == 422

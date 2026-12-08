@@ -51,6 +51,10 @@ class LinkOut(BaseModel):
     from_paper: uuid.UUID
     to_paper: uuid.UUID
     label: str
+    kind: Literal["agrees", "extends", "contradicts"] | None = None
+    provenance: Literal["human", "llm", "llm_edited"] = "human"
+    from_quote: str | None = None  # from from_paper
+    to_quote: str | None = None
 
 
 class LinkIn(BaseModel):
@@ -60,4 +64,7 @@ class LinkIn(BaseModel):
 
 
 class LinkUpdate(BaseModel):
-    label: str
+    """Either or both. A kind of null makes the link untyped again."""
+
+    label: str | None = None
+    kind: Literal["agrees", "extends", "contradicts"] | None = None
