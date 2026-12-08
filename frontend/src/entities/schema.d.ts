@@ -964,7 +964,8 @@ export interface paths {
         /**
          * Keep Link
          * @description Line `index` kept as the pair's typed link; keeping it again returns the same link. 404 draft_not_found,
-         *     line_not_found, or the other paper; 409 paper_not_ready, link_exists (the pair already has a typed link).
+         *     line_not_found, or the other paper; 410 the other paper was merged; 409 paper_not_ready, link_exists (the pair
+         *     already has a typed link).
          */
         post: operations["keep_link_api_papers__paper_id__links_draft__output_id__lines__index__keep_post"];
         delete?: never;
@@ -1007,6 +1008,74 @@ export interface paths {
         get: operations["typed_links_api_papers__paper_id__links_typed_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/open-problems/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Problems
+         * @description The paper's newest open-problems draft, or null. 404: unknown paper.
+         */
+        get: operations["get_problems_api_papers__paper_id__open_problems_draft_get"];
+        put?: never;
+        /**
+         * Run Problems
+         * @description Open problems drafted from the reader's nuggets, assumption marks, rebuild check and contradicting links: kept
+         *     lines streamed as tokens, then done. Checked before streaming, in order: 404 model_not_found / 409 no_model /
+         *     409 remote_model_needs_confirm, 404 paper, 409 paper_not_ready, 409 nothing_to_draft (no kept nugget and no Not
+         *     challenged or Missing line). A reply with no kept line still saves its output.
+         */
+        post: operations["run_problems_api_papers__paper_id__open_problems_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/open-problems/draft/{output_id}/lines/{index}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Problem
+         * @description Line `index` kept as one future_work note; keeping it again returns the same note. 404 draft_not_found,
+         *     line_not_found.
+         */
+        post: operations["keep_problem_api_papers__paper_id__open_problems_draft__output_id__lines__index__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/open-problems/draft/{output_id}/lines/{index}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Problem
+         * @description Line `index` hidden for good. 404 draft_not_found, line_not_found; 409 line_kept.
+         */
+        post: operations["drop_problem_api_papers__paper_id__open_problems_draft__output_id__lines__index__drop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4091,7 +4160,8 @@ export interface paths {
         head?: never;
         /**
          * Rename Link
-         * @description The label, the kind, or both; the pair and its direction stay as drawn. 404 gone, 422 a bad label.
+         * @description The label, the kind, or both; the pair and its direction stay as drawn. 404 gone, 422 a bad label, a bad kind
+         *     or nothing to change.
          */
         patch: operations["rename_link_api_links__link_id__patch"];
         trace?: never;
@@ -7809,6 +7879,44 @@ export interface components {
              * @default 0
              */
             identified_databases: number;
+        };
+        /** ProblemCiteOut */
+        ProblemCiteOut: {
+            /** Tag */
+            tag: string;
+            /** Text */
+            text: string;
+        };
+        /** ProblemLineOut */
+        ProblemLineOut: {
+            /** Index */
+            index: number;
+            /** Text */
+            text: string;
+            /** Cites */
+            cites: components["schemas"]["ProblemCiteOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "offered" | "kept" | "dropped";
+            /** Note Id */
+            note_id: string | null;
+        };
+        /** ProblemsDraftOut */
+        ProblemsDraftOut: {
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Lines */
+            lines: components["schemas"]["ProblemLineOut"][];
         };
         /** PromoteRequest */
         PromoteRequest: {
@@ -11786,6 +11894,136 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TypedLinkOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_problems_api_papers__paper_id__open_problems_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemsDraftOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_problems_api_papers__paper_id__open_problems_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_problem_api_papers__paper_id__open_problems_draft__output_id__lines__index__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_problem_api_papers__paper_id__open_problems_draft__output_id__lines__index__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
