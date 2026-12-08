@@ -68,6 +68,8 @@ def fake_check_reply(prompt: str) -> list[str]:
     # token 3 opens with the end of the Unsupported line ("1].\n"): the new line goes after it, not inside it
     end, newline, rest = FAKE_CHECK_TOKENS[3].partition("\n")
     return [*FAKE_CHECK_TOKENS[:3], end + newline, FAKE_REBUILD_LINE, rest, *FAKE_CHECK_TOKENS[4:]]
+
+
 # The nuggets draft on the fake stack (M83): two kept lines and one dropped (no citation), whatever marks were sent.
 FAKE_NUGGETS_TOKENS = [
     "Claim: one memory store holds recall steady on long texts [M1]\n",
@@ -313,6 +315,14 @@ def fake_tokens(system: str, prompt: str) -> list[str]:
     return reply(prompt) if reply else FAKE_TOKENS
 
 
+def _one(reply: Callable[[str], str]) -> Callable[[str], list[str]]:
+    return lambda prompt: [reply(prompt)]
+
+
+def _fixed(tokens: list[str]) -> Callable[[str], list[str]]:
+    return lambda prompt: tokens
+
+
 def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     """The checks (never given the notes reply) and each feature's reply; the first pair wins. Imports are lazy."""
     from app.core.chat.answer_check import SYSTEM_PROMPT as ANSWER_CHECK_SYSTEM_PROMPT
@@ -338,30 +348,27 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
 
-    one = lambda reply: lambda prompt: [reply(prompt)]  # noqa: E731
-    fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
-        (NUGGETS_SYSTEM, fixed(FAKE_NUGGETS_TOKENS)),
-        (CHECK_SYSTEM_PROMPT, fake_check_reply), (FIVE_CS_DRAFT_SYSTEM, one(fake_five_cs_draft_reply)),
-        (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
-        (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, one(fake_marks_reply)),
-        (BACKGROUND_SYSTEM, one(fake_background_reply)), (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),
+        (CHECK_SYSTEM_PROMPT, fake_check_reply), (FIVE_CS_DRAFT_SYSTEM, _one(fake_five_cs_draft_reply)),
+        (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, _one(fake_quiz_check_reply)),
+        (WORKSPACE_SYSTEM_PROMPT, _fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, _one(fake_marks_reply)),
+        (BACKGROUND_SYSTEM, _one(fake_background_reply)), (EACH_PAPER_SYSTEM, _fixed(FAKE_WORKSPACE_TOKENS)),
         # M8.5: every paper covers it, from its first passage.
         (PAPER_READING_SYSTEM_PROMPT,
-         fixed([json.dumps({"status": "found", "answer": "The paper addresses this.", "cites": ["P1"]})])),
-        (NOTE_SUGGESTIONS_SYSTEM_PROMPT, fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)),
-        (SCREENING_SYSTEM_PROMPT, fixed(FAKE_SCREENING_TOKENS)),
-        (SCREENING_SYSTEM_PROMPT_V2, one(fake_screening_reply)),
-        (EVIDENCE_CARD_SYSTEM_PROMPT, one(fake_evidence_card_reply)),
-        (ANSWER_CHECK_SYSTEM_PROMPT, one(fake_claim_check_reply)),  # the claim check's reply shape (M34)
-        (CLAIM_CHECK_SYSTEM_PROMPT, one(fake_claim_check_reply)),
-        (CLAIM_DETECT_SYSTEM_PROMPT, one(fake_claim_detect_reply)),
-        (SECTION_REVIEW_SYSTEM_PROMPT, one(fake_section_review_reply)),
-        (NUMBER_SUGGEST_SYSTEM_PROMPT, one(fake_number_suggest_reply)),
-        (CHART_SYSTEM_PROMPT, one(fake_chart_reply)), (DIAGRAM_SYSTEM_PROMPT, one(fake_diagram_reply)),
-        (DRAFT_REVIEW_SYSTEM_PROMPT, one(fake_draft_review_reply)),
+         _fixed([json.dumps({"status": "found", "answer": "The paper addresses this.", "cites": ["P1"]})])),
+        (NOTE_SUGGESTIONS_SYSTEM_PROMPT, _fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)),
+        (SCREENING_SYSTEM_PROMPT, _fixed(FAKE_SCREENING_TOKENS)), (NUGGETS_SYSTEM, _fixed(FAKE_NUGGETS_TOKENS)),
+        (SCREENING_SYSTEM_PROMPT_V2, _one(fake_screening_reply)),
+        (EVIDENCE_CARD_SYSTEM_PROMPT, _one(fake_evidence_card_reply)),
+        (ANSWER_CHECK_SYSTEM_PROMPT, _one(fake_claim_check_reply)),  # the claim check's reply shape (M34)
+        (CLAIM_CHECK_SYSTEM_PROMPT, _one(fake_claim_check_reply)),
+        (CLAIM_DETECT_SYSTEM_PROMPT, _one(fake_claim_detect_reply)),
+        (SECTION_REVIEW_SYSTEM_PROMPT, _one(fake_section_review_reply)),
+        (NUMBER_SUGGEST_SYSTEM_PROMPT, _one(fake_number_suggest_reply)),
+        (CHART_SYSTEM_PROMPT, _one(fake_chart_reply)), (DIAGRAM_SYSTEM_PROMPT, _one(fake_diagram_reply)),
+        (DRAFT_REVIEW_SYSTEM_PROMPT, _one(fake_draft_review_reply)),
         (DRAFT_VERIFY_SYSTEM_PROMPT,
-         fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
+         _fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
     return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM,
                       FIVE_CS_DRAFT_SYSTEM, NUGGETS_SYSTEM}), dict(reversed(pairs))
