@@ -6,11 +6,13 @@ import { ThirdPassPanel } from './ThirdPassPanel'
 
 vi.mock('./NuggetsSection', () => ({ NuggetsSection: () => <section aria-label="Nuggets" /> }))
 vi.mock('./LinksSection', () => ({ LinksSection: () => <section aria-label="Links" /> }))
+vi.mock('./OpenProblemsSection', () => ({ OpenProblemsSection: () => <section aria-label="Open problems" /> }))
 
-it('names the pass and holds the Nuggets and Links sections', () => {
+it('names the pass and holds the Nuggets, Links and Open problems sections', () => {
   render(<ThirdPassPanel paperId="p1" paper={{ status: 'ready' } as Paper} onJump={vi.fn()} />)
   const panel = screen.getByRole('complementary', { name: 'Third pass' })
   expect(panel.textContent).toContain('Turn what you read into pieces you can reuse')
   expect(screen.getByRole('region', { name: 'Nuggets' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Links' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Open problems' })).toBeTruthy()
 })

@@ -40,7 +40,7 @@ FAKE_MODEL_READS = (
     "chat.answer_check", "chat.chat", "chat.chat_charts", "chat.claim_detect", "chat.claims", "chat.each_paper",
     "manuscripts.diagram", "manuscripts.draft_review", "manuscripts.section_review", "notes.checks",
     "notes.evidence_cards", "notes.five_cs_draft", "notes.note_suggestions", "notes.number_suggest", "notes.quiz",
-    "notes.nuggets", "papers.background", "papers.links_draft",
+    "notes.nuggets", "notes.open_problems", "papers.background", "papers.links_draft",
     "papers.marks", "search.screening_suggest",
 )
 ALLOWED_UPWARD |= {("app.providers.llm_fake", f"app.core.{name}"): "fake model" for name in FAKE_MODEL_READS}
