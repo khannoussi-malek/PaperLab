@@ -6,6 +6,7 @@ import { ThirdPassPanel } from './ThirdPassPanel'
 
 vi.mock('./NuggetsSection', () => ({ NuggetsSection: () => <section aria-label="Nuggets" /> }))
 vi.mock('./LinksSection', () => ({ LinksSection: () => <section aria-label="Links" /> }))
+vi.mock('./HandoutButton', () => ({ HandoutButton: () => <button>Handout</button> }))
 vi.mock('./OpenProblemsSection', () => ({ OpenProblemsSection: () => <section aria-label="Open problems" /> }))
 
 it('names the pass and holds the Nuggets, Links and Open problems sections', () => {
@@ -15,4 +16,5 @@ it('names the pass and holds the Nuggets, Links and Open problems sections', () 
   expect(screen.getByRole('region', { name: 'Nuggets' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Links' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Open problems' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Handout' })).toBeTruthy()
 })

@@ -7,7 +7,7 @@ const QUESTION = 'does this hold beyond the setting the paper tested?'
 
 // The fake model marks each section's first passage and suggests a Claim nugget from [M1]. It then drafts one open
 // problem citing the inputs it was sent, plus a line with no citation, which the rules drop.
-test('draft open problems from a kept nugget: the input shows first, and a kept one is a Future work note', async ({ page, request, paperId }) => {
+test('draft open problems from a kept nugget: the input shows first, a kept one is a Future work note, and the handout holds both', async ({ page, request, paperId }) => {
   await openReader(page, paperId)
   await page.getByRole('tab', { name: 'First pass' }).click()
   const firstPass = page.getByRole('complementary', { name: 'First pass' })
@@ -39,6 +39,13 @@ test('draft open problems from a kept nugget: the input shows first, and a kept 
   const problem = notes.find((n) => n.kind === 'future_work')
   expect(problem).toMatchObject({ provenance: 'llm', body: `${QUESTION}\nFrom: Claim: ${CLAIM}` })
   expect(problem!.anchors.length).toBeGreaterThan(0)
+
+  // The handout holds the kept nugget and the kept open problem, each under its own heading.
+  const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('link', { name: 'Handout' }).click()])
+  expect(download.suggestedFilename()).toMatch(/-handout\.md$/)
+  const handout = await (await request.get(`/api/papers/${paperId}/handout.md`)).text()
+  expect(handout).toContain(`## Nuggets\n\n- Claim: ${CLAIM} (p. `)
+  expect(handout).toContain(`## Open problems\n\n- ${QUESTION}`)
 
   await page.reload()
   await page.getByRole('tab', { name: 'Third pass' }).click()
