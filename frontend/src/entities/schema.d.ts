@@ -685,6 +685,94 @@ export interface paths {
         patch: operations["decide_mark_api_marks__mark_id__patch"];
         trace?: never;
     };
+    "/api/papers/{paper_id}/background/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Background
+         * @description What this paper assumes: kept lines streamed as tokens, then done. A re-run replaces the suggested and unmarked
+         *     items and keeps the rest. Checked before streaming, in order: 404 model_not_found / 409 no_model /
+         *     409 remote_model_needs_confirm, 404 paper, 409 needs_full_text, 409 paper_not_ready. A reply with no kept line
+         *     still saves its output.
+         */
+        post: operations["run_background_api_papers__paper_id__background_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan
+         * @description The paper's plan items, background first. 404: unknown paper.
+         */
+        get: operations["get_plan_api_papers__paper_id__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/plan/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Plan Question
+         * @description A question the reader writes, kept. 404 unknown paper; 422 empty_question, question_too_long, not_a_question.
+         */
+        post: operations["add_plan_question_api_papers__paper_id__plan_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Plan Item
+         * @description Deletes one item. 404 unknown item.
+         */
+        delete: operations["delete_plan_item_api_plan__item_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Plan Item
+         * @description One act on an item: a mark, a keep, an edit or a done tick. 404 unknown item; 422 nothing_to_change,
+         *     mark_on_question, bad_state, or the text codes.
+         */
+        patch: operations["patch_plan_item_api_plan__item_id__patch"];
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -7145,6 +7233,80 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** PlanItemOut */
+        PlanItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Paper Id
+             * Format: uuid
+             */
+            paper_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "background" | "question";
+            /** Text */
+            text: string;
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "human" | "llm" | "llm_edited";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "suggested" | "kept";
+            /** Mark */
+            mark: ("known" | "look_up" | "skip") | null;
+            /** Done */
+            done: boolean;
+            ref: components["schemas"]["PlanRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Items */
+            items: components["schemas"]["PlanItemOut"][];
+            /** Has References */
+            has_references: boolean;
+        };
+        /** PlanPatch */
+        PlanPatch: {
+            /** Mark */
+            mark?: ("known" | "look_up" | "skip") | null;
+            /** State */
+            state?: "kept" | null;
+            /** Text */
+            text?: string | null;
+            /** Done */
+            done?: boolean | null;
+        };
+        /** PlanRef */
+        PlanRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+            /** First Author */
+            first_author: string | null;
+            /** Library Paper Id */
+            library_paper_id: string | null;
+        };
         /** PrescreenCounts */
         PrescreenCounts: {
             /**
@@ -7355,6 +7517,11 @@ export interface components {
              * @default true
              */
             add_to_chat: boolean;
+        };
+        /** QuestionIn */
+        QuestionIn: {
+            /** Text */
+            text: string;
         };
         /**
          * QueueOut
@@ -10577,6 +10744,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_background_api_papers__paper_id__background_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_api_papers__paper_id__plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_plan_question_api_papers__paper_id__plan_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_plan_item_api_plan__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_plan_item_api_plan__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItemOut"];
                 };
             };
             /** @description Validation Error */
