@@ -24,6 +24,7 @@ import { ReaderPages } from '@/pages/reader/ReaderPages'
 import { ReaderSidePanel } from '@/pages/reader/ReaderSidePanel'
 import { useCitations } from '@/features/reader/useCitations'
 import { useFlash } from '@/features/reader/useFlash'
+import { usePaperMarkLayer } from '@/pages/reader/usePaperMarkLayer'
 import { useNoteComposer } from '@/features/reader/useNoteComposer'
 import { useNoteFocus } from '@/features/reader/useNoteFocus'
 import { useReaderDocument } from '@/features/reader/useReaderDocument'
@@ -85,6 +86,7 @@ export function ReaderPage({ paperId, tab, target }: Props) {
   const jumpBack = useJumpBack(pagesRef, scale)
   const { flash, flashChunk } = useFlash(doc)
   const lensReader = useLensReader(paperId, tab, flashChunk)
+  const paperMarks = usePaperMarkLayer(paperId, showTab, flashChunk)
   const { activeNoteId, setActiveNoteId, focusNote, showPromotedNote } = useNoteFocus(paperId, tab, notes, showTab)
   useReaderTarget({ paperId, tab, target, doc, noPdf, notesQuery, flashChunk, focusNote })
 
@@ -239,6 +241,7 @@ export function ReaderPage({ paperId, tab, target }: Props) {
         onColorNote={recolorNote}
         onDeleteNote={deleteNote}
         onFlashChunk={flashChunk}
+        paperMarks={paperMarks}
       />
 
       {numberDraft && (

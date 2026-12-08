@@ -55,6 +55,8 @@ vi.mock('@/services/queries/lenses', () => ({
 }))
 vi.mock('@/features/lenses/LensPanel', () => ({ LensPanel: () => null }))
 vi.mock('@/features/quiz/QuizPanel', () => ({ QuizPanel: () => null }))
+vi.mock('@/features/pass1/FirstPassPanel', () => ({ FirstPassPanel: () => null }))
+vi.mock('@/services/queries/marks', () => ({ usePaperMarks: () => ({ data: undefined }) }))
 vi.mock('@/features/discovery/SimilarTab', () => ({ SimilarTab: () => null }))
 vi.mock('@/features/references/ReferencesTab', () => ({ ReferencesTab: () => null }))
 vi.mock('@/features/evidence/EvidencePanel', () => ({ EvidencePanel: () => null }))
