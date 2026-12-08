@@ -48,6 +48,11 @@ describe('parseRoute', () => {
     expect(parseRoute(readerHref(id, 'lens'))).toEqual({ name: 'reader', paperId: id, tab: 'lens', target: null })
   })
 
+  it('keeps the Third pass tab in the hash', () => {
+    expect(readerHref(id, 'pass3')).toBe(`#/papers/${id}?tab=pass3`)
+    expect(parseRoute(readerHref(id, 'pass3'))).toEqual({ name: 'reader', paperId: id, tab: 'pass3', target: null })
+  })
+
   it('treats an unknown tab as Notes', () => {
     expect(parseRoute(`#/papers/${id}?tab=graph`)).toEqual({ name: 'reader', paperId: id, tab: 'notes', target: null })
   })

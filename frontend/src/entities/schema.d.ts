@@ -821,6 +821,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/{paper_id}/nuggets/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Nuggets
+         * @description The paper's newest nuggets draft, or null. 404: unknown paper.
+         */
+        get: operations["get_nuggets_api_papers__paper_id__nuggets_draft_get"];
+        put?: never;
+        /**
+         * Run Nuggets
+         * @description Nuggets suggested from the paper's kept marks: kept lines streamed as tokens, then done. Checked before
+         *     streaming, in order: 404 model_not_found / 409 no_model / 409 remote_model_needs_confirm, 404 paper,
+         *     409 paper_not_ready, 409 no_kept_marks (fewer than 3 kept marks). A reply with no kept line still saves its
+         *     output.
+         */
+        post: operations["run_nuggets_api_papers__paper_id__nuggets_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/nuggets/draft/{output_id}/lines/{index}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Nugget
+         * @description Line `index` kept as one nugget note; keeping it again returns the same note. 404 draft_not_found,
+         *     line_not_found; 409 draft_stale when a cited mark is no longer kept.
+         */
+        post: operations["keep_nugget_api_papers__paper_id__nuggets_draft__output_id__lines__index__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/nuggets/draft/{output_id}/lines/{index}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Nugget
+         * @description Line `index` hidden for good. 404 draft_not_found, line_not_found; 409 line_kept.
+         */
+        post: operations["drop_nugget_api_papers__paper_id__nuggets_draft__output_id__lines__index__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -6806,7 +6874,7 @@ export interface components {
          * NoteKind
          * @enum {string}
          */
-        NoteKind: "five_cs" | "summary" | "reconstruction" | "assumption" | "future_work" | "figure" | "qa";
+        NoteKind: "five_cs" | "summary" | "reconstruction" | "assumption" | "future_work" | "figure" | "qa" | "nugget";
         /** NoteOut */
         NoteOut: {
             /**
@@ -6956,6 +7024,46 @@ export interface components {
              * Format: uuid
              */
             chunk_id: string;
+        };
+        /** NuggetDraftOut */
+        NuggetDraftOut: {
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** N Marks */
+            n_marks: number;
+            /** Stale */
+            stale: boolean;
+            /** Lines */
+            lines: components["schemas"]["NuggetLineOut"][];
+        };
+        /** NuggetLineOut */
+        NuggetLineOut: {
+            /** Index */
+            index: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "claim" | "method" | "idea";
+            /** Text */
+            text: string;
+            /** Marks */
+            marks: components["schemas"]["DraftMarkOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "offered" | "kept" | "dropped";
+            /** Note Id */
+            note_id: string | null;
         };
         /** NumberAddedOut */
         NumberAddedOut: {
@@ -11106,6 +11214,136 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NoteOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_nuggets_api_papers__paper_id__nuggets_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NuggetDraftOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_nuggets_api_papers__paper_id__nuggets_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReadingEvent"] | components["schemas"]["SourcesEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_nugget_api_papers__paper_id__nuggets_draft__output_id__lines__index__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_nugget_api_papers__paper_id__nuggets_draft__output_id__lines__index__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                output_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

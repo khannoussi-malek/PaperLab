@@ -6,6 +6,7 @@ import { DataPanel } from '@/features/datasets/DataPanel'
 import { LensPanel } from '@/features/lenses/LensPanel'
 import { QuizPanel } from '@/features/quiz/QuizPanel'
 import { FirstPassPanel } from '@/features/pass1/FirstPassPanel'
+import { ThirdPassPanel } from '@/features/pass3/ThirdPassPanel'
 import type { useLensReader } from '@/features/lenses/useLensReader'
 import { SimilarTab } from '@/features/discovery/SimilarTab'
 import { NotesPanel } from '@/features/notes/NotesPanel'
@@ -143,6 +144,7 @@ export function ReaderSidePanel(props: Props) {
           onShowReferences={() => showTab('references')}
         />
       }
+      pass3={<ThirdPassPanel paperId={paperId} paper={paper} onJump={paperMarks.jumpMark} />}
     />
   )
 }

@@ -9,6 +9,7 @@ export const KIND_LABEL: Record<NoteKind, string> = {
   future_work: 'Future work',
   figure: 'Figure',
   qa: 'Q&A',
+  nugget: 'Nugget',
 }
 
 const FIGURE_QUESTIONS = [
@@ -27,6 +28,7 @@ export const KIND_HINT: Record<NoteKind, string> = {
   future_work: 'An idea this paper leaves open.',
   figure: FIGURE_QUESTIONS,
   qa: 'Saved from the Quiz tab: questions asked by the quiz; answers are yours.',
+  nugget: 'A claim, method or idea from this paper, in your own words. Start with Claim:, Method: or Idea: if you like.',
 }
 
 export type ExitKind = Extract<NoteKind, 'five_cs' | 'summary' | 'reconstruction'>
