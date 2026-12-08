@@ -39,6 +39,7 @@ from app.api import (
 from app.api import citations as citations_api
 from app.api import evidence_cards as evidence_cards_api
 from app.api import five_cs_draft as five_cs_draft_api
+from app.api import links_draft as links_draft_api
 from app.api import manuscript_checks as manuscript_checks_api
 from app.api import manuscript_diagrams as manuscript_diagrams_api
 from app.api import manuscript_doi_check as manuscript_doi_check_api
@@ -129,6 +130,7 @@ ROUTERS = (
     reading_plan_api.router,
     five_cs_draft_api.router,
     nuggets_api.router,
+    links_draft_api.router,
     briefs.router,
     checks.router,
     reading_bridge_api.router,

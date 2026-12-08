@@ -3,7 +3,7 @@ import type { GraphLink, GraphNode } from '@/entities'
 import { Button } from '@/components/ui/button'
 import { ErrorAlert } from '@/components/ErrorAlert'
 import { CHART_INK, type ChartTheme } from '@/features/charts/palette'
-import { carryPositions, endId, FADED, nodeLabel, sizedNodes, tooltipFor, withAlpha, type SizedNode } from './graphModel'
+import { carryPositions, drawnLabel, endId, FADED, nodeLabel, sizedNodes, tooltipFor, withAlpha, type SizedNode } from './graphModel'
 import { OUTER_RING, type RingPlace } from './ringsModel'
 import { useBoxSize } from '@/lib/useBoxSize'
 
@@ -72,7 +72,7 @@ export function GraphCanvas({ nodes, links, theme, colors, focused, onSelect, ri
       source: link.source,
       target: link.target,
       kind: link.kind,
-      label: link.label ?? null,
+      label: drawnLabel(link),
     }))
     return { nodes: canvasNodes, links: canvasLinks }
   }, [nodes, links, colors, theme, rings, ringWidth])

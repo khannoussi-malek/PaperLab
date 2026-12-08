@@ -13,7 +13,11 @@ export const useLibraryGraph = (workspaceId: string | null) =>
 /** The owner's own links. Each write refetches the graph, which carries them. Save and remove report separately. */
 export function usePaperLinkMutations() {
   const client = useQueryClient()
-  const onSuccess = () => client.invalidateQueries({ queryKey: keys.graph })
+  // the reader's Third pass shows the same links: its typed list, its draft's kept lines and the " · linked" marker
+  const onSuccess = () =>
+    Promise.all(
+      [keys.graph, ['typed-links'], ['links-draft'], ['link-candidates']].map((queryKey) => client.invalidateQueries({ queryKey })),
+    )
   const create = useMutation({
     mutationFn: ({ from, to, label }: { from: string; to: string; label: string }) =>
       api.createPaperLink(from, to, label),

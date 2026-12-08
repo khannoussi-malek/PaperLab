@@ -117,22 +117,22 @@ _GRAPH_LINKS = text(
        WHERE CAST(:workspace AS uuid) IS NULL
           OR EXISTS (SELECT 1 FROM workspace_papers wp
                       WHERE wp.paper_id = p.id AND wp.workspace_id = :workspace)
-    ), links(source, target, kind, link_id, label) AS (
+    ), links(source, target, kind, link_id, label, relation) AS (
       SELECT DISTINCT
              CASE WHEN e.via = 'cites' THEN e.src ELSE least(e.src, e.dst) END,
              CASE WHEN e.via = 'cites' THEN e.dst ELSE greatest(e.src, e.dst) END,
-             e.via, NULL::uuid, NULL::text
+             e.via, NULL::uuid, NULL::text, NULL::text
         FROM edges e JOIN scope a ON a.paper_id = e.src JOIN scope b ON b.paper_id = e.dst
        WHERE e.via NOT IN ('cited_by', 'manual')
       UNION ALL
-      SELECT l.from_paper, l.to_paper, 'manual', l.id, l.label
+      SELECT l.from_paper, l.to_paper, 'manual', l.id, l.label, l.kind
         FROM paper_links l JOIN scope a ON a.paper_id = l.from_paper JOIN scope b ON b.paper_id = l.to_paper
     ), ranked AS (
-      SELECT source, target, kind, link_id, label,
+      SELECT source, target, kind, link_id, label, relation,
              row_number() OVER (PARTITION BY kind ORDER BY source, target) AS nth
         FROM links
     )
-    SELECT source, target, kind, link_id, label FROM ranked ORDER BY nth, kind LIMIT :cap
+    SELECT source, target, kind, link_id, label, relation FROM ranked ORDER BY nth, kind LIMIT :cap
     """
 )
 
@@ -179,6 +179,7 @@ class Link:
     kind: str
     id: uuid.UUID | None = None  # manual links only
     label: str | None = None  # manual links only
+    relation: str | None = None  # a typed manual link's kind: agrees | extends | contradicts (M83)
 
 
 @dataclass(frozen=True)
@@ -227,7 +228,7 @@ async def library_graph(session: AsyncSession, workspace_id: uuid.UUID | None = 
     # end, which the canvas's link force can't draw. Keep only links whose both ends were listed.
     listed = {node.id for node in nodes}
     links = [
-        Link(row.source, row.target, row.kind, row.link_id, row.label)
+        Link(row.source, row.target, row.kind, row.link_id, row.label, row.relation)
         for row in rows[:MAX_LINKS]
         if row.source in listed and row.target in listed
     ]

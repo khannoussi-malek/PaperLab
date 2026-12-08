@@ -76,6 +76,22 @@ FAKE_NUGGETS_TOKENS = [
     "Method: recall is checked on several benchmarks [M2][M3]\n",
     "Idea: a nugget with no citation at all\n",
 ]
+_LINKS_PASSAGE = re.compile(r"^\[([AB])1\] \(p\.\d+\) (.+)$", re.MULTILINE)
+
+
+def fake_links_quotes(passage: str) -> str:
+    """The fake typed link's quote from a passage: its first eight words."""
+    return " ".join(passage.split()[:8])
+
+
+def fake_links_reply(prompt: str) -> str:
+    """The typed-links draft on the fake stack (M83): one kept Agrees line quoting [A1] and [B1], one dropped."""
+    first = {side: fake_links_quotes(text) for side, text in _LINKS_PASSAGE.findall(prompt)}
+    a, b = first.get("A", ""), first.get("B", "")
+    agrees = f'Agrees: both papers stand on the same ground | A: "{a}" [A1] | B: "{b}" [B1]\n'
+    return agrees + "Contradicts: a link with no quotes\n"
+
+
 # The screening suggestion on the fake stack (M31b): an exclude with a reason, as the E2E spec expects.
 FAKE_SCREENING_TOKENS = ["EXCLUDE ", "wrong_study_type\n", "A review, ", "not a primary study."]
 
@@ -344,6 +360,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     from app.core.notes.number_suggest import SYSTEM_PROMPT as NUMBER_SUGGEST_SYSTEM_PROMPT
     from app.core.notes.quiz import QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM
     from app.core.papers.background import SYSTEM_PROMPT as BACKGROUND_SYSTEM
+    from app.core.papers.links_draft import SYSTEM_PROMPT as LINKS_SYSTEM
     from app.core.papers.marks import SYSTEM_PROMPT as MARKS_SYSTEM
     from app.core.search.screening_suggest import SYSTEM_PROMPT as SCREENING_SYSTEM_PROMPT
     from app.core.search.screening_suggest import SYSTEM_PROMPT_V2 as SCREENING_SYSTEM_PROMPT_V2
@@ -353,10 +370,9 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, _one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, _fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, _one(fake_marks_reply)),
         (BACKGROUND_SYSTEM, _one(fake_background_reply)), (EACH_PAPER_SYSTEM, _fixed(FAKE_WORKSPACE_TOKENS)),
-        # M8.5: every paper covers it, from its first passage.
-        (PAPER_READING_SYSTEM_PROMPT,
+        (PAPER_READING_SYSTEM_PROMPT,  # M8.5: every paper covers it, from its first passage.
          _fixed([json.dumps({"status": "found", "answer": "The paper addresses this.", "cites": ["P1"]})])),
-        (NOTE_SUGGESTIONS_SYSTEM_PROMPT, _fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)),
+        (NOTE_SUGGESTIONS_SYSTEM_PROMPT, _fixed(FAKE_NOTE_SUGGESTIONS_TOKENS)), (LINKS_SYSTEM, _one(fake_links_reply)),
         (SCREENING_SYSTEM_PROMPT, _fixed(FAKE_SCREENING_TOKENS)), (NUGGETS_SYSTEM, _fixed(FAKE_NUGGETS_TOKENS)),
         (SCREENING_SYSTEM_PROMPT_V2, _one(fake_screening_reply)),
         (EVIDENCE_CARD_SYSTEM_PROMPT, _one(fake_evidence_card_reply)),
@@ -371,4 +387,4 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
          _fixed([json.dumps({"refuted": False, "reason": "The fake skeptic found the issue fair."})])),
     ]
     return frozenset({CHECK_SYSTEM_PROMPT, QUESTION_SYSTEM, QUIZ_CHECK_SYSTEM, MARKS_SYSTEM, BACKGROUND_SYSTEM,
-                      FIVE_CS_DRAFT_SYSTEM, NUGGETS_SYSTEM}), dict(reversed(pairs))
+                      FIVE_CS_DRAFT_SYSTEM, NUGGETS_SYSTEM, LINKS_SYSTEM}), dict(reversed(pairs))
