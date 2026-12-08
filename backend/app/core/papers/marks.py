@@ -18,7 +18,7 @@ from app.core.platform import prompts
 from app.domain.errors import Conflict, InvalidInput, NotFound
 from app.models import Chunk, LLMOutput, Paper, PaperMark, PaperStatus
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 OUTPUT_KIND = "marks"
 SYSTEM_PROMPT, PROMPT_TEMPLATE = prompts.load("marks", PROMPT_VERSION).split("\n<!-- prompt -->\n")
 BACK_ROLE = "back"
