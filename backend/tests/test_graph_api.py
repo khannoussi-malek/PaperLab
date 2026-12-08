@@ -79,6 +79,7 @@ async def test_a_manual_link_carries_its_id_and_label(session, client):
         "kind": "manual",
         "id": str(link.id),
         "label": "builds on",
+        "relation": None,  # an untyped link
     }
 
 

@@ -33,6 +33,7 @@ class GraphLink(BaseModel):
     kind: LinkKind
     id: uuid.UUID | None = None
     label: str | None = None
+    relation: Literal["agrees", "extends", "contradicts"] | None = None  # a typed manual link's kind
 
 
 class GraphOut(BaseModel):

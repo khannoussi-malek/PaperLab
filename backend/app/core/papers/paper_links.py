@@ -10,9 +10,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.papers.link_rules import KINDS
 from app.core.papers.papers import get_paper
 from app.domain.errors import Conflict, InvalidInput, NotFound
-from app.models import PaperLink
+from app.models import PaperLink, Provenance
 
 LABEL_MAX_CHARS = 80
 
@@ -20,6 +21,7 @@ ALREADY_LINKED = "These papers are already linked. Edit that link instead."
 EMPTY_LABEL = 'A link needs a short label, like "builds on".'
 LABEL_TOO_LONG = "Keep the label under 80 characters."
 SAME_PAPER = "A link goes between two different papers."
+BAD_KIND = "A link's kind is agrees, extends or contradicts."
 
 
 def _clean_label(label: str) -> str:
@@ -73,8 +75,25 @@ async def set_label(session: AsyncSession, link_id: uuid.UUID, label: str) -> Pa
     cleaned = _clean_label(label)
     link = await get(session, link_id)
     link.label = cleaned
+    _edited(link)
     await session.commit()
     return link
+
+
+async def set_kind(session: AsyncSession, link_id: uuid.UUID, kind: str | None) -> PaperLink:
+    """Raises NotFound, InvalidInput. None makes the link untyped again; its quotes stay."""
+    if kind is not None and kind not in KINDS:
+        raise InvalidInput(BAD_KIND)
+    link = await get(session, link_id)
+    link.kind = kind
+    _edited(link)
+    await session.commit()
+    return link
+
+
+def _edited(link: PaperLink) -> None:
+    if link.provenance == Provenance.LLM:
+        link.provenance = Provenance.LLM_EDITED
 
 
 async def remove(session: AsyncSession, link_id: uuid.UUID) -> None:
