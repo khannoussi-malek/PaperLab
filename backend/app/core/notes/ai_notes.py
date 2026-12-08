@@ -2,6 +2,7 @@
 an exact quote."""
 
 import asyncio
+import logging
 import uuid
 from collections import Counter
 from collections.abc import Callable
@@ -32,6 +33,7 @@ from app.domain.errors import Conflict, InvalidInput, NotFound
 from app.models import Chunk, LLMOutput, Note, Provenance, note_anchors
 from app.providers.extraction import quote_rects
 
+logger = logging.getLogger(__name__)
 MCP_OUTPUT_KIND = "mcp"
 QUOTE_NOT_FOUND_HINT = "Copy quoted_text exactly from one passage of this paper, as search_library returned it."
 QUOTE_AMBIGUOUS_HINT = "This text appears more than once in the paper. Quote a longer stretch around it."
@@ -220,7 +222,11 @@ async def _rects(
         path = await get_paper_file(session, paper_id)
     except NotFound:  # the PDF isn't on this machine: the paragraphs will do
         return paragraphs
-    return await asyncio.to_thread(quote_rects, path, page, paragraphs, quoted_text) or paragraphs
+    try:
+        return await asyncio.to_thread(quote_rects, path, page, paragraphs, quoted_text) or paragraphs
+    except Exception:  # a damaged or encrypted PDF page: the paragraphs still place the quote
+        logger.warning("quote rects failed on paper %s, page %s; using paragraphs", paper_id, page, exc_info=True)
+        return paragraphs
 
 
 async def place_in_chunk(

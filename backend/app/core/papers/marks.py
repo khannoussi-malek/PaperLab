@@ -76,12 +76,6 @@ async def prepare_run(session: AsyncSession, paper_id: uuid.UUID) -> list[Sectio
     return jobs
 
 
-async def clear_suggested(session: AsyncSession, paper_id: uuid.UUID) -> None:
-    """Deletes the paper's suggested marks ahead of a re-run. Kept and dropped marks stay. Commits."""
-    await session.execute(delete(PaperMark).where(PaperMark.paper_id == paper_id, PaperMark.state == "suggested"))
-    await session.commit()
-
-
 async def _place(
     session: AsyncSession, paper_id: uuid.UUID, job: SectionJob, parsed: list[ParsedMark], output_id: uuid.UUID
 ) -> list[PaperMark]:
@@ -105,8 +99,17 @@ async def _place(
 async def save_section(
     session: AsyncSession, paper_id: uuid.UUID, job: SectionJob, content: str, model: str, connection_name: str | None
 ) -> SectionResult:
-    """Stores the section's raw reply as one llm_outputs row and its placed marks, then commits. A repeat of a quote
-    the paper already has (any state) is dropped, so the reader never sees one sentence twice."""
+    """Replaces the section's suggested marks with the marks of its raw reply, as one llm_outputs row, in one commit.
+    A repeat of a quote the paper already has (any state, after the replacement) is dropped, so the reader never sees
+    one sentence twice. A section a stopped run never reaches keeps its suggestions."""
+    await session.execute(
+        delete(PaperMark).where(
+            PaperMark.paper_id == paper_id,
+            PaperMark.section_chunk_id == job.section.first_chunk_id,
+            PaperMark.state == "suggested",
+        )
+    )
+    await session.flush()
     existing = (await session.scalars(select(PaperMark.quote).where(PaperMark.paper_id == paper_id))).all()
     reply = parse_marks(content, [c.text for c in job.passages], existing)
     output_id = uuid.uuid4()
@@ -152,12 +155,14 @@ async def list_marks(
 
 async def decide(session: AsyncSession, mark_id: uuid.UUID, state: str | None, category: str | None) -> PaperMark:
     """Keeps or drops one mark, or recolours it (which keeps it too). Raises NotFound(mark_not_found),
-    InvalidInput(nothing_to_change | bad_state | bad_category). Commits."""
+    InvalidInput(nothing_to_change | one_change_at_a_time | bad_state | bad_category). Commits."""
     mark = await session.get(PaperMark, mark_id)
     if mark is None:
         raise NotFound("mark_not_found")
     if state is None and category is None:
         raise InvalidInput("nothing_to_change")
+    if state is not None and category is not None:
+        raise InvalidInput("one_change_at_a_time")
     if state is not None and state not in DECIDABLE:
         raise InvalidInput("bad_state")
     if category is not None and category not in CATEGORIES:

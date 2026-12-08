@@ -1,6 +1,6 @@
 """The pure mark rules (M81 §2.3): which lines of a section's reply are kept, and what a kept mark says."""
 
-from app.core.papers.mark_rules import MAX_PER_SECTION, ParsedMark, parse_marks
+from app.core.papers.mark_rules import MAX_PER_SECTION, ParsedMark, paper_words, parse_marks
 
 P1 = "The lab collected data from two hundred adults over six weeks."
 P2 = "Participants who slept longer recalled more word pairs the next day."
@@ -59,7 +59,21 @@ def test_curly_quotes_and_ligatures_are_kept():
     passage = "The findings show that the cost- effective method wins."
     reply = parse_marks("Evidence: [C1] “The ﬁndings show that the cost-effective method wins.”", [passage])
 
-    assert reply.marks == [ParsedMark("evidence", "The ﬁndings show that the cost-effective method wins.", 0)]
+    assert reply.marks == [ParsedMark("evidence", "The findings show that the cost- effective method wins.", 0)]
+
+
+def test_case_changed_quote_stored_as_the_paper_text():
+    passage = "The model reaches ninety percent accuracy on every benchmark we ran."
+    reply = parse_marks('Claim: "the model reaches ninety percent accuracy on every benchmark we ran."', [passage])
+
+    assert reply.marks == [
+        ParsedMark("claim", "The model reaches ninety percent accuracy on every benchmark we ran.", 0)
+    ]
+
+
+def test_paper_words_is_the_shortest_window_of_the_passage():
+    assert paper_words("gamma delta epsilon", "Alpha beta gamma delta epsilon zeta eta") == "gamma delta epsilon"
+    assert paper_words("nothing like this", "Alpha beta gamma delta epsilon") is None
 
 
 def test_missing_citation_still_found():

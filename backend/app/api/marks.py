@@ -5,6 +5,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterable
+from contextlib import aclosing
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -50,16 +51,16 @@ async def run_marks(paper_id: uuid.UUID, llm: CheckLLMDep, jobs: RunPreparedDep)
     Checked before streaming, in order: 404 model_not_found / 409 no_model / 409 remote_model_needs_confirm, 404 paper,
     409 needs_full_text, 409 paper_not_ready, 409 no_sections, 409 already_running. A model error sends error and stops;
     the sections already saved stay."""
-    async for event in run_events(paper_id, jobs, llm):
-        yield event
+    async with aclosing(run_events(paper_id, jobs, llm)) as events:
+        async for event in events:
+            yield event
 
 
 async def run_events(paper_id: uuid.UUID, jobs: list[marks.SectionJob], llm: LLM) -> AsyncIterable[ServerSentEvent]:
     """The run's events. The reply is read whole, not forwarded, and each section is saved in a fresh session before
     its events go out. The paper's lock is released when this ends, however it ends."""
+    started = _running.get(paper_id)  # this run's lock: a stale takeover's lock is not ours to free
     try:
-        async with SessionLocal() as session:
-            await marks.clear_suggested(session, paper_id)
         kept = dropped = 0
         for done, job in enumerate(jobs, start=1):
             try:
@@ -78,8 +79,12 @@ async def run_events(paper_id: uuid.UUID, jobs: list[marks.SectionJob], llm: LLM
             for mark in result.marks:
                 yield ServerSentEvent(event="mark", data=MarkOut.model_validate(mark))
         yield ServerSentEvent(event="done", data=MarkDoneEvent(kept=kept, dropped=dropped))
+    except Exception:  # a PDF or database failure: say so, rather than end the stream without a reason
+        logger.exception("marks run on paper %s failed", paper_id)
+        yield error_event("Marking failed on this paper. Try again.")
     finally:
-        _running.pop(paper_id, None)
+        if _running.get(paper_id) == started:
+            _running.pop(paper_id, None)
 
 
 @router.get("/api/papers/{paper_id}/marks")

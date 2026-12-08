@@ -13,6 +13,7 @@ from test_sections import paper_with_headings
 from app.api import marks as marks_api
 from app.api.deps import resolve_check_llm
 from app.core.papers import marks
+from app.models import PaperMark
 from app.providers.base import LLMError
 from app.providers.llm_fake import FakeLLM
 
@@ -106,6 +107,52 @@ async def test_lock_released_after_client_disconnect(client, session, marks_llm)
     assert (await run(client, paper.id)).status_code == 200
 
 
+async def test_unexpected_error_sends_error_event(client, session, marks_llm, monkeypatch):
+    paper, _ = await paper_with_text(session)
+
+    async def broken_save(*_args):
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(marks, "save_section", broken_save)
+
+    events = parse_sse((await run(client, paper.id)).text)
+
+    assert events[-1] == ("error", {"message": "Marking failed on this paper. Try again.", "retryable": True})
+    assert paper.id not in marks_api._running
+
+
+async def test_old_run_does_not_free_a_newer_lock(session, marks_llm):
+    paper, _ = await paper_with_text(session)
+    jobs = await marks.prepare_run(session, paper.id)
+    marks_api._running[paper.id] = time.monotonic()
+    events = marks_api.run_events(paper.id, jobs, marks_llm)
+    await events.__anext__()
+    newer = time.monotonic() + 1  # a stale takeover, while the first run is still streaming
+    marks_api._running[paper.id] = newer
+
+    await events.aclose()
+
+    assert marks_api._running.get(paper.id) == newer
+
+
+async def test_run_route_closes_its_stream(client, session, marks_llm, monkeypatch):
+    closed = []
+
+    async def stream_events(*_args):
+        try:
+            yield "first"
+            yield "second"
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(marks_api, "run_events", stream_events)
+    events = marks_api.run_marks(uuid.uuid4(), marks_llm, [])
+    await events.__anext__()
+    await events.aclose()
+
+    assert closed == [True]
+
+
 class FailsOnSecondSection:
     """The fake model, except the second call fails mid-answer."""
 
@@ -138,15 +185,36 @@ async def test_rerun_replaces_only_suggested(client, session, marks_llm):
     paper, _ = await paper_with_text(session)
     await run(client, paper.id)
     first = await all_marks(client, paper.id)
-    keep = first[0]
-    await client.patch(f"/api/marks/{keep['id']}", json={"state": "kept"})
+    kept_id, dropped_id = first[0]["id"], first[1]["id"]
+    await client.patch(f"/api/marks/{kept_id}", json={"state": "kept"})
+    await client.patch(f"/api/marks/{dropped_id}", json={"state": "dropped"})
+    old_suggested = {m["id"] for m in first} - {kept_id, dropped_id}
+
+    await run(client, paper.id)
+
+    listed = await all_marks(client, paper.id)
+    by_id = {m["id"]: m for m in listed}
+    assert by_id[kept_id]["state"] == "kept"  # the reader's decisions stay
+    assert dropped_id not in by_id and await dropped_row_exists(session, dropped_id)
+    assert not old_suggested & set(by_id)  # every old suggestion is replaced by the new run's
+    assert [m["state"] for m in listed].count("suggested") == len(old_suggested)
+
+
+async def dropped_row_exists(session, mark_id):
+    return (await session.get(PaperMark, uuid.UUID(mark_id))) is not None
+
+
+async def test_stopped_rerun_keeps_unreached_sections(client, session, app, marks_llm):
+    paper, chunks = await paper_with_text(session)
+    await run(client, paper.id)
+    unreached = {m["id"] for m in await all_marks(client, paper.id) if m["section_chunk_id"] == str(chunks[1].id)}
+    app.dependency_overrides[resolve_check_llm] = lambda: FailsOnSecondSection()
 
     events = parse_sse((await run(client, paper.id)).text)
 
-    listed = await all_marks(client, paper.id)
-    assert events[-1][1] == {"kept": 7, "dropped": 5}
-    assert keep["id"] in {m["id"] for m in listed}
-    assert [m["state"] for m in listed].count("suggested") == 7
+    assert events[-1][0] == "error"
+    listed = {m["id"] for m in await all_marks(client, paper.id) if m["section_chunk_id"] == str(chunks[1].id)}
+    assert listed == unreached
 
 
 async def test_patch_keep_drop_recolour(client, session, marks_llm):

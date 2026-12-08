@@ -36,6 +36,24 @@ class MarkReply:
     dropped: int  # every non-blank line not kept
 
 
+def paper_words(quote: str, passage: str) -> str | None:
+    """The shortest run of whole words of the passage, as the paper wrote them, whose fold holds the quote's fold;
+    None when no run does. A window that holds the quote keeps holding it as it widens, so one pass suffices."""
+    words = passage.split()
+    target = quotes.fold(quote)
+    best: tuple[int, int] | None = None
+    end = 0
+    for start in range(len(words)):
+        end = max(end, start + 1)
+        while end <= len(words) and target not in quotes.fold(" ".join(words[start:end])):
+            end += 1
+        if end > len(words):
+            break  # no run from here on holds the quote either: a later start only drops words
+        if best is None or end - start < best[1] - best[0]:
+            best = (start, end)
+    return None if best is None else " ".join(words[best[0] : best[1]])
+
+
 def _parse_line(line: str, passages: list[str]) -> ParsedMark | None:
     match = _LINE.match(line)
     if match is None:
@@ -45,9 +63,10 @@ def _parse_line(line: str, passages: list[str]) -> ParsedMark | None:
     if located is None:
         return None
     kept, passage = located
-    if len(quotes.fold(kept).split()) < MIN_MARK_WORDS:
+    stored = paper_words(kept, passages[passage])  # the paper's own characters, not the model's
+    if stored is None or len(stored.split()) < MIN_MARK_WORDS:
         return None
-    return ParsedMark(match["label"].lower(), kept, passage)
+    return ParsedMark(match["label"].lower(), stored, passage)
 
 
 def _repeats(quote: str, seen: list[str]) -> bool:

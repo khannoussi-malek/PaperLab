@@ -2,12 +2,14 @@
 # ruff: noqa: F811 (pytest fixtures are imported, then named as parameters)
 
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 from test_briefs_api import HEADINGS
 from test_sections import paper_with_headings
 
+from app.core.notes import ai_notes
 from app.core.papers import marks
 from app.domain.errors import Conflict, InvalidInput, NotFound
 from app.models import LLMOutput, PaperMark
@@ -62,6 +64,22 @@ async def test_save_section_stores_output_and_marks(session):
     assert output.id == saved.output_id
 
 
+async def test_pdf_error_falls_back_to_paragraphs(session, monkeypatch):
+    paper, chunks = await paper_with_headings(session, HEADINGS, texts=["Abstract."] * 2 + [SENTENCE, "Other."])
+
+    async def a_pdf_file(*_args):
+        return Path("paper.pdf")
+
+    def broken_pdf(*_args):
+        raise RuntimeError("damaged page")
+
+    monkeypatch.setattr(ai_notes, "get_paper_file", a_pdf_file)
+    monkeypatch.setattr(ai_notes, "quote_rects", broken_pdf)
+    spot = await ai_notes.place_in_chunk(session, paper.id, chunks[METHOD], SENTENCE)
+
+    assert spot == (chunks[METHOD].page, [[72, 100, 540, 120]])  # the paragraph it sits in
+
+
 async def test_placement_folds_like_the_quote_rule(session):
     # The chunk breaks "cost-effective" across a line; the quote is typed without the break.
     text = "Results show the cost-\neffective design holds across every paper we read."
@@ -71,8 +89,8 @@ async def test_placement_folds_like_the_quote_rule(session):
 
     result = await marks.save_section(session, paper.id, job, content, "fake", "Fake")
 
-    assert [m.quote for m in result.marks] == [
-        "Results show the cost-effective design holds across every paper we read."
+    assert [m.quote for m in result.marks] == [  # the paper's own line break, and the mark still placed
+        "Results show the cost- effective design holds across every paper we read."
     ]
     assert result.marks[0].bbox == [[72, 100, 540, 120]]
 
@@ -101,17 +119,6 @@ async def test_repeat_across_sections_dropped(session):
     assert (len(first.marks), second.marks, second.dropped) == (1, [], 1)
 
 
-async def test_clear_suggested_keeps_kept_and_dropped(session):
-    paper, chunks = await paper_with_headings(session, HEADINGS)
-    for state in ("suggested", "kept", "dropped"):
-        await add_mark(session, paper, chunks[METHOD], state=state, quote=f"{state} quote, six words long.")
-
-    await marks.clear_suggested(session, paper.id)
-
-    left = (await session.scalars(select(PaperMark.state).where(PaperMark.paper_id == paper.id))).all()
-    assert sorted(left) == ["dropped", "kept"]
-
-
 async def test_decide_recolour_sets_kept_and_recoloured(session):
     paper, chunks = await paper_with_headings(session, HEADINGS)
     mark = await add_mark(session, paper, chunks[METHOD])
@@ -131,6 +138,7 @@ async def test_decide_refusals(session):
         (mark.id, "maybe", None, InvalidInput, "^bad_state$"),
         (mark.id, None, "violet", InvalidInput, "^bad_category$"),
         (mark.id, None, None, InvalidInput, "^nothing_to_change$"),
+        (mark.id, "kept", "claim", InvalidInput, "^one_change_at_a_time$"),
     ]
     for mark_id, state, category, error, match in cases:
         with pytest.raises(error, match=match):
