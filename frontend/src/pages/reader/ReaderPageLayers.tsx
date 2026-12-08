@@ -1,6 +1,6 @@
 import { Fragment, type ComponentProps } from 'react'
 import { Table2 } from 'lucide-react'
-import type { Note, NoteKind } from '@/entities'
+import type { Note, NoteKind, PaperMark } from '@/entities'
 import type { TableMark } from '@/features/datasets/pageMarks'
 import { cn } from '@/lib/utils'
 import { pdfRectToCss } from '@/lib/coords'
@@ -8,6 +8,7 @@ import { highlightFill } from '@/components/highlightColors'
 import { NumberMarks } from '@/features/datasets/NumberMarks'
 import type { useLensReader } from '@/features/lenses/useLensReader'
 import { LensFade } from '@/features/lenses/LensFade'
+import { PaperMarkUnderlines } from '@/features/pass1/PaperMarkUnderlines'
 import { NoteHoverCard } from '@/features/notes/NoteHoverCard'
 import { CitationCard } from '@/features/reader/CitationCard'
 import { CitationLinks } from '@/features/reader/CitationLinks'
@@ -32,6 +33,9 @@ type Props = {
   highlights: PageHighlight[]
   tableMarks: TableMark[]
   numberMarks: ComponentProps<typeof NumberMarks>['marks']
+  /** Every paper mark; this page draws its own. */
+  paperMarks: PaperMark[]
+  onOpenMark: (mark: PaperMark) => void
   activeNoteId: string | null
   draft: NoteDraft | null
   onCopyQuote: (text: string) => Promise<boolean>
@@ -58,7 +62,7 @@ type Props = {
 export function ReaderPageLayers(props: Props) {
   const { paperId, pageNumber, scale, lensReader, highlights, tableMarks, numberMarks, activeNoteId, draft, hover, hoveredNotes } = props
   const { hoverCard, setNoteEditing, onUpdateNote, onColorNote, onDeleteNote, citations, references, onOpenReferences } = props
-  const { leaveCard, focusCitation, closeCitationCard, jumpTo, onCopyQuote, captureBox, flash } = props
+  const { leaveCard, focusCitation, closeCitationCard, jumpTo, onCopyQuote, captureBox, flash, paperMarks, onOpenMark } = props
   return (
     <>
       <LensFade rects={lensReader.fadeOn(pageNumber)} scale={scale} />
@@ -79,6 +83,7 @@ export function ReaderPageLayers(props: Props) {
           }}
         />
       ))}
+      <PaperMarkUnderlines marks={paperMarks.filter((mark) => mark.page === pageNumber)} scale={scale} onOpen={onOpenMark} />
       {tableMarks.map((mark) => (
         <Fragment key={mark.datasetId}>
           <div className="table-region absolute rounded-xs outline-1 outline-primary/40" style={pdfRectToCss(mark.region, scale)} />

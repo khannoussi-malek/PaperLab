@@ -195,6 +195,8 @@ export function ReaderPage({ paperId, tab, target }: Props) {
           onCopyQuote: copyToClipboard,
           captureBox: captureDrag.box,
           flash,
+          paperMarks: paperMarks.marks,
+          onOpenMark: paperMarks.openMark,
           hover,
           hoveredNotes,
           hoverCard,
