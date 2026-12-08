@@ -26,6 +26,12 @@ test('names the block and shows each verdict as a word', () => {
   expect(screen.getByText('AI · m · check prompt v1 · 3 passages')).toBeInTheDocument()
 })
 
+test('a rebuild check shows Not challenged as words', () => {
+  render(<CheckResult {...base} label="reconstruction" lines={[{ verdict: 'not_challenged', text: 'Labels are clean [C1].' }]} />)
+  expect(screen.getByText('Not challenged')).toBeInTheDocument()
+  expect(document.querySelector('.check-line')).toHaveAttribute('data-verdict', 'not_challenged')
+})
+
 test('a citation is named in words and a click calls onCite', () => {
   const onCite = vi.fn()
   render(<CheckResult {...base} lines={lines} onCite={onCite} />)

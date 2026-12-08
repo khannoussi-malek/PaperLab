@@ -23,7 +23,15 @@ logger = logging.getLogger(__name__)
 Scope = Literal["paper", "workspace", "both"]
 ChatKind = Literal["paper", "workspace"]
 SCOPES = ("paper", "workspace", "both")
-ORDER = ("study-type", "check-evaluation", "check-validation", "unstated-limits", "llm-reporting", "plain-explanation")
+ORDER = (
+    "study-type",
+    "check-evaluation",
+    "check-validation",
+    "unstated-limits",
+    "llm-reporting",
+    "plain-explanation",
+    "hint-not-answer",
+)
 REQUIRED = ("slug", "label", "description", "scope", "version", "lens")
 FULL = "full"  # the lens that is the whole paper: no lens at all
 FILE_NAME = re.compile(r"(?P<slug>[a-z0-9-]+)\.v(?P<version>\d+)\.md")

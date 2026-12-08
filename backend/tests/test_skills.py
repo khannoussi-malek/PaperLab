@@ -31,7 +31,7 @@ async def row_for(session, builtin_slug):
 # list_skills
 
 
-async def test_the_six_bundled_skills_are_listed_as_builtin(session):
+async def test_the_seven_bundled_skills_are_listed_as_builtin(session):
     listed = await skills.list_skills(session)
     assert [v.id for v in listed] == [f"builtin:{slug}" for slug in skills.ORDER]
     assert {v.state for v in listed} == {"builtin"}
@@ -67,7 +67,7 @@ async def test_custom_skills_are_listed_after_the_bundled_ones_newest_first(sess
     await make_custom(session, label="First one")
     await make_custom(session, label="Second one")
     listed = await skills.list_skills(session, include_hidden=True)
-    assert [v.label for v in listed[6:]] == ["Second one", "First one"]
+    assert [v.label for v in listed[len(skills.ORDER):]] == ["Second one", "First one"]
 
 
 @pytest.mark.parametrize("label", ["check the evaluation", "CHECK THE EVALUATION"])
@@ -390,7 +390,7 @@ async def test_a_row_for_a_removed_bundled_skill_is_ignored_and_its_id_is_not_fo
     session.add(Skill(builtin_slug="removed-in-a-release", label="Old", instructions="Old.", scope="paper"))
     await session.flush()
     ids = [v.id for v in await skills.list_skills(session, include_hidden=True)]
-    assert "builtin:removed-in-a-release" not in ids and len(ids) == 6
+    assert "builtin:removed-in-a-release" not in ids and len(ids) == 7
     with pytest.raises(NotFound, match="skill_not_found"):
         await skills.resolve(session, "builtin:removed-in-a-release", "paper")
 
