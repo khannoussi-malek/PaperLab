@@ -282,8 +282,8 @@ async def drop_nugget(session: AsyncSession, paper_id: uuid.UUID, output_id: uui
     if await _existing(session, output_id, index):
         raise Conflict("line_kept")
     # locked: two drops at once (two tabs) must not each write back a list missing the other's index
-    output = await session.scalar(select(LLMOutput).where(LLMOutput.id == output_id).with_for_update())
-    await session.refresh(output)
+    locked = select(LLMOutput).where(LLMOutput.id == output_id).with_for_update()
+    output = await session.scalar(locked.execution_options(populate_existing=True))
     result = output.check_result
     dropped = sorted({*result.get("dropped_lines", []), index})
     output.check_result = {**result, "dropped_lines": dropped}  # a new dict: JSONB changes in place go unseen

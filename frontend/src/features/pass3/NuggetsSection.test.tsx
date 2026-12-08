@@ -7,8 +7,8 @@ import { NuggetsSection } from './NuggetsSection'
 
 const marks: { data: MarksOut | undefined } = { data: undefined }
 const draft: { data: NuggetDraft | null | undefined } = { data: undefined }
-const keep = { mutate: vi.fn(), isPending: false, error: null as Error | null }
-const drop = { mutate: vi.fn(), isPending: false, error: null as Error | null }
+const keep = { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as Error | null }
+const drop = { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as Error | null }
 const run = { status: 'idle', host: null as string | null, problem: null, progress: null, start: vi.fn(), confirm: vi.fn(), stop: vi.fn() }
 
 vi.mock('@/services/queries/marks', () => ({ usePaperMarks: () => marks }))
@@ -54,7 +54,8 @@ describe('NuggetsSection', () => {
   it('Keep calls keep with the line index; a kept line reads Kept as a note', () => {
     renderSection()
     fireEvent.click(screen.getByRole('button', { name: 'Keep: Attention can replace recurrence.' }))
-    expect(keep.mutate).toHaveBeenCalledWith({ outputId: 'o1', index: 0 })
+    expect(keep.mutate).toHaveBeenCalledWith({ outputId: 'o1', index: 0 }, expect.anything())
+    expect(drop.reset).toHaveBeenCalled() // an old drop failure no longer shows
     expect(screen.getByText('Train for one day.')).toBeTruthy()
     expect(screen.getByText('Kept as a note')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Keep: Train for one day.' })).toBeNull()
@@ -63,7 +64,8 @@ describe('NuggetsSection', () => {
   it('Drop calls drop; a dropped line is hidden', () => {
     renderSection()
     fireEvent.click(screen.getByRole('button', { name: 'Drop: Attention can replace recurrence.' }))
-    expect(drop.mutate).toHaveBeenCalledWith({ outputId: 'o1', index: 0 })
+    expect(drop.mutate).toHaveBeenCalledWith({ outputId: 'o1', index: 0 }, expect.anything())
+    expect(keep.reset).toHaveBeenCalled()
     expect(screen.queryByText('A dropped idea.')).toBeNull()
   })
 
@@ -114,9 +116,14 @@ describe('NuggetsSection', () => {
     expect(screen.getByRole('alert').textContent).toBe("The nugget couldn't be dropped. Try again.")
   })
 
-  it('focus moves to the heading after Keep, since the button goes away', () => {
+  it('focus moves to the heading once Keep succeeds, since the button goes away; a failed Keep leaves it', () => {
     renderSection()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep: Attention can replace recurrence.' }))
+    const button = screen.getByRole('button', { name: 'Keep: Attention can replace recurrence.' })
+    button.focus()
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(button)
+    const options = keep.mutate.mock.calls[0][1] as { onSuccess: () => void }
+    options.onSuccess()
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Nuggets' }))
   })
 

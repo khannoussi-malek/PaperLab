@@ -38,12 +38,19 @@ export function NuggetsSection({ paperId, paper, onJump }: Props) {
   const staleKeep = isConflict(keep.error, 'draft_stale')
   const stale = !!current && (current.stale || staleKeep)
   const failed = keep.error && !staleKeep ? KEEP_FAILED : drop.error ? DROP_FAILED : null
-  // the clicked button goes away (the row reads "Kept as a note" or leaves), so focus lands on the heading
+  // a kept or dropped row loses its buttons, so focus lands on the heading once the action succeeds
   const heading = useRef<HTMLHeadingElement>(null)
-  const settle = (action: (line: { outputId: string; index: number }) => void, index: number) => {
+  const focusHeading = { onSuccess: () => heading.current?.focus() }
+  // only the newest action's failure shows: starting one clears the other's
+  const onKeep = (index: number) => {
     if (!current) return
-    action({ outputId: current.output_id, index })
-    heading.current?.focus()
+    drop.reset()
+    keep.mutate({ outputId: current.output_id, index }, focusHeading)
+  }
+  const onDrop = (index: number) => {
+    if (!current) return
+    keep.reset()
+    drop.mutate({ outputId: current.output_id, index }, focusHeading)
   }
 
   return (
@@ -83,8 +90,8 @@ export function NuggetsSection({ paperId, paper, onJump }: Props) {
                 line={line}
                 byId={byId}
                 busy={keep.isPending || drop.isPending}
-                onKeep={() => settle((ref) => keep.mutate(ref), line.index)}
-                onDrop={() => settle((ref) => drop.mutate(ref), line.index)}
+                onKeep={() => onKeep(line.index)}
+                onDrop={() => onDrop(line.index)}
                 onJump={onJump}
               />
             ))}

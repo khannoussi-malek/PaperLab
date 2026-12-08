@@ -7,7 +7,7 @@ import { marksApi } from '@/services/api/marks'
 import { nuggetsApi } from '@/services/api/nuggets'
 import { ApiError } from '@/services/api'
 import { usePatchMark } from './marks'
-import { useKeepNugget } from './nuggets'
+import { useDropNugget, useKeepNugget } from './nuggets'
 
 let client: QueryClient
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -35,6 +35,18 @@ describe('useKeepNugget', () => {
     vi.spyOn(nuggetsApi, 'keep').mockRejectedValue(new ApiError('draft_stale', 409, { detail: 'draft_stale' }))
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     const { result } = renderHook(() => useKeepNugget('p1'), { wrapper })
+
+    await act(() => result.current.mutateAsync({ outputId: 'o1', index: 0 }).catch(() => undefined))
+
+    expect(invalidate).toHaveBeenCalledWith(draftKey)
+  })
+})
+
+describe('useDropNugget', () => {
+  it('any refusal refetches the draft, so a line kept elsewhere shows as kept', async () => {
+    vi.spyOn(nuggetsApi, 'drop').mockRejectedValue(new ApiError('line_kept', 409, { detail: 'line_kept' }))
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useDropNugget('p1'), { wrapper })
 
     await act(() => result.current.mutateAsync({ outputId: 'o1', index: 0 }).catch(() => undefined))
 
