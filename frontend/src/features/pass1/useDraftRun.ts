@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { fiveCsDraftApi } from '@/services/api/fiveCsDraft'
 import { invalidateFiveCsDraft } from '@/services/queries/fiveCsDraft'
-import { REFUSALS, useStreamRun } from './useStreamRun'
+import { REFUSALS, useStreamRun } from '@/lib/useStreamRun'
 
 const DRAFT_REFUSALS = { ...REFUSALS, no_kept_marks: 'Keep at least 3 marks to draft the five Cs.' }
 

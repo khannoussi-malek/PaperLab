@@ -1,3 +1,5 @@
+import type { Paper } from './papers'
+
 export type Triage = 'keep' | 'later' | 'drop'
 export const LEVELS = [
   { value: 0, label: 'None yet' }, { value: 1, label: 'Pass 1' }, { value: 2, label: 'Pass 2' }, { value: 3, label: 'Pass 3' },
@@ -101,3 +103,6 @@ export function emptyListText(query: string, filter: ReadingFilter): string {
   }
   return { all: 'No unread papers.', unread: 'No unread papers.', keep: 'No papers marked Keep.', later: 'No papers marked Later.', drop: 'No dropped papers.' }[filter]
 }
+
+/** Whether a reading-path run (marks, nuggets) can start: the paper has its full text and is ready. */
+export const canMark = (paper: Pick<Paper, 'has_pdf' | 'status'> | undefined): boolean => paper?.has_pdf === true && paper.status === 'ready'

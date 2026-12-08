@@ -12,8 +12,7 @@ export function pass1EmptyState(paper: Pick<Paper, 'has_pdf' | 'status'> | undef
 export const MARKS_INTRO =
   "Marks point out the paper's research question, claims, evidence and assumptions, sentence by sentence. Keep or drop each one as you check it."
 
-/** Whether a marks run can start: the paper has its full text and is ready. */
-export const canMark = (paper: Pick<Paper, 'has_pdf' | 'status'> | undefined): boolean => paper?.has_pdf === true && paper.status === 'ready'
+export { canMark } from '@/entities/passes'
 
 export const toCheckCount = (marks: PaperMark[]): number => marks.filter((mark) => mark.state === 'suggested').length
 

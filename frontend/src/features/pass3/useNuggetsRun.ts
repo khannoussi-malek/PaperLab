@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { nuggetsApi } from '@/services/api/nuggets'
 import { invalidateNuggets } from '@/services/queries/nuggets'
-import { REFUSALS, useStreamRun } from '../pass1/useStreamRun'
+import { REFUSALS, useStreamRun } from '@/lib/useStreamRun'
 
 export const NUGGET_REFUSALS = { ...REFUSALS, no_kept_marks: 'Keep at least 3 marks in First pass to suggest nuggets.' }
 

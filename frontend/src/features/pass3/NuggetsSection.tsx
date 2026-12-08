@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { isConflict } from '@/services/api'
 import { usePaperMarks } from '@/services/queries/marks'
 import { useDropNugget, useKeepNugget, useNuggets } from '@/services/queries/nuggets'
-import { canMark } from '../pass1/pass1'
+import { canMark } from '@/entities/passes'
 import { useNuggetsRun } from './useNuggetsRun'
 
 type Props = {
