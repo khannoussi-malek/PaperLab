@@ -25,6 +25,7 @@ from app.models.note import Note, NoteKind, Provenance, note_anchors, note_paper
 from app.models.paper import Chunk, Paper, PaperStatus, section_role_overrides
 from app.models.paper_event import PaperEvent
 from app.models.paper_merge import PaperMerge
+from app.models.paper_mark import PaperMark
 from app.models.paper_sources import PaperSources
 from app.models.provenance import WorkspaceBranchState, WorkspaceHitLink
 from app.models.quiz import QuizRound, SectionRead
@@ -70,6 +71,7 @@ __all__ = [
     "Paper",
     "PaperEvent",
     "PaperLink",
+    "PaperMark",
     "PaperMerge",
     "PaperSources",
     "PaperStatus",
