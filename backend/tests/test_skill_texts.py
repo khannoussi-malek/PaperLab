@@ -26,7 +26,7 @@ def test_each_skill_is_a_real_task_not_a_one_liner_or_an_essay(skill):
     assert 400 <= len(skill.instructions) <= 2500
 
 
-def test_six_skills_ship_and_four_credit_the_guidelines_they_draw_on():
+def test_seven_skills_ship_and_four_credit_the_guidelines_they_draw_on():
     assert [s.slug for s in BUNDLED] == [
         "study-type",
         "check-evaluation",
@@ -34,6 +34,7 @@ def test_six_skills_ship_and_four_credit_the_guidelines_they_draw_on():
         "unstated-limits",
         "llm-reporting",
         "plain-explanation",
+        "hint-not-answer",
     ]
     assert sum("llm-guidelines.org" in s.description for s in BUNDLED) == 4
 
@@ -45,6 +46,7 @@ LENS_BY_SLUG = {
     "plain-explanation": "key_ideas",
     "study-type": "key_ideas",
     "llm-reporting": "method",
+    "hint-not-answer": "full",
 }
 
 
@@ -53,7 +55,13 @@ def test_each_bundled_skill_reads_the_lens_its_ruling_names():
 
 
 @pytest.mark.parametrize("skill", BUNDLED, ids=lambda s: s.slug)
-def test_each_bundled_skill_is_version_two_in_a_v2_file(skill):
-    assert skill.version == 2
-    assert (PROMPTS_DIR / "skills" / f"{skill.slug}.v2.md").is_file()
-    assert not (PROMPTS_DIR / "skills" / f"{skill.slug}.v1.md").exists()
+def test_each_bundled_skill_lives_in_the_file_of_its_version_and_older_files_are_gone(skill):
+    assert (PROMPTS_DIR / "skills" / f"{skill.slug}.v{skill.version}.md").is_file()
+    assert not any((PROMPTS_DIR / "skills" / f"{skill.slug}.v{n}.md").exists() for n in range(1, skill.version))
+
+
+def test_the_hint_skill_never_gives_the_answer_until_asked():
+    hint = next(s for s in BUNDLED if s.slug == "hint-not-answer")
+    first, _, last = hint.instructions.rpartition("\n\n")
+    assert "Don't state the answer outright" in first and "show me" not in first
+    assert "two attempts" in last and '"show me"' in last

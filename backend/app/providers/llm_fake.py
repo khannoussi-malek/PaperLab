@@ -58,6 +58,16 @@ FAKE_CHECK_TOKENS = [
     "1].\nSupported: the method described here [C1].\n",
     "Here is a better summary you could use.",
 ]
+# A rebuild check (M82) also names one assumption the reader took on, before the Supported line.
+FAKE_REBUILD_LINE = "Not challenged: the labels being clean [C1].\n"
+
+
+def fake_check_reply(prompt: str) -> list[str]:
+    if "Not challenged line" not in prompt:
+        return FAKE_CHECK_TOKENS
+    # token 3 opens with the end of the Unsupported line ("1].\n"): the new line goes after it, not inside it
+    end, newline, rest = FAKE_CHECK_TOKENS[3].partition("\n")
+    return [*FAKE_CHECK_TOKENS[:3], end + newline, FAKE_REBUILD_LINE, rest, *FAKE_CHECK_TOKENS[4:]]
 # The screening suggestion on the fake stack (M31b): an exclude with a reason, as the E2E spec expects.
 FAKE_SCREENING_TOKENS = ["EXCLUDE ", "wrong_study_type\n", "A review, ", "not a primary study."]
 
@@ -324,7 +334,7 @@ def _replies() -> tuple[frozenset[str], dict[str, Callable[[str], list[str]]]]:
     one = lambda reply: lambda prompt: [reply(prompt)]  # noqa: E731
     fixed = lambda tokens: lambda prompt: tokens  # noqa: E731
     pairs = [
-        (CHECK_SYSTEM_PROMPT, fixed(FAKE_CHECK_TOKENS)), (FIVE_CS_DRAFT_SYSTEM, one(fake_five_cs_draft_reply)),
+        (CHECK_SYSTEM_PROMPT, fake_check_reply), (FIVE_CS_DRAFT_SYSTEM, one(fake_five_cs_draft_reply)),
         (QUESTION_SYSTEM, fake_quiz_question_reply), (QUIZ_CHECK_SYSTEM, one(fake_quiz_check_reply)),
         (WORKSPACE_SYSTEM_PROMPT, fixed(FAKE_WORKSPACE_TOKENS)), (MARKS_SYSTEM, one(fake_marks_reply)),
         (BACKGROUND_SYSTEM, one(fake_background_reply)), (EACH_PAPER_SYSTEM, fixed(FAKE_WORKSPACE_TOKENS)),

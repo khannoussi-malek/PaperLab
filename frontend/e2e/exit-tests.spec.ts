@@ -145,6 +145,20 @@ test('write and check a summary: lines cite the paper, and the model writes noth
   await expect(page.getByText(REWRITE)).toHaveCount(0)
 })
 
+test('a rebuild check also names an assumption the reader took on without challenging it', async ({ page, request, paperId, llmName }) => {
+  await useLocalModel(page, request, llmName)
+  await openReader(page, paperId)
+  const card = await writeNote(page, 'Reconstruction', 'They train on labelled pages and compare to a baseline.')
+
+  await card.getByRole('button', { name: 'Check against the paper' }).click()
+  const result = card.locator('.check-result')
+  const line = result.locator('.check-line[data-verdict="not_challenged"]')
+  await expect(line).toContainText('Not challenged')
+  await expect(line.locator('.check-cite')).toHaveCount(1)
+  await expect(result.locator('.check-line[data-verdict="supported"]')).toBeVisible()
+  await expect(result.locator('.check-dropped')).toContainText("1 line of the reply didn't follow")
+})
+
 test('editing a checked summary marks the check out of date, and checking again clears it', async ({ page, request, paperId, llmName }) => {
   await useLocalModel(page, request, llmName)
   await openReader(page, paperId)

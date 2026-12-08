@@ -54,6 +54,7 @@ describe('exitTestLine', () => {
 describe('streamedLine', () => {
   it('reads each verdict with its text', () => {
     expect(streamedLine('Missing: the dataset [C2]\n')).toEqual({ verdict: 'missing', text: 'the dataset [C2]' })
+    expect(streamedLine('Not challenged: clean labels [C1]\n')).toEqual({ verdict: 'not_challenged', text: 'clean labels [C1]' })
     expect(streamedLine('Unsupported: a claim [C1]\n')).toEqual({ verdict: 'unsupported', text: 'a claim [C1]' })
     expect(streamedLine('Supported: the loss [C3]\n')).toEqual({ verdict: 'supported', text: 'the loss [C3]' })
   })

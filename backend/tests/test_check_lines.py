@@ -190,3 +190,64 @@ HYPHEN_GUARD = guard_for("my note", ["new state-of-the-art results on eleven nat
 )
 def test_a_hyphenated_compound_is_one_word_to_the_copy_guard(raw, kept):
     assert len(parse_check(raw, 1, HYPHEN_GUARD).lines) == int(kept)
+
+
+REBUILD = guard_for("the 32.4 BLEU score", ["pushing the GLUE score to new highs"], challenges=True)
+
+
+def test_a_rebuild_check_keeps_not_challenged_lines_after_unsupported():
+    """Keshav & Ganjali's pass 3: the rebuild is compared for what it left out, added, and didn't challenge."""
+    reply = parse_check(
+        "Supported: the encoder [C1]\nNot challenged: results on short inputs carry over to long ones [C2]\n"
+        "Unsupported: learned position codes\nMissing: the masking in the decoder [C1]",
+        2,
+        REBUILD,
+    )
+
+    assert [line.verdict for line in reply.lines] == ["missing", "unsupported", "not_challenged", "supported"]
+    assert reply.lines[2].cited == [2]
+
+
+def test_not_challenged_needs_a_rebuild_and_a_cited_passage():
+    line = "Not challenged: results on short inputs carry over to long ones"
+    assert parse_check(f"{line} [C1]", 2, GUARD).lines == []  # a summary or five Cs check never asks for it
+    assert parse_check(line, 2, REBUILD).lines == []
+
+
+@pytest.mark.anyio
+async def test_kept_lines_label_not_challenged():
+    kept = KeptLines(_Llm(["Not challenged: results on short inputs carry over to long ones [C1]\n"]), 1, REBUILD)
+    assert [t async for t in kept.stream("s", "p")] == [
+        "Not challenged: results on short inputs carry over to long ones [C1]\n"
+    ]
+
+
+@pytest.mark.anyio
+async def test_kept_lines_label_a_last_not_challenged_line_with_no_newline():
+    kept = KeptLines(_Llm(["Not challenged: the labels being clean [C1]"]), 1, REBUILD)
+    assert [t async for t in kept.stream("s", "p")] == ["Not challenged: the labels being clean [C1]\n"]
+
+
+def test_a_rebuild_check_keeps_at_most_three_not_challenged_lines():
+    topics = ["clean labels", "fixed vocabulary", "stable hardware", "honest raters"]
+    reply = parse_check("\n".join(f"Not challenged: {t} [C1]" for t in topics), 1, REBUILD)
+    assert [line.text for line in reply.lines] == [f"{t} [C1]" for t in topics[:3]]
+    assert reply.dropped == 1
+
+
+def test_check_prompt_v3_asks_only_the_rebuild_for_not_challenged():
+    assert checks.CHECK_PROMPT_VERSION == 3
+    assert "Not challenged:" in checks.SYSTEM_PROMPT
+    assert "Not challenged" in checks.TASKS["reconstruction"]
+    assert "Not challenged" not in checks.TASKS["summary"] and "Not challenged" not in checks.TASKS["five_cs"]
+
+
+def test_the_fake_model_adds_a_not_challenged_line_only_to_a_rebuild_check():
+    from app.providers.llm_fake import FAKE_CHECK_TOKENS, FAKE_REBUILD_LINE, fake_check_reply
+
+    assert fake_check_reply("Check this summary.") == FAKE_CHECK_TOKENS
+    rebuild = fake_check_reply("... Then write a Not challenged line for each assumption ...")
+    summary_text = "".join(FAKE_CHECK_TOKENS)
+    assert "".join(rebuild) == summary_text.replace("1].\nSupported", "1].\n" + FAKE_REBUILD_LINE + "Supported")
+    kept = parse_check("".join(rebuild), 1, REBUILD)
+    assert [line.verdict for line in kept.lines] == ["missing", "unsupported", "not_challenged", "supported"]

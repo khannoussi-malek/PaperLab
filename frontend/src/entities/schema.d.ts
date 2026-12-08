@@ -4940,7 +4940,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "missing" | "unsupported" | "supported";
+            verdict: "missing" | "unsupported" | "not_challenged" | "supported";
             /** Text */
             text: string;
         };

@@ -12,6 +12,7 @@ import re
 import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import asdict, dataclass, field
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +29,7 @@ from app.domain.errors import Conflict, InvalidInput
 from app.models import Chunk, LLMOutput, Note, PaperStatus, Provenance
 
 OUTPUT_KIND = "check"  # the llm_outputs.kind of a check
-CHECK_PROMPT_VERSION = 2
+CHECK_PROMPT_VERSION = 3
 EXIT_TESTS = ("five_cs", "summary", "reconstruction")
 LABELS = {"five_cs": "five Cs", "summary": "summary", "reconstruction": "reconstruction"}
 CHECK_NOTE_CHARS = 8_000
@@ -36,6 +37,7 @@ CHECK_QUERIES = 12
 CHECK_K = 3
 MAX_WORDS = 25
 MAX_LINES = 12
+MAX_NOT_CHALLENGED = 3  # a rebuild check names a few assumptions, not a list of every one
 MIN_QUERY_WORDS = 4
 OUTLINE_CHARS = 1_000
 
@@ -51,7 +53,10 @@ _FIVE_C_LABEL = re.compile(
 )
 _SENTENCES = re.compile(r"(?<=[.!?])\s+|\n")
 _C_HEADING = re.compile(r"^(?:category|context|correctness|contributions|clarity)\s*:\s*", re.IGNORECASE)
-_ORDER = {"missing": 0, "unsupported": 1, "supported": 2}
+_ORDER = {"missing": 0, "unsupported": 1, "not_challenged": 2, "supported": 3}
+# Pass 3 (Keshav & Ganjali 2026): a rebuild check also names the assumptions the reader took on unquestioned.
+_NOT_CHALLENGED = re.compile(r"^not challenged\s*:\s*(.*)$", re.IGNORECASE)
+_LABEL = {"not_challenged": "Not challenged"}
 
 
 def _load(version: int) -> tuple[str, str, dict[str, str]]:
@@ -104,20 +109,21 @@ def take_turns(
 class CheckGuard:
     copied: frozenset
     numbers: frozenset[str]
+    challenges: bool = False  # a reconstruction check: Not challenged lines are kept
 
 
 def _numbers(text: str) -> set[str]:
     return {run.replace(",", "") if _THOUSANDS.fullmatch(run) else run for run in _NUMBER.findall(text)}
 
 
-def guard_for(note_body: str, passages: Iterable[str]) -> CheckGuard:
+def guard_for(note_body: str, passages: Iterable[str], challenges: bool = False) -> CheckGuard:
     """Runs of the passages the reader didn't write themselves, and the numbers the reader did."""
-    return CheckGuard(frozenset(grams(passages) - grams([note_body])), frozenset(_numbers(note_body)))
+    return CheckGuard(frozenset(grams(passages) - grams([note_body])), frozenset(_numbers(note_body)), challenges)
 
 
 @dataclass(frozen=True)
 class CheckLine:
-    verdict: Kind
+    verdict: Kind | Literal["not_challenged"]
     text: str
     cited: list[int]
 
@@ -148,7 +154,8 @@ class LineFilter:
         return line
 
     def _judge(self, cleaned: str) -> CheckLine | None:
-        labelled = split_label(cleaned)
+        challenged = _NOT_CHALLENGED.match(cleaned) if self.guard.challenges else None
+        labelled = ("not_challenged", challenged.group(1).strip()) if challenged else split_label(cleaned)
         if labelled is None:
             return None
         verdict, text = labelled
@@ -164,6 +171,8 @@ class LineFilter:
         if verdict != "unsupported" and not cited:
             return None
         if len(self.lines) >= MAX_LINES:
+            return None
+        if verdict == "not_challenged" and sum(line.verdict == verdict for line in self.lines) >= MAX_NOT_CHALLENGED:
             return None
         return CheckLine(verdict, text, cited)
 
@@ -197,9 +206,13 @@ class KeptLines:
             *done, buffer = buffer.split("\n")
             for raw_line in done:
                 if line := self.filter.feed(raw_line):
-                    yield f"{line.verdict.capitalize()}: {line.text}\n"
+                    yield _token(line)
         if line := self.filter.feed(buffer):
-            yield f"{line.verdict.capitalize()}: {line.text}\n"
+            yield _token(line)
+
+
+def _token(line: CheckLine) -> str:
+    return f"{_LABEL.get(line.verdict, line.verdict.capitalize())}: {line.text}\n"
 
 
 @dataclass(frozen=True)
@@ -288,7 +301,8 @@ async def prepare_check(session: AsyncSession, note_id: uuid.UUID, embedder=None
     prepared = Prepared(
         sources=sources, system=SYSTEM_PROMPT, prompt=prompt, whole_paper=whole, prompt_version=CHECK_PROMPT_VERSION
     )
-    return PreparedCheck(prepared, note.id, paper.id, note.body, guard_for(note.body, (c.text for c in sources)))
+    guard = guard_for(note.body, (c.text for c in sources), challenges=kind == "reconstruction")
+    return PreparedCheck(prepared, note.id, paper.id, note.body, guard)
 
 
 async def save_check(

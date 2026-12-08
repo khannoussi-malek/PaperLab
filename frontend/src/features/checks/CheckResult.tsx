@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, CircleDashed, Sparkles } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ChatSource } from '@/entities'
 import { slideUpIn } from '@/components/motion'
@@ -12,6 +12,7 @@ import type { CheckLine } from './exitTest'
 const VERDICT: Record<CheckLine['verdict'], { word: string; icon: ReactNode }> = {
   missing: { word: 'Missing', icon: <CircleDashed aria-hidden /> },
   unsupported: { word: 'Unsupported', icon: <CircleAlert aria-hidden /> },
+  not_challenged: { word: 'Not challenged', icon: <CircleHelp aria-hidden /> },
   supported: { word: 'Supported', icon: <CircleCheck aria-hidden /> },
 }
 

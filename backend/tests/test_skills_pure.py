@@ -61,10 +61,10 @@ GOOD = (
 # Loader
 
 
-def test_the_six_bundled_files_load_in_the_fixed_order():
+def test_the_seven_bundled_files_load_in_the_fixed_order():
     loaded = load_bundled()
     assert [skill.slug for skill in loaded] == list(skills.ORDER)
-    assert len(loaded) == 6
+    assert len(loaded) == 7
     assert skills.BUNDLED == loaded
     assert all(skill.instructions.strip() == skill.instructions for skill in loaded)
 

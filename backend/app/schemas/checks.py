@@ -13,7 +13,7 @@ class CheckRequest(BaseModel):
 
 
 class CheckLineOut(BaseModel):
-    verdict: Literal["missing", "unsupported", "supported"]
+    verdict: Literal["missing", "unsupported", "not_challenged", "supported"]
     text: str  # as kept; the model's own reply never leaves the server (D118)
 
 
