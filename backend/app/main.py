@@ -49,6 +49,7 @@ from app.api import marks as marks_api
 from app.api import mcp as mcp_api
 from app.api import paper_sources as paper_sources_api
 from app.api import reading_bridge as reading_bridge_api
+from app.api import reading_plan as reading_plan_api
 from app.api import references as references_api
 from app.api import reporting_guidelines as reporting_guidelines_api
 from app.api import saved_searches as saved_searches_api
@@ -123,6 +124,7 @@ ROUTERS = (
     section_reads.router,
     quiz.router,
     marks_api.router,
+    reading_plan_api.router,
     briefs.router,
     checks.router,
     reading_bridge_api.router,
