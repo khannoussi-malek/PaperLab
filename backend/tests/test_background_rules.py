@@ -1,5 +1,9 @@
 """The pure background rules (M81 §5): which lines of a 'What this paper assumes' reply are kept."""
 
+from pathlib import Path
+
+import pytest
+
 from app.core.papers.background_rules import MAX_ASKS, MAX_ASSUMES, ParsedItem, parse_background, ref_label
 
 PASSAGE = "The lab collected data from two hundred adults over six weeks and measured their sleep."
@@ -113,3 +117,19 @@ def test_junk_counted_and_blank_lines_not():
     reply = parse("Here are the assumptions:\n\nAssumes:", passages=[])
 
     assert (reply.items, reply.dropped) == ([], 2)
+
+
+def test_the_prompts_label_forms_parse_and_its_number_example_does_not():
+    """The v2 prompt shows [A] or [BC] as labels and [46] as a paper's own citation: the parser must agree."""
+    prompt = (Path(__file__).parents[1] / "prompts" / "background.v2.md").read_text()
+    assert "as [A] or [BC]" in prompt and "such as [46]" in prompt
+    assert (
+        parse("Assumes: layer normalization [A]\nAssumes: residual connections [BC]", n_refs=80, passages=[]).dropped
+        == 0
+    )
+    assert parse("Assumes: layer normalization [46]", n_refs=80, passages=[]).dropped == 1
+
+
+def test_a_label_needs_a_position_from_one():
+    with pytest.raises(ValueError):
+        ref_label(0)

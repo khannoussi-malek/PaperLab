@@ -37,6 +37,8 @@ class BackgroundReply:
 
 def ref_label(k: int) -> str:
     """Pure: the 1-based position's label, spreadsheet-column style: A..Z, AA..AZ, BA.. (two letters cover 702)."""
+    if k < 1:
+        raise ValueError(f"reference positions start at 1, not {k}")
     label = ""
     while k:
         k, rest = divmod(k - 1, 26)
