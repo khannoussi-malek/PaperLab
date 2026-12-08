@@ -1,6 +1,7 @@
 """The pass-1 marks API (M81 §2): the streamed run per section, the paper's marks, keep/drop/recolour per mark."""
 # ruff: noqa: F811 (pytest fixtures are imported, then named as parameters)
 
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -78,17 +79,24 @@ async def test_run_refuses_paper_without_pdf_before_streaming(client, session, m
 
 async def test_run_already_running_409(client, session, marks_llm):
     paper, _ = await paper_with_text(session)
-    marks_api._running.add(paper.id)
+    marks_api._running[paper.id] = time.monotonic()
 
     response = await run(client, paper.id)
 
     assert (response.status_code, response.json()["detail"]) == (409, "already_running")
 
 
+async def test_stale_lock_frees_itself(client, session, marks_llm):
+    paper, _ = await paper_with_text(session)
+    marks_api._running[paper.id] = time.monotonic() - marks_api.RUN_STALE_SECONDS - 1  # a stream that never began
+
+    assert (await run(client, paper.id)).status_code == 200
+
+
 async def test_lock_released_after_client_disconnect(client, session, marks_llm):
     paper, _ = await paper_with_text(session)
     jobs = await marks.prepare_run(session, paper.id)
-    marks_api._running.add(paper.id)
+    marks_api._running[paper.id] = time.monotonic()
 
     events = marks_api.run_events(paper.id, jobs, marks_llm)
     await events.__anext__()  # the client read one event, then went away

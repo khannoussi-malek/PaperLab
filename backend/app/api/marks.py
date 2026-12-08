@@ -2,6 +2,7 @@
 one mark at a time."""
 
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterable
 from typing import Annotated
@@ -20,8 +21,10 @@ from app.schemas.marks import MarkDoneEvent, MarkOut, MarkPatch, MarkProgressEve
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["marks"])
-# ponytail: a single-process lock; a DB flag if the API ever runs several workers.
-_running: set[uuid.UUID] = set()
+# ponytail: a single-process lock; a DB flag if the API ever runs several workers. A run's start time, so a lock whose
+# stream never began (the client left between the checks and the first event) frees itself after RUN_STALE_SECONDS.
+_running: dict[uuid.UUID, float] = {}
+RUN_STALE_SECONDS = 3_600
 
 
 async def prepare_marks_run(paper_id: uuid.UUID, session: SessionDep) -> list[marks.SectionJob]:
@@ -29,9 +32,10 @@ async def prepare_marks_run(paper_id: uuid.UUID, session: SessionDep) -> list[ma
     The paper stays locked until the stream ends or the client goes away."""
     jobs = await marks.prepare_run(session, paper_id)
     await session.commit()  # the run takes minutes, and must not hold a pooled connection meanwhile
-    if paper_id in _running:
+    started = _running.get(paper_id)
+    if started is not None and time.monotonic() - started < RUN_STALE_SECONDS:
         raise Conflict("already_running")
-    _running.add(paper_id)
+    _running[paper_id] = time.monotonic()
     return jobs
 
 
@@ -75,7 +79,7 @@ async def run_events(paper_id: uuid.UUID, jobs: list[marks.SectionJob], llm: LLM
                 yield ServerSentEvent(event="mark", data=MarkOut.model_validate(mark))
         yield ServerSentEvent(event="done", data=MarkDoneEvent(kept=kept, dropped=dropped))
     finally:
-        _running.discard(paper_id)
+        _running.pop(paper_id, None)
 
 
 @router.get("/api/papers/{paper_id}/marks")
