@@ -10,7 +10,7 @@ const typed: { data: unknown[] | undefined } = { data: undefined }
 vi.mock('@/services/queries/notes', () => ({ useNotes: () => notes }))
 vi.mock('@/services/queries/linksDraft', () => ({ useTypedLinks: () => typed }))
 
-const note = (kind: string, provenance = 'human') => ({ kind, provenance }) as Note
+const note = (kind: string, provenance = 'human', body = 'text') => ({ kind, provenance, body }) as Note
 
 beforeEach(() => {
   notes.data = []
@@ -23,6 +23,7 @@ describe('the handout', () => {
     expect(hasHandout([note('summary', 'llm')], 0)).toBe(false) // an untouched AI summary is not the reader's
     expect(hasHandout([note('summary', 'llm_edited')], 0)).toBe(true)
     expect(hasHandout([note('summary', 'human')], 0)).toBe(true)
+    expect(hasHandout([note('summary', 'human', '  ')], 0)).toBe(false) // an empty summary is no section
     expect(hasHandout([note('nugget', 'llm')], 0)).toBe(true)
     expect(hasHandout([note('future_work', 'llm')], 0)).toBe(true)
     expect(hasHandout([note('qa')], 1)).toBe(true)

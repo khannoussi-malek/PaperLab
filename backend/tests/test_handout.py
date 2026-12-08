@@ -63,6 +63,14 @@ def test_the_readers_text_cannot_break_the_handouts_sections():
     assert [line for line in text.splitlines() if line.startswith("## ")] == ["## Summary", "## Nuggets", "## Links"]
 
 
+def test_a_code_fence_or_an_underline_in_the_readers_text_is_escaped():
+    nugget = handout.HandoutNote("Claim: one\n```\nunclosed", None, None)
+    problem = handout.HandoutNote("Is it open?\n---", None, None)
+    text = handout.render_handout(PAPER, handout.HandoutNote("  ", None, None), [nugget], [], [problem])
+    assert "  \\```" in text and "  \\---" in text
+    assert "## Summary" not in text  # an empty summary is no section
+
+
 async def add_summary(session, paper, provenance):
     note = Note(body="My summary.", provenance=provenance, kind=NoteKind.SUMMARY)
     session.add(note)
@@ -83,8 +91,9 @@ async def test_build_uses_the_readers_summary_kept_nuggets_open_problems_and_nam
     assert "## Summary" not in built.markdown
     assert f"- {nugget.body} (p. {nugget.anchors[0].page}" in built.markdown
     assert "## Open problems\n\n- does this hold beyond the setting the paper tested?" in built.markdown
-    await add_summary(session, paper, Provenance.LLM_EDITED)
-    assert "## Summary\n\nMy summary." in (await handout.build_handout(session, paper.id)).markdown
+    for provenance in (Provenance.LLM_EDITED, Provenance.HUMAN):  # either is the reader's own
+        await add_summary(session, paper, provenance)
+        assert "## Summary\n\nMy summary." in (await handout.build_handout(session, paper.id)).markdown
 
 
 async def test_build_lists_typed_links_and_refuses_a_paper_with_nothing_to_hand_out(session):

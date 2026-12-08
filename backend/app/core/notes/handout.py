@@ -1,6 +1,7 @@
 """The one-page handout (M83 §4): a paper's summary, nuggets, typed links and open problems as markdown, each item with
 its page and a paperlab:// link. No model call: it holds only what the reader wrote or kept."""
 
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -40,15 +41,20 @@ def _where(paper_id: uuid.UUID, note: HandoutNote) -> str:
     return f" (p. {note.page}, [open]({paperlab_link(paper_id, note.page, note.chunk_id)}))"
 
 
+_BLOCK_START = re.compile(
+    r"^(#|```|~~~|[-=]+$)"
+)  # a heading, a code fence, or a line that makes the one above a heading
+
+
 def _lines(text: str) -> list[str]:
-    """The text's non-blank lines, a leading # escaped: a reader's heading must not start a handout section."""
-    return [
-        ("\\" + line if line.startswith("#") else line) for line in (raw.strip() for raw in text.splitlines()) if line
-    ]
+    """The text's non-blank lines, escaped where they would start a heading or a code block: a reader's text must not
+    swallow or split the handout's sections."""
+    lines = (raw.strip() for raw in text.splitlines())
+    return [("\\" + line if _BLOCK_START.match(line) else line) for line in lines if line]
 
 
 def _paragraphs(text: str) -> list[str]:
-    """The summary's paragraphs, kept as the reader wrote them, each line's leading # escaped."""
+    """The summary's paragraphs, kept as the reader wrote them, each line escaped as `_lines` does."""
     return ["\n".join(_lines(block)) for block in text.strip().split("\n\n") if block.strip()]
 
 
@@ -77,7 +83,7 @@ def render_handout(
     authors = ", ".join(paper.authors or [])
     byline = " · ".join(str(part) for part in (authors, paper.year, paper.doi and f"doi:{paper.doi}") if part)
     parts = [f"# {neutralise(paper.title)}", *([neutralise(byline)] if byline else []), f"paperlab://papers/{paper.id}"]
-    if summary:
+    if summary and summary.body.strip():
         parts += ["## Summary", "\n\n".join(_paragraphs(summary.body)) + _where(paper.id, summary)]
     if nuggets:
         parts += ["## Nuggets", "\n".join(_capped([_item(paper.id, n) for n in nuggets[:MAX_NUGGETS]], len(nuggets)))]
@@ -111,7 +117,11 @@ async def build_handout(session: AsyncSession, paper_id: uuid.UUID) -> Handout:
     """The paper's handout and its file name `<citekey>-handout.md`. Raises NotFound; Conflict(nothing_to_hand_out)
     when the paper has no reader summary, nugget, typed link or open problem."""
     paper = await get_paper(session, paper_id)
-    summaries = [h for n, h in await _notes(session, paper_id, NoteKind.SUMMARY) if n.provenance in READER_SUMMARY]
+    summaries = [
+        h
+        for n, h in await _notes(session, paper_id, NoteKind.SUMMARY)
+        if n.provenance in READER_SUMMARY and n.body.strip()
+    ]
     nuggets = [h for _, h in await _notes(session, paper_id, NoteKind.NUGGET)]
     problems = [h for _, h in await _notes(session, paper_id, NoteKind.FUTURE_WORK)]
     links = await typed_links(session, paper_id)
