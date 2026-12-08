@@ -1,11 +1,12 @@
 import { useCallback, useState, type MouseEvent } from 'react'
-import type { Note, NoteKind } from '@/entities'
+import type { Note, NoteKind, PaperMark } from '@/entities'
 import type { ReaderTab } from '@/router/route'
 import { useReferences } from '@/services/queries'
 import type { tableMarks } from '@/features/datasets/pageMarks'
 import { tableMarkerAt } from '@/features/datasets/pageMarks'
 import { useHoverCard } from '@/features/reader/useHoverCard'
 import { citationAt, clientPointToPdf, notesAt, rectContains } from '@/features/reader/hitTest'
+import { markAt } from '@/features/pass1/pass1'
 import type { Citation } from '@/features/reader/citations'
 import type { ContextMenuState } from '@/features/reader/ReaderContextMenu'
 import { readAbstractSelection, readSelection, type NoteDraft } from '@/features/reader/selection'
@@ -40,6 +41,9 @@ type Options = {
   setActiveNoteId: (id: string | null) => void
   showTab: (next: ReaderTab) => void
   flashChunk: (page: number, rects: PdfRect[]) => void
+  /** The pass-1 marks drawn on the pages; a click on one's underline opens it in the First pass tab. */
+  paperMarks: PaperMark[]
+  openMark: (mark: PaperMark) => void
   /** The capture drag: whether it is on, and how it ends on a mouse-up. */
   capturing: boolean
   endCaptureDrag: (event: MouseEvent) => void
@@ -52,6 +56,7 @@ type Options = {
 export function useReaderPointer(options: Options) {
   const { paperId, scale, saveJump, noPdf, tab, notes, citationsByPage, highlightsByPage, tableMarksByPage, draft, setDraft } = options
   const { setWholePaperDraft, setError, blockedByTypedNote, setActiveNoteId, showTab, flashChunk, capturing, endCaptureDrag } = options
+  const { paperMarks, openMark } = options
   const references = useReferences(paperId, 'cites', citationsByPage.size > 0)
   const [editingNoteIds, setEditingNoteIds] = useState<string[]>([])
   // Ids of hover-card notes being edited; the card stays open while any is.
@@ -73,7 +78,7 @@ export function useReaderPointer(options: Options) {
     flashChunk(citation.jump.page, citation.jump.rects)
   }
 
-  /** A click on a citation jumps to its entry; one on a captured table's marker opens the Data tab. */
+  /** A click on a citation jumps to its entry; one on a mark's underline opens it; one on a captured table's marker opens the Data tab. */
   function handlePageClick(event: MouseEvent) {
     if (capturing || readSelection(scale).kind !== 'none') return
     // A card's own clicks stay the card's, even over another citation; a citation button's click (Enter or Space)
@@ -82,7 +87,9 @@ export function useReaderPointer(options: Options) {
     const where = pointOnPage(event, scale)
     if (!where) return
     const citation = citationAt(citationsByPage.get(where.page) ?? [], where.point)
+    const mark = citation ? null : markAt(paperMarks, where.page, where.point)
     if (citation) jumpTo(citation, false)
+    else if (mark) openMark(mark)
     else if (tableMarkerAt(tableMarksByPage.get(where.page) ?? [], where.point)) showTab('data')
   }
 

@@ -93,7 +93,7 @@ export function ReaderPage({ paperId, tab, target }: Props) {
   const pointer = useReaderPointer({
     paperId, scale, saveJump: (citation, viaKeyboard) => jumpBack.save(citation, viaKeyboard), noPdf, tab, notes, citationsByPage, highlightsByPage, tableMarksByPage, draft, setDraft,
     setWholePaperDraft, setError, blockedByTypedNote, setActiveNoteId, showTab, flashChunk,
-    capturing, endCaptureDrag: captureDrag.endDrag,
+    capturing, endCaptureDrag: captureDrag.endDrag, paperMarks: paperMarks.marks, openMark: paperMarks.openMark,
   })
   const { hoverCard, overCitation, menu, setMenu } = pointer
 
@@ -196,7 +196,6 @@ export function ReaderPage({ paperId, tab, target }: Props) {
           captureBox: captureDrag.box,
           flash,
           paperMarks: paperMarks.marks,
-          onOpenMark: paperMarks.openMark,
           hover,
           hoveredNotes,
           hoverCard,

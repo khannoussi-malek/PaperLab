@@ -10,13 +10,17 @@ import { useMarksLayer } from './marksLayer'
 import { usePaperMarksRun } from './usePaperMarksRun'
 import { canMark, filterMarks, focusRow, groupBySection, nextToCheck, pass1EmptyState, toCheckCount, type MarkFilter } from './pass1'
 
+export type FocusRequest = { id: string; nonce: number }
+
 type Props = {
   paperId: string
   paper: Paper | undefined
   /** The reader's sections: the group titles, in reading order. */
   sections: Section[]
-  /** A mark whose PDF underline was clicked: its row is focused. */
-  focusMarkId: string | null
+  /** A mark whose PDF underline was clicked: its row is focused once the tab is shown, once per request. */
+  focusRequest: FocusRequest | null
+  /** Whether the First pass tab is the one shown (a hidden row can't take focus). */
+  active: boolean
   onJump: (mark: PaperMark) => void
 }
 
@@ -28,7 +32,7 @@ const FILTERS: { key: MarkFilter; label: string }[] = [
 const CUT_NOTE = 'This section is long; marks cover its first part.'
 
 /** The reader's First pass tab (spec §2.5): the paper's marks to keep or drop, grouped by section, with the PDF layer switch. */
-export function FirstPassPanel({ paperId, paper, sections, focusMarkId, onJump }: Props) {
+export function FirstPassPanel({ paperId, paper, sections, focusRequest, active, onJump }: Props) {
   const marks = usePaperMarks(paperId)
   const patch = usePatchMark(paperId)
   const run = usePaperMarksRun(paperId)
@@ -39,7 +43,12 @@ export function FirstPassPanel({ paperId, paper, sections, focusMarkId, onJump }
   const empty = pass1EmptyState(paper, all.length)
   const groups = groupBySection(filterMarks(all, filter), sections, marks.data?.sections ?? [])
 
-  useEffect(() => focusRow(listRef.current, focusMarkId), [focusMarkId])
+  const focused = useRef(0) // the last request's nonce already focused
+  useEffect(() => {
+    if (!active || !focusRequest || focusRequest.nonce === focused.current) return
+    focused.current = focusRequest.nonce
+    focusRow(listRef.current, focusRequest.id)
+  }, [focusRequest, active])
 
   /** One decision on one mark. From the keyboard, focus moves on to the next mark still to check, or stays on the list. */
   function decide(mark: PaperMark, body: { state?: 'kept' | 'dropped'; category?: MarkCategory }, fromKeyboard: boolean) {

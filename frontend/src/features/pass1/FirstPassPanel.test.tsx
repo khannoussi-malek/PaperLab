@@ -31,7 +31,7 @@ const PAPER = { has_pdf: true, status: 'ready' } as Paper
 
 function renderPanel(paper: Paper | undefined = PAPER, marks: PaperMark[] = [mark()], onJump = vi.fn()) {
   list.data = { marks, sections: [{ chunk_id: 's1', cut: false }] }
-  return render(<FirstPassPanel paperId="p1" paper={paper} sections={[SECTION]} focusMarkId={null} onJump={onJump} />)
+  return render(<FirstPassPanel paperId="p1" paper={paper} sections={[SECTION]} focusRequest={null} active onJump={onJump} />)
 }
 
 beforeEach(() => {
@@ -89,5 +89,22 @@ describe('FirstPassPanel', () => {
   it('a recoloured mark says so in its provenance line', () => {
     renderPanel(PAPER, [mark({ recoloured: true })])
     expect(screen.getByText('AI · recoloured by you')).toBeTruthy()
+  })
+
+  it('focuses a clicked mark once its tab is shown, and again on a second click of the same mark', () => {
+    list.data = { marks: [mark()], sections: [{ chunk_id: 's1', cut: false }] }
+    const props = { paperId: 'p1', paper: PAPER, sections: [SECTION], onJump: vi.fn() }
+    const view = render(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} active={false} />)
+    const row = view.container.querySelector<HTMLElement>('li[data-mark-id="m1"]')!
+    expect(document.activeElement).not.toBe(row)
+
+    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} active />)
+    expect(document.activeElement).toBe(row)
+
+    row.blur()
+    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 1 }} active />)
+    expect(document.activeElement).not.toBe(row) // a re-render alone doesn't steal focus back
+    view.rerender(<FirstPassPanel {...props} focusRequest={{ id: 'm1', nonce: 2 }} active />)
+    expect(document.activeElement).toBe(row)
   })
 })

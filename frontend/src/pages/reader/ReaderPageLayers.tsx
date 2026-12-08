@@ -35,7 +35,6 @@ type Props = {
   numberMarks: ComponentProps<typeof NumberMarks>['marks']
   /** Every paper mark; this page draws its own. */
   paperMarks: PaperMark[]
-  onOpenMark: (mark: PaperMark) => void
   activeNoteId: string | null
   draft: NoteDraft | null
   onCopyQuote: (text: string) => Promise<boolean>
@@ -62,7 +61,7 @@ type Props = {
 export function ReaderPageLayers(props: Props) {
   const { paperId, pageNumber, scale, lensReader, highlights, tableMarks, numberMarks, activeNoteId, draft, hover, hoveredNotes } = props
   const { hoverCard, setNoteEditing, onUpdateNote, onColorNote, onDeleteNote, citations, references, onOpenReferences } = props
-  const { leaveCard, focusCitation, closeCitationCard, jumpTo, onCopyQuote, captureBox, flash, paperMarks, onOpenMark } = props
+  const { leaveCard, focusCitation, closeCitationCard, jumpTo, onCopyQuote, captureBox, flash, paperMarks } = props
   return (
     <>
       <LensFade rects={lensReader.fadeOn(pageNumber)} scale={scale} />
@@ -83,7 +82,7 @@ export function ReaderPageLayers(props: Props) {
           }}
         />
       ))}
-      <PaperMarkUnderlines marks={paperMarks.filter((mark) => mark.page === pageNumber)} scale={scale} onOpen={onOpenMark} />
+      <PaperMarkUnderlines marks={paperMarks.filter((mark) => mark.page === pageNumber)} scale={scale} />
       {tableMarks.map((mark) => (
         <Fragment key={mark.datasetId}>
           <div className="table-region absolute rounded-xs outline-1 outline-primary/40" style={pdfRectToCss(mark.region, scale)} />

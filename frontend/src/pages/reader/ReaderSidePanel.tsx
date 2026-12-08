@@ -126,7 +126,8 @@ export function ReaderSidePanel(props: Props) {
           paperId={paperId}
           paper={paper}
           sections={lensReader.sections}
-          focusMarkId={paperMarks.focusMarkId}
+          focusRequest={paperMarks.focusRequest}
+          active={tab === 'pass1'}
           onJump={paperMarks.jumpMark}
         />
       }

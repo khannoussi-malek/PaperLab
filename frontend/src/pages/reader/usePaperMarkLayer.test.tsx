@@ -25,7 +25,10 @@ describe('usePaperMarkLayer', () => {
     const { result } = renderHook(() => usePaperMarkLayer('p1', showTab, vi.fn()))
     act(() => result.current.openMark(MARK))
     expect(showTab).toHaveBeenCalledWith('pass1')
-    expect(result.current.focusMarkId).toBe('m1')
+    expect(result.current.focusRequest).toMatchObject({ id: 'm1' })
+    const first = result.current.focusRequest!.nonce
+    act(() => result.current.openMark(MARK))
+    expect(result.current.focusRequest!.nonce).not.toBe(first) // the same mark clicked again asks again
   })
 
   it('jumping to a mark flashes its passage on its page', () => {

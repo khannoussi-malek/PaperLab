@@ -9,14 +9,15 @@ type Props = {
   /** The marks on this page. */
   marks: PaperMark[]
   scale: number
-  /** A click opens the First pass tab on the mark. */
-  onOpen: (mark: PaperMark) => void
 }
 
 const LINE_WIDTH = 2
 
-/** One 2 px underline per rect, on its bottom edge: solid when kept, dashed when suggested. Never a fill. Hidden with the layer switch off. */
-export function PaperMarkUnderlines({ marks, scale, onOpen }: Props) {
+/**
+ * One 2 px underline per rect, on its bottom edge: solid when kept, dashed when suggested. Never a fill. Hidden with the layer
+ * switch off. They sit under the text layer, so a click on one is resolved by position (pass1.markAt, in useReaderPointer).
+ */
+export function PaperMarkUnderlines({ marks, scale }: Props) {
   const [on] = useMarksLayer()
   if (!on) return null
   return (
@@ -37,8 +38,7 @@ export function PaperMarkUnderlines({ marks, scale, onOpen }: Props) {
               data-mark-id={mark.id}
               aria-hidden
               title={`${markLabel(mark.category)} · ${provenanceLine(mark)}`}
-              onClick={() => onOpen(mark)}
-              className="pointer-events-auto absolute cursor-pointer"
+              className="absolute"
               style={style}
             />
           )

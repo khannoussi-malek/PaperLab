@@ -60,3 +60,16 @@ export function groupBySection(marks: PaperMark[], sections: Section[], cuts: { 
 export function focusRow(list: HTMLElement | null, markId: string | null): void {
   if (markId) list?.querySelector<HTMLElement>(`[data-mark-id="${markId}"]`)?.focus()
 }
+
+/** How far above or below a mark's rect bottom edge a click still hits its underline, in PDF points. */
+const UNDERLINE_BAND_PT = 2
+
+/**
+ * The mark whose underline is under a point of a page, or null. Underlines sit under the text layer, like note highlights
+ * (see features/reader/hitTest.ts), so a click is resolved by position. Only a thin band on each rect's bottom edge
+ * counts, so a click in the middle of a marked line still starts a text selection.
+ */
+export function markAt(marks: PaperMark[], page: number, [x, y]: [number, number]): PaperMark | null {
+  const hits = ([x0, , x1, y1]: number[]) => x >= x0 && x <= x1 && Math.abs(y - y1) <= UNDERLINE_BAND_PT
+  return marks.find((mark) => mark.page === page && (mark.bbox as number[][]).some(hits)) ?? null
+}

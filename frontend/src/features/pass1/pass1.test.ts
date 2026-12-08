@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaperMark } from '@/entities'
-import { MARKS_INTRO, canMark, nextToCheck, pass1EmptyState, toCheckCount } from './pass1'
+import { MARKS_INTRO, canMark, markAt, nextToCheck, pass1EmptyState, toCheckCount } from './pass1'
 
 const mark = (id: string, state: PaperMark['state'] = 'suggested'): PaperMark => ({
   id,
@@ -48,5 +48,22 @@ describe('toCheckCount and nextToCheck', () => {
   it('is null when no other mark is left to check', () => {
     expect(nextToCheck([mark('a'), mark('b', 'kept')], 'a')).toBeNull()
     expect(nextToCheck([], 'a')).toBeNull()
+  })
+})
+
+describe('markAt', () => {
+  const at = (id: string, page: number, bbox: number[][]) => ({ ...mark(id), page, bbox }) as PaperMark
+  const marks = [at('a', 2, [[10, 10, 200, 20]]), at('b', 2, [[10, 30, 200, 40]])]
+
+  it('finds the mark whose underline (a band on the rect bottom edge) holds the point', () => {
+    expect(markAt(marks, 2, [100, 19.5])?.id).toBe('a')
+    expect(markAt(marks, 2, [100, 41])?.id).toBe('b')
+  })
+  it('ignores the middle of the line, so clicking text still selects it', () => {
+    expect(markAt(marks, 2, [100, 14])).toBeNull()
+  })
+  it('ignores other pages and points beside the line', () => {
+    expect(markAt(marks, 3, [100, 19.5])).toBeNull()
+    expect(markAt(marks, 2, [205, 19.5])).toBeNull()
   })
 })

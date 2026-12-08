@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { PaperMark } from '@/entities'
 import { PaperMarkUnderlines } from './PaperMarkUnderlines'
 
@@ -23,7 +23,7 @@ beforeEach(() => localStorage.clear())
 
 describe('PaperMarkUnderlines', () => {
   it('kept is solid, suggested dashed', () => {
-    const { container } = render(<PaperMarkUnderlines marks={[KEPT, SUGGESTED]} scale={1} onOpen={vi.fn()} />)
+    const { container } = render(<PaperMarkUnderlines marks={[KEPT, SUGGESTED]} scale={1} />)
     const kept = container.querySelector<HTMLElement>('[data-mark-id="k"]')!
     const suggested = container.querySelector<HTMLElement>('[data-mark-id="s"]')!
     expect(kept.style.borderBottomStyle).toBe('solid')
@@ -32,7 +32,7 @@ describe('PaperMarkUnderlines', () => {
   })
 
   it('never a background fill', () => {
-    const { container } = render(<PaperMarkUnderlines marks={[KEPT, SUGGESTED]} scale={1} onOpen={vi.fn()} />)
+    const { container } = render(<PaperMarkUnderlines marks={[KEPT, SUGGESTED]} scale={1} />)
     for (const el of container.querySelectorAll<HTMLElement>('[data-mark-id]')) {
       expect(el.style.backgroundColor).toBe('')
       expect(el.style.background).toBe('')
@@ -41,14 +41,7 @@ describe('PaperMarkUnderlines', () => {
 
   it('hidden when the layer is off', () => {
     localStorage.setItem('paperlab.marksLayer', 'off')
-    const { container } = render(<PaperMarkUnderlines marks={[KEPT]} scale={1} onOpen={vi.fn()} />)
+    const { container } = render(<PaperMarkUnderlines marks={[KEPT]} scale={1} />)
     expect(container.querySelector('[data-mark-id]')).toBeNull()
-  })
-
-  it('click opens the tab on that mark', () => {
-    const onOpen = vi.fn()
-    const { container } = render(<PaperMarkUnderlines marks={[SUGGESTED]} scale={1} onOpen={onOpen} />)
-    fireEvent.click(container.querySelector('[data-mark-id="s"]')!)
-    expect(onOpen).toHaveBeenCalledWith(SUGGESTED)
   })
 })
