@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { citationsLabel, pageLink } from '@/entities/candidateMeta'
 import { ErrorAlert } from '@/components/ErrorAlert'
 import { byline } from '@/entities/paperMeta'
-import { readerHref } from '@/router/route'
+import { noteHref, readerHref } from '@/router/route'
 import { cocitationBadge, rowAction } from './referencesMeta'
 
 type Props = { reference: Reference; direction: ReferencesDirection; workspaceId?: string; onUnqueued?: () => void }
@@ -37,6 +37,17 @@ export function ReferenceRow({ reference, direction, workspaceId, onUnqueued }: 
             {reference.title}
           </p>
           {meta && <p className="mt-0.5 truncate text-sm text-muted-foreground">{meta}</p>}
+          {reference.touches && (
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">
+              Touches your nugget:{' '}
+              <a
+                href={noteHref(reference.touches.paper_id, reference.touches.note_id)}
+                className="text-primary underline-offset-2 hover:underline"
+              >
+                {reference.touches.text}
+              </a>
+            </p>
+          )}
           {badge && (
             <Badge variant="outline" className="mt-1.5 font-normal text-muted-foreground">
               {badge}

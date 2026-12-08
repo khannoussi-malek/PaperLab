@@ -7374,6 +7374,21 @@ export interface components {
             /** Kept */
             kept: boolean;
         };
+        /** NuggetTouchOut */
+        NuggetTouchOut: {
+            /**
+             * Note Id
+             * Format: uuid
+             */
+            note_id: string;
+            /**
+             * Paper Id
+             * Format: uuid
+             */
+            paper_id: string;
+            /** Text */
+            text: string;
+        };
         /** NumberAddedOut */
         NumberAddedOut: {
             /**
@@ -8391,6 +8406,7 @@ export interface components {
             position: number;
             /** Queued At */
             queued_at: string | null;
+            touches?: components["schemas"]["NuggetTouchOut"] | null;
         };
         /** ReferencePageOut */
         ReferencePageOut: {
