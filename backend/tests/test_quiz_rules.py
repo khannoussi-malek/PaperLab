@@ -139,3 +139,52 @@ def test_parse_question_keeps_one_with_for_example():
     )
 
     assert question == "What kind of task, for example, do they test beyond translation?"
+
+
+TWO = (
+    "The deductive part treats the related work as the basis of the analysis. "
+    "The inductive part enables us to add any new themes that emerge from the data."
+)
+
+
+@pytest.mark.parametrize("gap", ["...", "…", "[...]", " [...] "])
+def test_an_elided_quote_is_kept_when_every_piece_is_in_its_passage_in_order(gap):
+    """The 2026-12-08 eval: 13 dropped check lines were quotes shortened with an ellipsis or joined across sentences."""
+    line = f'Got: deductive then inductive [C1] "The deductive part treats the related work{gap}add any new themes"'
+
+    assert parse_quiz_line(line, [TWO], cut=False) == QuizLine(
+        "got", "deductive then inductive", "The deductive part treats the related work … add any new themes", 0
+    )
+
+
+def test_an_elided_quote_is_dropped_out_of_order_or_split_over_passages():
+    out_of_order = 'Got: x [C1] "add any new themes ... The deductive part treats the related work"'
+    other = "Our sample was small and drawn from one app."
+    split = 'Got: x [C1] "The deductive part treats the related work ... drawn from one app"'
+
+    assert parse_quiz_line(out_of_order, [TWO], cut=False) is None
+    assert parse_quiz_line(split, [TWO, other], cut=False) is None
+
+
+def test_a_quote_cut_short_is_kept_and_a_piece_under_three_words_is_left_out():
+    cut_short = 'Got: x [C1] "The inductive part enables us to add any new themes..."'
+    short_piece = 'Got: x [C1] "AUC [...] treats the related work [...] the data"'
+    only_short = 'Got: x [C1] "The deductive ... the data"'
+
+    assert parse_quiz_line(cut_short, [TWO], cut=False).quote == "The inductive part enables us to add any new themes"
+    assert parse_quiz_line(short_piece, [TWO], cut=False).quote == "treats the related work"
+    assert parse_quiz_line(only_short, [TWO], cut=False) is None
+
+
+def test_never_says_is_dropped_when_the_section_says_it():
+    """The eval's false Wrongs: "how they schedule flashcards" on a section about schedules for flashcards."""
+    section = "The system chooses a deck according to some schedule, and presents the top flashcards to the learner."
+
+    assert parse_quiz_line(f"Wrong: how they schedule flashcards {NEVER_SAYS}", [section], cut=False) is None
+    assert parse_quiz_line(f"Wrong: it uses recurrence {NEVER_SAYS}", [section], cut=False) is not None
+
+
+def test_never_says_keeps_a_number_the_section_lacks():
+    section = "The participants slept in the lab for six weeks."
+
+    assert parse_quiz_line(f"Wrong: they had 500 participants {NEVER_SAYS}", [section], cut=False) is not None
