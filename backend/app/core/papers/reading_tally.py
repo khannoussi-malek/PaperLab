@@ -27,11 +27,17 @@ _TALLY = text(
       m.marks, m.marks_kept, m.marks_recoloured, m.marks_dropped,
       (SELECT coalesce(sum(jsonb_array_length(coalesce(check_result->'lines', '[]'))), 0) FROM llm_outputs
         WHERE paper_id = :paper AND kind = ANY(:drafts)) AS lines_offered,
-      (SELECT coalesce(sum(jsonb_array_length(coalesce(check_result->'dropped_lines', '[]'))), 0) FROM llm_outputs
-        WHERE paper_id = :paper AND kind = ANY(:drafts)) AS lines_dropped
+      (SELECT count(*) FROM llm_outputs o
+         CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(o.check_result->'dropped_lines', '[]')) d(idx)
+        WHERE o.paper_id = :paper AND o.kind = ANY(:drafts)
+          -- a dropped line kept later (a stale tab: the keep wins) is not dropped: a link draft records it in
+          -- check_result.kept, a nuggets or open-problems draft as a note on that line
+          AND NOT coalesce(o.check_result->'kept', '{}') ? d.idx
+          AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.source_id = o.id AND n.source_block = d.idx::int)
+      ) AS lines_dropped
       FROM (SELECT count(*) AS marks,
                    count(*) FILTER (WHERE state = 'kept') AS marks_kept,
-                   count(*) FILTER (WHERE recoloured) AS marks_recoloured,
+                   count(*) FILTER (WHERE recoloured AND state = 'kept') AS marks_recoloured,
                    count(*) FILTER (WHERE state = 'dropped') AS marks_dropped
               FROM paper_marks WHERE paper_id = :paper) m
     """
@@ -45,10 +51,10 @@ class ReadingTally:
     checked_with_miss: int  # of those, with a line the model marked missed or wrong
     marks: int  # highlights the AI suggested that the paper still holds (a re-run replaces only undecided ones)
     marks_kept: int
-    marks_recoloured: int
+    marks_recoloured: int  # of the kept ones
     marks_dropped: int
     lines_offered: int  # nuggets, typed links and open problems lines offered, every run
-    lines_dropped: int  # of those, dropped by the reader
+    lines_dropped: int  # of those, dropped by the reader and not kept later
 
 
 async def tally(session: AsyncSession, paper_id: uuid.UUID) -> ReadingTally:

@@ -8,7 +8,7 @@ from test_sections import paper_with_headings
 
 from app.core.papers import reading_tally
 from app.domain.errors import NotFound
-from app.models import LLMOutput, PaperMark
+from app.models import LLMOutput, Note, PaperMark
 
 pytestmark = pytest.mark.anyio
 
@@ -107,3 +107,45 @@ async def test_the_api_answers_the_tally_and_404s_an_unknown_paper(client, sessi
         "marks_dropped": 0, "lines_offered": 0, "lines_dropped": 0,
     }  # fmt: skip
     assert (await client.get(f"/api/papers/{uuid.uuid4()}/reading-tally")).status_code == 404
+
+
+async def test_a_mark_recoloured_then_dropped_counts_as_dropped_only(session):
+    paper, [chunk] = await paper_with_headings(session, ["Abstract"])
+    session.add_all(
+        [mark(paper, chunk, "a", "dropped", recoloured=True), mark(paper, chunk, "b", "kept", recoloured=True)]
+    )
+    await session.flush()
+
+    tally = await reading_tally.tally(session, paper.id)
+
+    assert (tally.marks_kept, tally.marks_recoloured, tally.marks_dropped) == (1, 1, 1)
+
+
+async def test_a_dropped_line_kept_later_from_a_stale_tab_is_not_dropped(session):
+    paper, _ = await paper_with_headings(session, ["Abstract"])
+    nuggets, links = output(paper, "nuggets_draft", draft(3, 2)), output(paper, "links_draft", draft(2, 2))
+    links.check_result = {**links.check_result, "kept": {"1": str(uuid.uuid4())}}
+    session.add_all([nuggets, links])
+    await session.flush()
+    session.add(
+        Note(body="kept anyway", provenance="llm", source_id=nuggets.id, source_block=0)
+    )  # dropped line 0, then kept
+    await session.flush()
+
+    tally = await reading_tally.tally(session, paper.id)
+
+    assert (tally.lines_offered, tally.lines_dropped) == (5, 2)  # nugget line 1 and link line 0
+
+
+async def test_deleting_a_quiz_note_leaves_its_question_counted(session):
+    paper, _ = await paper_with_headings(session, ["Abstract"])
+    question = output(paper, "quiz_question")
+    session.add(question)
+    await session.flush()
+    note = Note(body="Q and A", provenance="llm", source_id=question.id)
+    session.add(note)
+    await session.flush()
+    await session.delete(note)
+    await session.flush()
+
+    assert (await reading_tally.tally(session, paper.id)).questions == 1
