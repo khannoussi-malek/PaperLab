@@ -4,6 +4,13 @@ import type { EmbeddingStatus, McpActivity, McpCheck, McpSettings, McpSetup, Pap
 export const settingsApi = {
   embeddingStatus: () => request<EmbeddingStatus>('/api/embedding'),
   voiceStatus: () => request<VoiceStatus>('/api/voice/status'),
+  /** One spoken phrase (16 kHz mono float32, as the voice socket takes) to its words, by the voice program here. */
+  transcribe: (samples: Float32Array) =>
+    request<{ text: string }>('/api/voice/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: samples.slice().buffer,
+    }),
   voiceLatency: () => request<VoiceLatency>('/api/voice/latency'),
   /** The raw response: on success its body is the download's SSE stream (progress…, then done or error). */
   downloadSearchModel: () => fetch('/api/embedding/model', { method: 'POST' }),

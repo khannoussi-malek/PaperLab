@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   startMicrophone: vi.fn(),
   playback: { play: vi.fn(), stop: vi.fn(), active: vi.fn(() => false), playedSeconds: vi.fn(() => 0) },
 }))
-vi.mock('@/features/voice/microphone', () => ({ startMicrophone: mocks.startMicrophone }))
+vi.mock('@/lib/microphone', () => ({ startMicrophone: mocks.startMicrophone }))
 vi.mock('@/features/voice/playback', () => ({ createPlayback: () => mocks.playback }))
 
 import { ChatPanel } from './ChatPanel'

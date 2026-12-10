@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { DictateButton, DictationProblem } from './DictateButton'
+import { appendPhrase, useDictation } from './useDictation'
 import type { NoteDraft } from '../reader/selection'
 import { HighlightColorPicker } from './HighlightColorPicker'
 import { KindSelect } from './KindSelect'
@@ -48,8 +50,10 @@ type Props = {
 export function NoteComposer({ draft, color, onColorChange, onSave, onCancel, onAddNumber }: Props) {
   const { kind, body, setBody, pickKind } = useKindBody(draft.figure ? 'figure' : null)
   const [saving, setSaving] = useState(false)
+  const dictation = useDictation((words) => setBody((b) => appendPhrase(b, words)))
 
   async function save() {
+    dictation.stop()
     setSaving(true)
     await onSave(body, kind)
     setSaving(false)
@@ -83,10 +87,12 @@ export function NoteComposer({ draft, color, onColorChange, onSave, onCancel, on
               if (e.key === 'Escape') onCancel()
             }}
           />
+          <DictationProblem problem={dictation.problem} />
           <KindRow kind={kind} onChange={pickKind} fixed={draft.figure} />
           <HighlightColorPicker value={color} onChange={onColorChange} />
         </CardContent>
         <CardFooter className="justify-end gap-2">
+          <DictateButton dictation={dictation} />
           {/* A number is placed on a page; a quote from the abstract (no rects) has none. */}
           {draft.rects.length > 0 && !draft.figure && (
             <Button type="button" variant="ghost" size="sm" onClick={onAddNumber}>
@@ -121,6 +127,7 @@ export function PlainNoteComposer({
 }) {
   const { kind, body, setBody, pickKind } = useKindBody(initialKind)
   const [saving, setSaving] = useState(false)
+  const dictation = useDictation((words) => setBody((b) => appendPhrase(b, words)))
   const dirty = body.trim() !== '' && body !== swapTemplate('', null, kind)
   useEffect(() => {
     onDirtyChange?.(dirty)
@@ -130,6 +137,7 @@ export function PlainNoteComposer({
 
   async function save() {
     if (!dirty) return
+    dictation.stop()
     setSaving(true)
     if (await onSave(body, kind)) setBody(swapTemplate('', null, kind))
     setSaving(false)
@@ -157,8 +165,10 @@ export function PlainNoteComposer({
           if (e.key === 'Escape' && !dirty) onCancel?.() // typed text goes only on an explicit Cancel
         }}
       />
+      <DictationProblem problem={dictation.problem} />
       <KindRow kind={kind} onChange={pickKind} />
       <div className="flex justify-end gap-2">
+        <DictateButton dictation={dictation} />
         {onCancel && (
           <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             Cancel

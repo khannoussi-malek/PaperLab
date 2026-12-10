@@ -1,9 +1,9 @@
 import { Mic } from 'lucide-react'
 import { useVoiceStatus } from '@/services/queries'
-import type { VoiceStatus } from '@/entities'
 import { pressable } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { notReadyTooltip } from '@/lib/voiceStatus'
 import type { useVoiceTurn, VoiceState } from './useVoiceTurn'
 
 const LABEL: Record<VoiceState, string> = {
@@ -14,14 +14,6 @@ const LABEL: Record<VoiceState, string> = {
   speaking: 'Speaking, press to turn off',
 }
 
-/** Why the button can't be used yet, per stage. A failed status read says so instead of "getting ready" forever. */
-function notReadyTooltip(status: VoiceStatus | undefined, statusFailed: boolean): string | undefined {
-  if (status?.stage === 'ready') return undefined
-  if (statusFailed) return 'Voice status unavailable. Try again in a moment.'
-  if (status?.stage === 'off') return "Voice isn't running. Turn it on in Settings → Voice."
-  if (status?.stage === 'failed') return status.detail || 'Voice failed to start.'
-  return 'Voice is getting ready'
-}
 
 type Props = {
   voice: ReturnType<typeof useVoiceTurn>

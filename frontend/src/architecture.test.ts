@@ -29,7 +29,7 @@ test('relative imports stay inside their own top-level folder', () => {
 
 // Features may use each other, but every edge couples two areas. The baseline only goes down: shared pieces belong in
 // components, entities, services or lib. Lower it when you remove an edge; never raise it.
-const CROSS_FEATURE_EDGES = 56
+const CROSS_FEATURE_EDGES = 55
 
 test('features depend on each other no more than the baseline', () => {
   const sources = import.meta.glob(['./features/**/*.{ts,tsx}', '!./features/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>

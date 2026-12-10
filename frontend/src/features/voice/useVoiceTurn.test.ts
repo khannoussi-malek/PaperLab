@@ -5,7 +5,7 @@ import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ChatScope } from '@/entities'
 import { api } from '@/services/api'
-import type { MicrophoneHandlers } from './microphone'
+import type { MicrophoneHandlers } from '@/lib/microphone'
 
 const mocks = vi.hoisted(() => ({
   startMicrophone: vi.fn(),
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   onIdle: undefined as (() => void) | undefined,
   playedAt: 0,
 }))
-vi.mock('./microphone', () => ({ startMicrophone: mocks.startMicrophone }))
+vi.mock('@/lib/microphone', () => ({ startMicrophone: mocks.startMicrophone }))
 vi.mock('./playback', () => ({
   createPlayback: (_ctx: unknown, _out: unknown, onIdle?: () => void) => {
     mocks.onIdle = onIdle
@@ -455,7 +455,7 @@ it('shows a model or speech error and keeps listening', async () => {
 })
 
 it('shows why the microphone did not start and leaves nothing open', async () => {
-  const { MicrophoneError } = await vi.importActual<typeof import('./microphone')>('./microphone')
+  const { MicrophoneError } = await vi.importActual<typeof import('@/lib/microphone')>('@/lib/microphone')
   mocks.startMicrophone.mockRejectedValueOnce(new MicrophoneError('No microphone was found.'))
   const { result, socket } = await started()
   expect(result.current.problem).toBe('No microphone was found.')
