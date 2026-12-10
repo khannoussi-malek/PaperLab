@@ -132,7 +132,7 @@ async def test_the_api_answers_each_problem_with_its_works(client, library):
 
 async def test_problems_rank_by_their_closest_work_and_the_farthest_is_cut(library):
     paper = await add_paper(library)
-    similarities = [0.7, 0.95, 0.75, 0.9, 0.8, 0.85]  # added in this order, so neither insertion nor id order ranks
+    similarities = [0.76, 0.95, 0.78, 0.9, 0.8, 0.85]  # added in this order, so neither insertion nor id order ranks
     for i, similarity in enumerate(similarities):
         vector = unit_vector(f"problem {i}")
         await problem(library, paper, f"problem {i}", vector=vector)
