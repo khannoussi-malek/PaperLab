@@ -89,6 +89,11 @@ test('marks To read in a tab, keeps it through a Refresh, and lists it on the pa
   const citing = page.getByRole('region', { name: 'Citing several of your papers' })
   await expect(rowOf(citing, FREE)).toContainText('Cites 2 of your papers')
   await expect(citing.locator('.reference-row')).toHaveCount(1)
+  // The fake gives every cited work one author with a Semantic Scholar id and one venue.
+  const key = page.getByRole('region', { name: 'Key authors and venues' })
+  await expect(key.getByRole('link', { name: 'Ada Fixture' })).toBeVisible()
+  await expect(key.getByText('Journal of Fixtures')).toBeVisible()
+  await expect(key).toContainText("in 2 of your papers' references · 3 works")
 
   await page.getByRole('button', { name: /^Fetch references for/ }).click()
   await expect(page.locator('.references-coverage')).toContainText('3 of your 3 papers.', { timeout: 30_000 })

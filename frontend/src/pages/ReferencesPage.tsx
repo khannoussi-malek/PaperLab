@@ -9,6 +9,7 @@ import { ErrorAlert, LoadError } from '@/components/ErrorAlert'
 import { readerHref, referencesHref } from '@/router/route'
 import { cn } from '@/lib/utils'
 import { ReferenceRow } from '@/features/references/ReferenceRow'
+import { KeySection } from '@/features/references/KeySection'
 import { OutsideSection } from '@/features/references/OutsideSection'
 import { coverageLine, sectionEmptyText } from '@/features/references/referencesMeta'
 
@@ -162,6 +163,8 @@ export function ReferencesPage({ workspaceId }: { workspaceId: string | null }) 
                 </ul>
               )}
             </section>
+
+            <KeySection authors={page.data.key_authors} venues={page.data.key_venues} />
 
             <OutsideSection picks={page.data.outside} workspaceId={workspaceId ?? undefined} />
 

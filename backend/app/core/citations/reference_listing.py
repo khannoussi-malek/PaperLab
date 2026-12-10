@@ -22,6 +22,7 @@ from app.core.citations.references import (
 from app.core.notes.nugget_touch import NUGGET_TOUCH, READER_NOTE, first_words
 from app.core.papers import papers
 from app.core.workspaces import workspaces
+from app.domain.source_types import PREPRINT_SERVERS
 from app.models.note import NoteKind
 
 # The one in-library match (D121, D165): the tab, the References page and the graph all compose this. A reference is a
@@ -158,15 +159,18 @@ class ReferencePage:
     cited_by_several: list[ReferenceRow]  # D80 order
     citing_several: list[ReferenceRow]  # newest first (D177); cocitation = scope papers it cites
     outside: list["OutsidePick"]  # up to 3 works from below the cut (M84): far from the notes, or at random
+    key_authors: list["KeyAuthor"]  # M86: who the scope's bibliographies keep citing, by Semantic Scholar id
+    key_venues: list["KeyVenue"]  # M86: where those cited works appeared, preprint servers left out
 
 
 # The page's pool: the references linked to a paper in scope (the library, or one workspace), with how many cite
 # them, are cited by them, and their earliest position. The page and its outside picks both read it.
-_SCOPE = f"""{IN_LIBRARY}, scope(paper_id) AS (
+_SCOPE_PAPERS = """scope(paper_id) AS (
       SELECT p.id FROM papers p
        WHERE CAST(:workspace AS uuid) IS NULL
           OR EXISTS (SELECT 1 FROM workspace_papers wp WHERE wp.paper_id = p.id AND wp.workspace_id = :workspace)
-    ), linked(ref_id, cocitation, citing, position) AS (
+    )"""
+_SCOPE = f"""{IN_LIBRARY}, {_SCOPE_PAPERS}, linked(ref_id, cocitation, citing, position) AS (
       SELECT pr.ref_id,
              count(DISTINCT pr.paper_id) FILTER (WHERE pr.direction = 'cites'),
              count(DISTINCT pr.paper_id) FILTER (WHERE pr.direction = 'cited_by'),
@@ -259,6 +263,65 @@ async def _outside(session: AsyncSession, workspace_id: uuid.UUID | None, seed: 
     return picks + ([OutsidePick(_row(random_row._mapping), "random")] if random_row else [])
 
 
+# --- key authors and venues (M86) ---------------------------------------------------------------------------------
+# Read from the scope papers' bibliographies ('cites' edges). Each needs KEY_MIN scope papers; an author also needs
+# KEY_MIN distinct works, so one big-team paper's co-author block doesn't fill the list.
+KEY_MIN = 2
+KEY_LIMIT = 8
+# ponytail: venue spellings still differ by source ("NeurIPS" vs "Neural Information Processing Systems"); add an
+# alias table if that splits a top venue.
+_CITED = """paper_references pr JOIN scope s ON s.paper_id = pr.paper_id JOIN external_refs r ON r.id = pr.ref_id"""
+_KEY_AUTHORS = text(
+    f"""
+    WITH {_SCOPE_PAPERS}
+    SELECT a->>'id' AS id, mode() WITHIN GROUP (ORDER BY a->>'name') AS name,
+           count(DISTINCT pr.paper_id) AS papers, count(DISTINCT pr.ref_id) AS works
+      FROM {_CITED} CROSS JOIN LATERAL jsonb_array_elements(r.s2_authors) a
+     WHERE pr.direction = 'cites'
+     GROUP BY a->>'id'
+    HAVING count(DISTINCT pr.paper_id) >= :min AND count(DISTINCT pr.ref_id) >= :min
+     ORDER BY papers DESC, works DESC, name, id
+     LIMIT :limit
+    """
+)
+_KEY_VENUES = text(
+    f"""
+    WITH {_SCOPE_PAPERS}
+    SELECT v.name, count(DISTINCT pr.paper_id) AS papers, count(DISTINCT pr.ref_id) AS works
+      FROM {_CITED} CROSS JOIN LATERAL (
+           SELECT coalesce(nullif(r.published_venue, ''), nullif(r.venue, '')) AS name) v
+     WHERE pr.direction = 'cites' AND v.name IS NOT NULL AND v.name !~* :preprints
+     GROUP BY v.name
+    HAVING count(DISTINCT pr.paper_id) >= :min
+     ORDER BY papers DESC, works DESC, v.name
+     LIMIT :limit
+    """
+)
+
+
+@dataclass(frozen=True)
+class KeyAuthor:
+    id: str  # Semantic Scholar author id
+    name: str  # the spelling the bibliographies use most
+    papers: int  # scope papers citing them
+    works: int  # their distinct cited works
+
+
+@dataclass(frozen=True)
+class KeyVenue:
+    name: str
+    papers: int
+    works: int
+
+
+async def _keys(session: AsyncSession, workspace_id: uuid.UUID | None) -> tuple[list[KeyAuthor], list[KeyVenue]]:
+    params = {"workspace": workspace_id, "min": KEY_MIN, "limit": KEY_LIMIT}
+    found = await session.execute(_KEY_AUTHORS, params)
+    authors = [KeyAuthor(**row._mapping) for row in found]
+    found = await session.execute(_KEY_VENUES, {**params, "preprints": PREPRINT_SERVERS.pattern})
+    return authors, [KeyVenue(**row._mapping) for row in found]
+
+
 async def _coverage(session: AsyncSession, workspace_id: uuid.UUID | None) -> Coverage:
     """The papers in scope whose references are fetched, and the rest with the state they are in."""
     coverage_rows = list(
@@ -299,8 +362,8 @@ async def library_listing(
     session: AsyncSession, workspace_id: uuid.UUID | None = None, seed: str | None = None
 ) -> ReferencePage:
     """The References page (D121, D166): To read, works several scope papers cite, recent works that cite several of
-    them (D177), and a few from below the cut (M84), across the library or one workspace. `seed` fixes the random
-    pick (default: today's). Raises NotFound for an unknown workspace."""
+    them (D177), a few from below the cut (M84) and the key authors and venues (M86), across the library or one
+    workspace. `seed` fixes the random pick (default: today's). Raises NotFound for an unknown workspace."""
     if workspace_id is not None:
         await workspaces.get(session, workspace_id)
     raw = list(await session.execute(_PAGE, {"workspace": workspace_id, "cocited_min": COCITED_MIN}))
@@ -314,10 +377,13 @@ async def library_listing(
     )
     coverage = await _coverage(session, workspace_id)
     outside = await _outside(session, workspace_id, seed or outside_seed(workspace_id))
+    key_authors, key_venues = await _keys(session, workspace_id)
     return ReferencePage(
         coverage=coverage,
         to_read=to_read,
         cited_by_several=cited_by_several,
         citing_several=citing_several,
         outside=outside,
+        key_authors=key_authors,
+        key_venues=key_venues,
     )

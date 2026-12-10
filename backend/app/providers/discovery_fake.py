@@ -58,7 +58,7 @@ def _s2_paper(index: int, title: str, doi: str, pdf_url: str | None) -> dict:
         "title": title,
         "year": 2026,
         "venue": "Journal of Fixtures",
-        "authors": [{"name": "Ada Fixture"}],
+        "authors": [{"authorId": "1000001", "name": "Ada Fixture"}],
         "externalIds": {"DOI": doi},
         "openAccessPdf": {"url": pdf_url or ""},
         "citationCount": 3,

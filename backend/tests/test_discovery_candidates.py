@@ -810,3 +810,24 @@ def test_bot_checked_hosts_go_last_and_no_url_is_dropped():
 def test_from_work_reads_openalexs_double_slash_doi_as_the_canonical_one():
     work = {"doi": "https://doi.org/10.1037//0003-066x.56.4.337", "title": "T"}
     assert from_work(work).doi == "10.1037/0003-066x.56.4.337"
+
+
+def test_semantic_scholar_author_ids_are_kept_in_byline_order_and_an_author_with_no_id_is_skipped():
+    paper = {
+        "paperId": "a" * 40,
+        "title": "T",
+        "authors": [{"authorId": "1", "name": "A. Radford"}, {"name": "No Id"}, {"authorId": "2", "name": "Ilya S."}],
+    }
+
+    assert from_s2(paper).s2_authors == [{"id": "1", "name": "A. Radford"}, {"id": "2", "name": "Ilya S."}]
+
+
+def test_a_merged_candidate_keeps_semantic_scholars_author_ids_when_openalex_is_more_trusted():
+    work = {"id": "https://openalex.org/W1", "doi": "https://doi.org/10.5555/x", "title": "Shared",
+            "authorships": [{"author": {"display_name": "Alec Radford"}}]}  # fmt: skip
+    paper = {"paperId": "b" * 40, "title": "Shared", "externalIds": {"DOI": "10.5555/x"},
+             "authors": [{"authorId": "1", "name": "A. Radford"}]}  # fmt: skip
+
+    [merged] = merge({"openalex": [from_work(work)], "semantic_scholar": [from_s2(paper)]}, 10)
+
+    assert (merged.authors, merged.s2_authors) == (["Alec Radford"], [{"id": "1", "name": "A. Radford"}])

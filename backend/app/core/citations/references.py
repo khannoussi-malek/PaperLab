@@ -199,6 +199,8 @@ async def _upsert(session: AsyncSession, candidate: Candidate) -> uuid.UUID:
         "venue": candidate.venue,
         "cited_by_count": candidate.cited_by_count,
     }
+    if candidate.s2_authors:  # M86: a refresh with no Semantic Scholar answer keeps the stored ids
+        fields["s2_authors"] = candidate.s2_authors
     if not existing:
         return await session.scalar(
             insert(ExternalRef)
@@ -206,6 +208,9 @@ async def _upsert(session: AsyncSession, candidate: Candidate) -> uuid.UUID:
             .returning(ExternalRef.id)
         )
     keeper, *duplicates = existing
+    if not candidate.s2_authors and not keeper.s2_authors:  # a fold keeps a duplicate's author ids (M86)
+        if found := next((row.s2_authors for row in duplicates if row.s2_authors), None):
+            fields["s2_authors"] = found
     # Candidate's own value wins; a duplicate fills what's still missing; the keeper's pre-existing value fills
     # what's still missing after that — the same three-tier precedence the old per-field `ids[name] = ids[name]
     # or getattr(duplicate, name)` loop gave, now as dict merges since "key absent" replaces "value is None".

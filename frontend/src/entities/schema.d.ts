@@ -6547,6 +6547,29 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * KeyAuthorOut
+         * @description An author the scope's bibliographies keep citing (M86), by Semantic Scholar author id.
+         */
+        KeyAuthorOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Papers */
+            papers: number;
+            /** Works */
+            works: number;
+        };
+        /** KeyVenueOut */
+        KeyVenueOut: {
+            /** Name */
+            name: string;
+            /** Papers */
+            papers: number;
+            /** Works */
+            works: number;
+        };
         /** Latency */
         Latency: {
             /** Groups */
@@ -8474,6 +8497,10 @@ export interface components {
             citing_several: components["schemas"]["ReferenceOut"][];
             /** Outside */
             outside: components["schemas"]["OutsidePickOut"][];
+            /** Key Authors */
+            key_authors: components["schemas"]["KeyAuthorOut"][];
+            /** Key Venues */
+            key_venues: components["schemas"]["KeyVenueOut"][];
         };
         /** ReferencesOut */
         ReferencesOut: {
