@@ -14,6 +14,7 @@ vi.mock('@/services/queries/marks', () => ({
 vi.mock('./usePaperMarksRun', () => ({ usePaperMarksRun: () => run }))
 vi.mock('./useBackgroundRun', () => ({ useBackgroundRun: () => run }))
 vi.mock('./useDraftRun', () => ({ useDraftRun: () => run }))
+vi.mock('@/services/queries/nuggets', () => ({ useNuggetTouches: () => ({ data: [] }) }))
 vi.mock('@/services/queries/fiveCsDraft', () => ({
   useFiveCsDraft: () => ({ data: null }),
   useSaveDraftNote: () => ({ mutate: vi.fn(), isPending: false, isSuccess: false, isError: false, error: null }),

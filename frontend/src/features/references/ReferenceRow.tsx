@@ -9,10 +9,17 @@ import { byline } from '@/entities/paperMeta'
 import { noteHref, readerHref } from '@/router/route'
 import { cocitationBadge, rowAction } from './referencesMeta'
 
-type Props = { reference: Reference; direction: ReferencesDirection; workspaceId?: string; onUnqueued?: () => void }
+type Props = {
+  reference: Reference
+  direction: ReferencesDirection
+  workspaceId?: string
+  onUnqueued?: () => void
+  /** Why the row is shown, above its title (an outside pick's reason). */
+  label?: string
+}
 
 /** One reference or citing work: what it is, ranking badges, and Import, In library or Open page. */
-export function ReferenceRow({ reference, direction, workspaceId, onUnqueued }: Props) {
+export function ReferenceRow({ reference, direction, workspaceId, onUnqueued, label }: Props) {
   const importRef = useImportReference()
   const queueRef = useQueueReference(onUnqueued)
   const inLibraryId = importRef.data?.id ?? reference.paper_id
@@ -33,6 +40,7 @@ export function ReferenceRow({ reference, direction, workspaceId, onUnqueued }: 
     <li className="reference-row flex flex-col gap-2 px-4 py-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
+          {label && <p className="mb-0.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>}
           <p title={reference.title} className="line-clamp-2 font-heading text-base leading-snug font-semibold wrap-anywhere">
             {reference.title}
           </p>

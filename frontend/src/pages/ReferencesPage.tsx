@@ -9,6 +9,7 @@ import { ErrorAlert, LoadError } from '@/components/ErrorAlert'
 import { readerHref, referencesHref } from '@/router/route'
 import { cn } from '@/lib/utils'
 import { ReferenceRow } from '@/features/references/ReferenceRow'
+import { OutsideSection } from '@/features/references/OutsideSection'
 import { coverageLine, sectionEmptyText } from '@/features/references/referencesMeta'
 
 function UnfetchedRow({ paper }: { paper: { id: string; title: string; state: string; error: string | null } }) {
@@ -161,6 +162,8 @@ export function ReferencesPage({ workspaceId }: { workspaceId: string | null }) 
                 </ul>
               )}
             </section>
+
+            <OutsideSection picks={page.data.outside} workspaceId={workspaceId ?? undefined} />
 
             <section aria-labelledby="citing-heading" className="flex flex-col gap-2">
               <div>

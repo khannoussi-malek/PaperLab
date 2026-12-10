@@ -175,6 +175,16 @@ def unit_vector(seed: str) -> list[float]:
     return [x / norm for x in vector]
 
 
+def toward(base: list[float], similarity: float) -> list[float]:
+    """A unit vector whose cosine similarity to the unit vector `base` is exactly `similarity`."""
+    other = unit_vector("somewhere else")
+    dot = sum(a * b for a, b in zip(other, base))
+    side = [o - dot * t for o, t in zip(other, base)]
+    norm = math.sqrt(sum(x * x for x in side))
+    rest = math.sqrt(1 - similarity**2)
+    return [similarity * t + rest * s / norm for t, s in zip(base, side)]
+
+
 class FakeEmbedder:
     """Stands in for any search source (a TextEmbedder, D150): records every encode call instead of running a model.
 
