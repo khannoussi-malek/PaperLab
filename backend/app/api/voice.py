@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from sqlalchemy import or_, select
 
@@ -40,6 +40,7 @@ MAX_UTTERANCE_BYTES = 16000 * 4 * 60  # a minute of 16 kHz float32
 OUTLIER_MS = 60000  # a turn this long was a sleeping Mac, not a slow answer
 LATEST_TURNS = 500
 BAD_UTTERANCE = "That recording couldn't be used. Try asking again."
+BAD_DICTATION = "That recording couldn't be used. Try again."
 SAVE_FAILED = "That answer couldn't be saved."
 BAD_MESSAGE = "PaperLab didn't understand that message from the page. Reload the page and try again."
 # Words for the model refusals, the same as typed chat's panel (frontend/src/features/chat/refusals.ts).
@@ -67,6 +68,27 @@ async def status(speech: SpeechDep) -> VoiceStatus:
         return VoiceStatus(ready=False, stage="failed" if str(e) == BAD_REPLY else "off", detail=str(e))
     detail = health.detail or (None if health.ready else "The voice program is still loading its models.")
     return VoiceStatus(ready=health.ready, stage=health.stage, detail=detail)
+
+
+class Transcript(BaseModel):
+    text: str
+
+
+@router.post("/transcribe")
+async def transcribe(request: Request, speech: SpeechDep) -> Transcript:
+    """Dictation: one phrase of 16 kHz mono float32 samples, as the socket takes them, to its words. Nothing is kept,
+    and the words come from the voice program on this machine. The cap holds while the body is read."""
+    samples = bytearray()
+    async for part in request.stream():
+        samples += part
+        if len(samples) > MAX_UTTERANCE_BYTES:
+            raise HTTPException(status_code=422, detail=BAD_DICTATION)
+    if not samples or len(samples) % 4:
+        raise HTTPException(status_code=422, detail=BAD_DICTATION)
+    try:
+        return Transcript(text=(await speech.transcribe(bytes(samples))).strip())
+    except SpeechUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from None
 
 
 # The stages Settings shows, in order, by the column each comes from.
