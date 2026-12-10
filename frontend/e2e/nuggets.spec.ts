@@ -44,6 +44,11 @@ test('keep a suggested nugget: its quote shows first, it becomes a Nugget note, 
   await expect(panel.getByText('Kept as a note')).toBeVisible()
   await expect(panel.getByText(METHOD)).toHaveCount(0)
   await expect(panel.getByText('No new nuggets in this draft. Keep more marks, or suggest again.')).toBeVisible()
+  // How you checked the AI here: counted from what the paper keeps (the rules' dropped Idea was never offered).
+  await panel.getByText('How you checked the AI here').click()
+  await expect(panel.getByText('No quiz yet.')).toBeVisible()
+  await expect(panel.getByText(/you kept 3 \(0 recoloured\) and dropped 0\.$/)).toBeVisible()
+  await expect(panel.getByText('Drafts: you dropped 1 of 2 lines offered.')).toBeVisible()
 
   await page.getByRole('tab', { name: 'Notes' }).click()
   await expect(page.locator(`article.note[data-note-id="${nugget!.id}"] .note-kind`)).toHaveText('Nugget')

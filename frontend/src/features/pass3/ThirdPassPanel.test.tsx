@@ -8,6 +8,7 @@ vi.mock('./NuggetsSection', () => ({ NuggetsSection: () => <section aria-label="
 vi.mock('./LinksSection', () => ({ LinksSection: () => <section aria-label="Links" /> }))
 vi.mock('./HandoutButton', () => ({ HandoutButton: () => <button>Handout</button> }))
 vi.mock('./OpenProblemsSection', () => ({ OpenProblemsSection: () => <section aria-label="Open problems" /> }))
+vi.mock('./ReadingTallySection', () => ({ ReadingTallySection: () => <details>How you checked the AI here</details> }))
 
 it('names the pass and holds the Nuggets, Links and Open problems sections', () => {
   render(<ThirdPassPanel paperId="p1" paper={{ status: 'ready' } as Paper} onJump={vi.fn()} />)
@@ -17,4 +18,5 @@ it('names the pass and holds the Nuggets, Links and Open problems sections', () 
   expect(screen.getByRole('region', { name: 'Links' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Open problems' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Handout' })).toBeTruthy()
+  expect(panel.lastElementChild?.textContent).toBe('How you checked the AI here')
 })

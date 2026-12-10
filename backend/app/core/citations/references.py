@@ -179,6 +179,13 @@ async def _fold_duplicates(
     return external_ids, doi
 
 
+def _kept_s2_authors(candidate: Candidate, keeper: ExternalRef, duplicates: list[ExternalRef]) -> list[dict[str, str]]:
+    """The keeper's author ids after an update (M86): the fetch's, else its own, else a folded duplicate's. A refresh
+    with no Semantic Scholar answer never wipes stored ids."""
+    rows = [candidate, keeper, *duplicates]
+    return next((row.s2_authors for row in rows if row.s2_authors), [])
+
+
 async def _upsert(session: AsyncSession, candidate: Candidate) -> uuid.UUID:
     """The stored reference for `candidate`, created or refreshed. Rows that turn out to be the same paper (one known
     by its Semantic Scholar id, another by its DOI) fold into the oldest, and an imported row always wins."""
@@ -198,9 +205,8 @@ async def _upsert(session: AsyncSession, candidate: Candidate) -> uuid.UUID:
         "year": candidate.year,
         "venue": candidate.venue,
         "cited_by_count": candidate.cited_by_count,
+        "s2_authors": candidate.s2_authors,
     }
-    if candidate.s2_authors:  # M86: a refresh with no Semantic Scholar answer keeps the stored ids
-        fields["s2_authors"] = candidate.s2_authors
     if not existing:
         return await session.scalar(
             insert(ExternalRef)
@@ -208,9 +214,7 @@ async def _upsert(session: AsyncSession, candidate: Candidate) -> uuid.UUID:
             .returning(ExternalRef.id)
         )
     keeper, *duplicates = existing
-    if not candidate.s2_authors and not keeper.s2_authors:  # a fold keeps a duplicate's author ids (M86)
-        if found := next((row.s2_authors for row in duplicates if row.s2_authors), None):
-            fields["s2_authors"] = found
+    fields["s2_authors"] = _kept_s2_authors(candidate, keeper, duplicates)
     # Candidate's own value wins; a duplicate fills what's still missing; the keeper's pre-existing value fills
     # what's still missing after that — the same three-tier precedence the old per-field `ids[name] = ids[name]
     # or getattr(duplicate, name)` loop gave, now as dict merges since "key absent" replaces "value is None".
