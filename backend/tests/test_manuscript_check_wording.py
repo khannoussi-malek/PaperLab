@@ -209,7 +209,7 @@ def test_an_assumption_only_in_a_comment_does_not_count():
     "We show that it holds (Table 2).", "We show that it holds in Section~5.",
     "We show that the bound is tight in Theorem 2.",
     "As our results show in Table 3, the gain is large.", "We show that it holds, cf.~\\eqref{eq:1}.",
-    "We show that it holds (Appendix B).",
+    "We show that it holds (Appendix B).", "We show that it holds (Tab. 2).", "We show that it holds (Eq.~(3)).",
 ])
 def test_a_plain_pointer_or_equation_reference_is_evidence_for_a_claim_statement(text):
     assert run("wording.overclaim", text) == []
@@ -234,4 +234,13 @@ def test_a_nocite_is_not_evidence():
 def test_a_limitations_heading_counts_as_a_stated_assumption():
     files = {"intro.tex": "We show that x holds.", "end.tex": "\\section{Limitations}\nThe method needs labelled data."}
     assert run("wording.unstated_assumptions", files) == []
+
+
+def test_a_short_titled_limitations_heading_counts_too():
+    files = {"intro.tex": "We show that x holds.", "end.tex": "\\section[Limits]{Limitations}\nIt needs labels."}
+    assert run("wording.unstated_assumptions", files) == []
+
+
+def test_an_equation_reference_now_anchors_every_overclaim_rule():
+    assert run("wording.overclaim", "The method is robust, see \\eqref{eq:1}.") == []
 

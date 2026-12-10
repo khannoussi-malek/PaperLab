@@ -76,7 +76,7 @@ definitional = '\b(?:definition|formulation|theorem|lemma|notation|equation)\b'
 digit = '\d'
 table_ref = '\\(?:[cC]|auto)?ref\{tab|\bTables?\b'
 # A plain-text pointer to evidence, for claim statements only (M85): "(Table 2)", "Section~5", "Appendix B".
-pointer = '\b(?:tables?|figures?|figs?\.|sections?|secs?\.|theorems?|lemmas?|propositions?|corollar(?:y|ies)|equations?|eqs?\.|appendi(?:x|ces))(?:~|\s)*[A-Z]?\d|\bappendix(?:~|\s)+[A-Z]\b|§\s*\d'
+pointer = '\b(?:tables?|tabs?\.|figures?|figs?\.|sections?|secs?\.|theorems?|lemmas?|propositions?|corollar(?:y|ies)|equations?|eqs?\.|appendi(?:x|ces))(?:~|\s)*\(?[A-Z]?\d|\bappendix(?:~|\s)+[A-Z]\b|§\s*\d'
 
 [[overclaim]]
 id = "significant"
@@ -161,5 +161,5 @@ hint = "Point to the evidence next to the claim, e.g. (Table 2) or (Section 5)."
 # What counts as a stated assumption for wording.unstated_assumptions.
 [assumptions]
 # headings: read on the comment-blanked source, since prose() blanks headings (\section{Limitations} counts).
-headings = '\\(?:sub)*section\*?\{[^}]*\b(?:limitations?|assumptions?|threats\s+to\s+validity)\b|\\paragraph\*?\{[^}]*\b(?:limitations?|assumptions?)\b'
+headings = '\\(?:sub)*section\*?(?:\[[^\]]*\])?\{[^}]*\b(?:limitations?|assumptions?|threats\s+to\s+validity)\b|\\paragraph\*?\{[^}]*\b(?:limitations?|assumptions?)\b'
 pattern = '\bassum(?:e|es|ed|ing|ptions?)\b|\bwe\s+suppose\b|\blimitations?\b|\bthreats?\s+to\s+validity\b'
