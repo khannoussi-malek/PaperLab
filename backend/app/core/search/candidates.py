@@ -160,6 +160,7 @@ def _combined(records: list[Candidate]) -> Candidate:
     return Candidate(
         title=records[0].title,
         authors=first("authors") or [],
+        s2_authors=first("s2_authors") or [],
         year=first("year"),
         venue=first("venue"),
         doi=first("doi"),

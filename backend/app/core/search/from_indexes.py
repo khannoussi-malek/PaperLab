@@ -66,6 +66,11 @@ def from_s2(paper: dict[str, Any]) -> Candidate:
     return Candidate(
         title=paper.get("title") or "Untitled",
         authors=[a["name"] for a in paper.get("authors") or [] if a.get("name")][:MAX_AUTHORS],
+        s2_authors=[
+            {"id": a["authorId"], "name": a["name"]}
+            for a in paper.get("authors") or []
+            if a.get("authorId") and a.get("name")
+        ][:MAX_AUTHORS],
         year=paper.get("year"),
         venue=paper.get("venue") or None,
         doi=doi,

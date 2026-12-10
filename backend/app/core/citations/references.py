@@ -199,6 +199,8 @@ async def _upsert(session: AsyncSession, candidate: Candidate) -> uuid.UUID:
         "venue": candidate.venue,
         "cited_by_count": candidate.cited_by_count,
     }
+    if candidate.s2_authors:  # M86: a refresh with no Semantic Scholar answer keeps the stored ids
+        fields["s2_authors"] = candidate.s2_authors
     if not existing:
         return await session.scalar(
             insert(ExternalRef)

@@ -96,9 +96,30 @@ class OutsidePickOut(BaseModel):
     why: Literal["far", "random"]
 
 
+class KeyAuthorOut(BaseModel):
+    """An author the scope's bibliographies keep citing (M86), by Semantic Scholar author id."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    papers: int
+    works: int
+
+
+class KeyVenueOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    papers: int
+    works: int
+
+
 class ReferencePageOut(BaseModel):
     coverage: CoverageOut
     to_read: list[ReferenceOut]
     cited_by_several: list[ReferenceOut]
     citing_several: list[ReferenceOut]
     outside: list[OutsidePickOut]
+    key_authors: list[KeyAuthorOut]
+    key_venues: list[KeyVenueOut]

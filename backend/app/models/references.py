@@ -29,6 +29,8 @@ class ExternalRef(Base):
     arxiv_id: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
     authors: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'"))
+    # M86: Semantic Scholar's {"id", "name"} per author, in byline order; key authors count by id, never by name
+    s2_authors: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default=text("'[]'"))
     year: Mapped[int | None]
     venue: Mapped[str | None] = mapped_column(Text)
     cited_by_count: Mapped[int | None]

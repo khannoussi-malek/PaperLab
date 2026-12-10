@@ -418,3 +418,25 @@ async def test_a_refresh_keeps_to_read_even_when_it_was_pressed_mid_refresh(libr
     await references.fetch(library, discovery_fakes.providers, reader)
 
     assert await library.scalar(select(ExternalRef.queued_at).where(ExternalRef.id == ref_id)) == EARLIER
+
+
+# --- author ids (M86) --------------------------------------------------------------------------------------------
+
+
+async def test_a_fetch_stores_semantic_scholars_author_ids_and_an_openalex_only_refresh_keeps_them(
+    library, discovery_fakes
+):
+    reader = await add_paper(library, doi=READER_DOI, openalex_id="W9000000750")
+    shared = {"id": "https://openalex.org/W9000000751", "doi": "https://doi.org/10.5555/shared", "title": "Shared"}
+    discovery_fakes.openalex.route("/works/W9000000750", {"referenced_works": ["https://openalex.org/W9000000751"]})
+    discovery_fakes.openalex.route("/works?openalex_id:W9000000751", {"results": [shared]})
+    discovery_fakes.openalex.route("/works?cites:W9000000750", {"results": []})
+    with_ids = {**s2("Shared", "10.5555/shared"), "authors": [{"authorId": "7", "name": "A. Lovelace"}]}
+    discovery_fakes.s2.reply(REFS, 200, json=page("citedPaper", with_ids))
+    discovery_fakes.s2.reply(CITING, 200, json=page("citingPaper"))
+    await references.fetch(library, discovery_fakes.providers, reader)
+
+    await references.fetch(library, discovery_fakes.providers.without("semantic_scholar"), reader)
+
+    [row] = await library.scalars(select(ExternalRef).where(ExternalRef.title == "Shared"))
+    assert row.s2_authors == [{"id": "7", "name": "A. Lovelace"}]
