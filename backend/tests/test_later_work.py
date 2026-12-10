@@ -45,8 +45,8 @@ async def problem(
     return note
 
 
-async def citing(session, paper, title, similarity, direction="cited_by", model="test", **fields):
-    ref = ExternalRef(title=title, title_embedding=toward(PROBLEM, similarity), title_embed_model=model, **fields)
+async def citing(session, paper, title, similarity, direction="cited_by", model="test", base=PROBLEM, **fields):
+    ref = ExternalRef(title=title, title_embedding=toward(base, similarity), title_embed_model=model, **fields)
     session.add(ref)
     await session.flush()
     await session.execute(
@@ -128,3 +128,24 @@ async def test_the_api_answers_each_problem_with_its_works(client, library):
         "note_id": str(note.id), "text": "an open problem",
         "works": [{"id": str(work.id), "title": "A close citing work", "year": 2027, "doi": None, "external_ids": {}}],
     }]  # fmt: skip
+
+
+async def test_problems_rank_by_their_closest_work_and_the_farthest_is_cut(library):
+    paper = await add_paper(library)
+    similarities = [0.7, 0.95, 0.75, 0.9, 0.8, 0.85]  # added in this order, so neither insertion nor id order ranks
+    for i, similarity in enumerate(similarities):
+        vector = unit_vector(f"problem {i}")
+        await problem(library, paper, f"problem {i}", vector=vector)
+        await citing(library, paper, f"work {i}", similarity, base=vector)
+
+    found = await later_work.later_work(library, paper.id)
+
+    assert titles(found) == [(f"problem {i}", [f"work {i}"]) for i in (1, 3, 5, 4, 2)]
+
+
+async def test_a_citing_work_embedded_by_another_model_never_matches(library):
+    paper = await add_paper(library)
+    await problem(library, paper, "an open problem")
+    await citing(library, paper, "Embedded by another model", 0.95, model="other")
+
+    assert await later_work.later_work(library, paper.id) == []
