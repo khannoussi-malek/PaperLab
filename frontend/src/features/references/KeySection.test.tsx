@@ -19,7 +19,11 @@ test('a key author links to their Semantic Scholar page and each row gives its c
 
 test('venues with no authors yet say how to fill the authors in', () => {
   render(<KeySection authors={[]} venues={[neurips]} />)
-  expect(screen.getByText("Fetch a paper's references again to see its key authors.")).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      "No author is in the references of two of your papers yet. References fetched before authors were counted need fetching again.",
+    ),
+  ).toBeInTheDocument()
 })
 
 test('the section is hidden when there is nothing to show', () => {

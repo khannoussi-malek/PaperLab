@@ -21,7 +21,10 @@ export function KeySection({ authors, venues }: { authors: KeyAuthor[]; venues: 
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">Authors</h3>
           {authors.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Fetch a paper's references again to see its key authors.</p>
+            <p className="text-sm text-muted-foreground">
+              No author is in the references of two of your papers yet. References fetched before authors were counted
+              need fetching again.
+            </p>
           ) : (
             <ul className="flex flex-col gap-1">
               {authors.map((author) => (
