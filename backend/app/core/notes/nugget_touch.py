@@ -15,9 +15,12 @@ from app.core.papers import papers
 READER_NOTE = f"""NOT (nt.provenance = 'llm' AND EXISTS (
                SELECT 1 FROM llm_outputs o WHERE o.id = nt.source_id AND o.kind = '{MCP_OUTPUT_KIND}'))"""
 
-# ponytail: the spec's default, not calibrated: similarity scales differ between embed models, and the test stack
-# doesn't embed with live's model (EmbeddingGemma). Measure on real titles, chunks and nuggets with that model.
-NUGGET_TOUCH = 0.6
+# Measured on live data embedded with nomic-embed-text (Ollama): at 0.6 a short reader note came close to 42% of
+# unrelated papers and to 81% of the works citing its own paper; at 0.75, to 0.5% of unrelated papers, and the pairs
+# above it read as genuinely related. The same floor fits chunks and titles.
+# ponytail: measured on short reader notes, not real nuggets (live had none yet), and per embed model: another
+# model's similarities sit on another scale, so a model switch needs the measurement redone.
+NUGGET_TOUCH = 0.75
 TOUCH_WORDS = 10
 MAX_TOUCHES = 3
 

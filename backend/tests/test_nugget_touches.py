@@ -108,15 +108,24 @@ async def test_only_close_reader_nuggets_under_the_same_model_touch(library):
     assert await nugget_touch.nugget_touches(library, paper.id) == []
 
 
+async def test_a_nugget_at_0_7_is_only_loosely_related_and_does_not_touch(library):
+    # On live data, 0.70 to 0.75 was where unrelated notes began to pass ("test" against a paper on testing humor).
+    paper = await paper_with_chunks(library)
+    other = await paper_with_chunks(library, "An earlier paper")
+    await nugget(library, other, "a loosely related nugget", toward(EARLY, 0.7))
+
+    assert await nugget_touch.nugget_touches(library, paper.id) == []
+
+
 async def test_at_most_three_touches_best_first(library):
     paper = await paper_with_chunks(library)
     other = await paper_with_chunks(library, "An earlier paper")
-    for similarity in (0.7, 0.95, 0.8, 0.65):
+    for similarity in (0.8, 0.95, 0.85, 0.77):
         await nugget(library, other, f"nugget at {similarity}", toward(EARLY, similarity))
 
     touches = await nugget_touch.nugget_touches(library, paper.id)
 
-    assert [t.text for t in touches] == ["nugget at 0.95", "nugget at 0.8", "nugget at 0.7"]
+    assert [t.text for t in touches] == ["nugget at 0.95", "nugget at 0.85", "nugget at 0.8"]
 
 
 async def test_an_unknown_paper_is_not_found(library):
