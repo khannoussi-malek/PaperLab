@@ -440,3 +440,22 @@ async def test_a_fetch_stores_semantic_scholars_author_ids_and_an_openalex_only_
 
     [row] = await library.scalars(select(ExternalRef).where(ExternalRef.title == "Shared"))
     assert row.s2_authors == [{"id": "7", "name": "A. Lovelace"}]
+
+
+async def test_a_fold_keeps_a_duplicates_author_ids_when_the_fetch_brings_none(library, discovery_fakes):
+    reader = await add_paper(library, doi=READER_DOI)
+    keeper = ExternalRef(
+        external_ids={"semantic_scholar": "a" * 40}, title="Known by id",
+        fetched_at=datetime.now(timezone.utc) - timedelta(days=1),
+    )  # fmt: skip
+    duplicate = ExternalRef(doi="10.5555/fold", title="Known by DOI", s2_authors=[{"id": "7", "name": "A. Lovelace"}])
+    library.add_all([keeper, duplicate])
+    await library.flush()
+    # s2() gives its author no authorId, so this fetch brings no ids of its own
+    discovery_fakes.s2.reply(REFS, 200, json=page("citedPaper", s2("One paper", "10.5555/fold", paper_id="a" * 40)))
+    discovery_fakes.s2.reply(CITING, 200, json=page("citingPaper"))
+
+    await references.fetch(library, discovery_fakes.providers, reader)
+
+    [row] = await library.scalars(select(ExternalRef))
+    assert (row.id, row.s2_authors) == (keeper.id, [{"id": "7", "name": "A. Lovelace"}])
