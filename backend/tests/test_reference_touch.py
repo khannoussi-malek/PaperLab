@@ -147,4 +147,7 @@ async def test_every_reference_stays_one_row_with_no_vector_or_several_notes(lib
 
     rows = (await reference_listing.listing(library, paper.id, "cites")).rows
 
-    assert [(r.title, r.touches is not None) for r in rows] == [("Touched", True), ("No vector", False)]
+    assert [(r.title, r.touches and r.touches.text) for r in rows] == [
+        ("Touched", "the closest nugget"),
+        ("No vector", None),
+    ]
