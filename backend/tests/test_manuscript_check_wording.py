@@ -21,6 +21,8 @@ def test_lists_parse_and_every_pattern_compiles():
     assert len(rules["overclaim"]) == 10
     ids = [r.id for group in rules.values() for r in group]
     assert len(ids) == len(set(ids))
+    prose_pattern, heading_pattern = wording.load_assumptions()
+    assert prose_pattern.search("we assume") and heading_pattern.search("\\section{Limitations}")
 
 
 def test_ai_phrases_flagged_with_file_line_message_and_hint():
@@ -201,4 +203,35 @@ def test_no_claims_no_assumption_finding():
 
 def test_an_assumption_only_in_a_comment_does_not_count():
     assert len(run("wording.unstated_assumptions", "We show that x holds.\n% we assume y\n")) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "We show that it holds (Table 2).", "We show that it holds in Section~5.",
+    "We show that the bound is tight in Theorem 2.",
+    "As our results show in Table 3, the gain is large.", "We show that it holds, cf.~\\eqref{eq:1}.",
+    "We show that it holds (Appendix B).",
+])
+def test_a_plain_pointer_or_equation_reference_is_evidence_for_a_claim_statement(text):
+    assert run("wording.overclaim", text) == []
+
+
+@pytest.mark.parametrize("text", [
+    "We also show that it holds.", "We further demonstrate that it helps.", "We have shown that it holds.",
+    "Our results also show a gain.",
+])
+def test_claim_statements_with_an_adverb_or_a_perfect_tense_are_flagged(text):
+    assert len(run("wording.overclaim", text)) == 1
+
+
+def test_a_commented_out_citation_is_not_evidence():
+    assert len(run("wording.overclaim", "We show that the bound holds % \\cite{old}\nand more.")) == 1
+
+
+def test_a_nocite_is_not_evidence():
+    assert len(run("wording.overclaim", "We show that the bound holds \\nocite{x}.")) == 1
+
+
+def test_a_limitations_heading_counts_as_a_stated_assumption():
+    files = {"intro.tex": "We show that x holds.", "end.tex": "\\section{Limitations}\nThe method needs labelled data."}
+    assert run("wording.unstated_assumptions", files) == []
 

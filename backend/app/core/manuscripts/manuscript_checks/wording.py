@@ -27,8 +27,13 @@ class Rule:
 
 
 @cache
+def _lists() -> dict:
+    return tomllib.loads(LISTS.read_text(encoding="utf-8"))
+
+
+@cache
 def load_rules() -> dict[str, tuple[Rule, ...]]:
-    data = tomllib.loads(LISTS.read_text(encoding="utf-8"))
+    data = _lists()
     return {
         "ai_phrase": tuple(
             Rule(
@@ -71,9 +76,9 @@ def _ai_phrase(ctx: CheckContext) -> list[Finding]:
 
 
 def _sentence(blanked: str, spans: list[tuple[int, int, str]], start: int, end: int) -> str:
-    """The raw sentence holding [start, end); when the splitter found none there, the text between the nearest
-    sentence ends, so a neighbouring sentence never excuses this one."""
-    hit = [raw for s, e, raw in spans if s <= start <= e][:1]
+    """The sentence holding [start, end), comments blanked so a commented-out \\cite never excuses it; when the
+    splitter found none there, the text between the nearest sentence ends, so a neighbouring sentence never does."""
+    hit = [blanked[s:e] for s, e, _ in spans if s <= start <= e][:1]
     if hit:
         return hit[0]
     left = max(blanked.rfind(c, 0, start) for c in ".?!") + 1
@@ -115,15 +120,20 @@ NO_ASSUMPTION_HINT = (
 
 
 @cache
-def _assumption_pattern() -> re.Pattern:
-    return re.compile(tomllib.loads(LISTS.read_text(encoding="utf-8"))["assumptions"]["pattern"], re.I)
+def load_assumptions() -> tuple[re.Pattern, re.Pattern]:
+    """(an assumption in prose, a heading that announces assumptions or limitations), from wording_lists.toml."""
+    entry = _lists()["assumptions"]
+    return re.compile(entry["pattern"], re.I), re.compile(entry["headings"], re.I)
 
 
 def _unstated_assumptions(ctx: CheckContext) -> list[Finding]:
     """One finding for the manuscript when its prose states a claim but never an assumption or limitation."""
     claims = [r.pattern for r in load_rules()["overclaim"] if r.id in CLAIM_STATEMENTS]
-    texts = [prose(ctx.files[p])[1] for p in ctx.files if p.endswith(".tex")]
-    if not any(c.search(t) for c in claims for t in texts) or any(_assumption_pattern().search(t) for t in texts):
+    in_prose, in_headings = load_assumptions()
+    parts = [prose(ctx.files[p]) for p in ctx.files if p.endswith(".tex")]
+    if not any(c.search(text) for c in claims for _, text in parts):
+        return []
+    if any(in_prose.search(text) or in_headings.search(blanked) for blanked, text in parts):
         return []
     return [Finding("wording.unstated_assumptions", "info", None, None, NO_ASSUMPTION, NO_ASSUMPTION_HINT)]
 
