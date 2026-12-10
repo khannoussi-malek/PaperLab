@@ -157,11 +157,12 @@ class ReferencePage:
     to_read: list[ReferenceRow]  # newest queued_at first
     cited_by_several: list[ReferenceRow]  # D80 order
     citing_several: list[ReferenceRow]  # newest first (D177); cocitation = scope papers it cites
+    outside: list["OutsidePick"]  # up to 3 works from below the cut (M84): far from the notes, or at random
 
 
-_PAGE = text(
-    f"""
-    WITH {IN_LIBRARY}, scope(paper_id) AS (
+# The page's pool: the references linked to a paper in scope (the library, or one workspace), with how many cite
+# them, are cited by them, and their earliest position. The page and its outside picks both read it.
+_SCOPE = f"""{IN_LIBRARY}, scope(paper_id) AS (
       SELECT p.id FROM papers p
        WHERE CAST(:workspace AS uuid) IS NULL
           OR EXISTS (SELECT 1 FROM workspace_papers wp WHERE wp.paper_id = p.id AND wp.workspace_id = :workspace)
@@ -172,13 +173,18 @@ _PAGE = text(
              min(pr.position)
         FROM paper_references pr JOIN scope s ON s.paper_id = pr.paper_id
        GROUP BY pr.ref_id
-    )
-    SELECT r.id, r.title, r.authors, r.year, r.venue, r.doi,
+    )"""
+_PAGE_COLUMNS = f"""r.id, r.title, r.authors, r.year, r.venue, r.doi,
            r.external_ids->>'arxiv' AS arxiv_id, r.external_ids->>'openalex' AS openalex_id,
            r.external_ids->>'semantic_scholar' AS s2_id, r.cited_by_count,
            jsonb_array_length(r.pdf_urls) > 0 AS has_pdf, coalesce(l.cocitation, 0) AS cocitation,
            coalesce(l.citing, 0) AS citing, {CLOSEST_COLUMNS},
-           NULL::uuid AS paper_id, NULL::boolean AS paper_has_pdf, coalesce(l.position, 0) AS position, r.queued_at
+           NULL::uuid AS paper_id, NULL::boolean AS paper_has_pdf, coalesce(l.position, 0) AS position, r.queued_at"""
+
+_PAGE = text(
+    f"""
+    WITH {_SCOPE}
+    SELECT {_PAGE_COLUMNS}
       FROM external_refs r LEFT JOIN linked l ON l.ref_id = r.id
       {CLOSEST_NOTE}
      WHERE NOT EXISTS (SELECT 1 FROM in_library il WHERE il.ref_id = r.id)
@@ -187,6 +193,67 @@ _PAGE = text(
      ORDER BY {RANK}, r.id
     """
 )
+
+# --- outside your notes (M84 §1, T9) -----------------------------------------------------------------------------
+# The page cuts at COCITED_MIN, and its order follows the reader's notes: an echo chamber. A few works from below
+# the cut come back, labelled: well cited but far from the notes, and one at random.
+
+WELL_CITED = 20  # the most-cited works below the cut, from which the far ones are taken
+FAR_PICKS = 2
+# Below the cut: linked to a scope paper, not in the library, not To read, cited by and citing fewer than COCITED_MIN.
+_BELOW_CUT = """NOT EXISTS (SELECT 1 FROM in_library il WHERE il.ref_id = r.id) AND r.queued_at IS NULL
+       AND l.cocitation < :cocited_min AND l.citing < :cocited_min"""
+
+# Far is a rank, not a threshold: of the WELL_CITED most-cited, the least close to any reader note. A work with no
+# vector (no search model) counts as farthest, so with none at all this is simply the most cited.
+_OUTSIDE_FAR = text(
+    f"""
+    WITH {_SCOPE}, well(ref_id) AS (
+      SELECT r.id FROM external_refs r JOIN linked l ON l.ref_id = r.id
+       WHERE {_BELOW_CUT} AND r.cited_by_count IS NOT NULL
+       ORDER BY r.cited_by_count DESC, r.id
+       LIMIT :well_cited
+    )
+    SELECT {_PAGE_COLUMNS}
+      FROM external_refs r JOIN well w ON w.ref_id = r.id JOIN linked l ON l.ref_id = r.id
+      {CLOSEST_NOTE}
+     ORDER BY note_similarity ASC NULLS FIRST, r.cited_by_count DESC, r.id
+     LIMIT :far
+    """
+)
+
+# One more work from below the cut, by a seeded hash: the same pick all day, a new one the next.
+_OUTSIDE_RANDOM = text(
+    f"""
+    WITH {_SCOPE}
+    SELECT {_PAGE_COLUMNS}
+      FROM external_refs r JOIN linked l ON l.ref_id = r.id
+      {CLOSEST_NOTE}
+     WHERE {_BELOW_CUT} AND NOT (r.id = ANY(CAST(:picked AS uuid[])))
+     ORDER BY md5(r.id::text || :seed), r.id
+     LIMIT 1
+    """
+)
+
+
+@dataclass(frozen=True)
+class OutsidePick:
+    reference: ReferenceRow
+    why: str  # far | random
+
+
+def outside_seed(workspace_id: uuid.UUID | None) -> str:
+    """Today's seed for the random pick, per scope: stable through the day, new the next."""
+    return f"{datetime.now(timezone.utc).date()}:{workspace_id or 'library'}"
+
+
+async def _outside(session: AsyncSession, workspace_id: uuid.UUID | None, seed: str) -> list[OutsidePick]:
+    params = {"workspace": workspace_id, "cocited_min": COCITED_MIN}
+    far_rows = await session.execute(_OUTSIDE_FAR, {**params, "well_cited": WELL_CITED, "far": FAR_PICKS})
+    picks = [OutsidePick(_row(row._mapping), "far") for row in far_rows]
+    picked = [pick.reference.id for pick in picks]
+    random_row = (await session.execute(_OUTSIDE_RANDOM, {**params, "picked": picked, "seed": seed})).first()
+    return picks + ([OutsidePick(_row(random_row._mapping), "random")] if random_row else [])
 
 
 async def _coverage(session: AsyncSession, workspace_id: uuid.UUID | None) -> Coverage:
@@ -225,9 +292,12 @@ async def _coverage(session: AsyncSession, workspace_id: uuid.UUID | None) -> Co
     )
 
 
-async def library_listing(session: AsyncSession, workspace_id: uuid.UUID | None = None) -> ReferencePage:
-    """The References page (D121, D166): To read, works several scope papers cite, and recent works that cite
-    several of them (D177), across the library or one workspace. Raises NotFound for an unknown workspace."""
+async def library_listing(
+    session: AsyncSession, workspace_id: uuid.UUID | None = None, seed: str | None = None
+) -> ReferencePage:
+    """The References page (D121, D166): To read, works several scope papers cite, recent works that cite several of
+    them (D177), and a few from below the cut (M84), across the library or one workspace. `seed` fixes the random
+    pick (default: today's). Raises NotFound for an unknown workspace."""
     if workspace_id is not None:
         await workspaces.get(session, workspace_id)
     raw = list(await session.execute(_PAGE, {"workspace": workspace_id, "cocited_min": COCITED_MIN}))
@@ -240,6 +310,11 @@ async def library_listing(session: AsyncSession, workspace_id: uuid.UUID | None 
         key=lambda r: (-(r.year or -1), -r.cocitation, r.id),
     )
     coverage = await _coverage(session, workspace_id)
+    outside = await _outside(session, workspace_id, seed or outside_seed(workspace_id))
     return ReferencePage(
-        coverage=coverage, to_read=to_read, cited_by_several=cited_by_several, citing_several=citing_several
+        coverage=coverage,
+        to_read=to_read,
+        cited_by_several=cited_by_several,
+        citing_several=citing_several,
+        outside=outside,
     )

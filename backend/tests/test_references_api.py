@@ -228,12 +228,12 @@ async def test_the_queue_routes_mark_and_unmark_a_reference_and_a_second_call_is
 # --- the References page (D166, D177) -----------------------------------------------------------------------------
 
 
-async def test_the_references_page_answers_its_four_parts_and_scopes_to_a_workspace(client, library):
+async def test_the_references_page_answers_its_five_parts_and_scopes_to_a_workspace(client, library):
     reader, free, _ = await reader_with_references(library)
     await client.put(f"/api/references/{free.id}/queue")
 
     page = (await client.get("/api/references")).json()
-    assert set(page) == {"coverage", "to_read", "cited_by_several", "citing_several"}
+    assert set(page) == {"coverage", "to_read", "cited_by_several", "citing_several", "outside"}
     assert page["coverage"]["total"] >= 1
     assert any(row["id"] == str(free.id) for row in page["to_read"])
     assert "note_similarity" not in str(page)  # no ranking internals leak into the body

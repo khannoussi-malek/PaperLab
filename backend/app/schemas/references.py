@@ -86,8 +86,19 @@ class CoverageOut(BaseModel):
     unfetched: list[UnfetchedPaperOut]
 
 
+class OutsidePickOut(BaseModel):
+    """A work from below the page's cut (M84): `far` is well cited but far from the reader's notes, `random` a
+    seeded pick that changes daily."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    reference: ReferenceOut
+    why: Literal["far", "random"]
+
+
 class ReferencePageOut(BaseModel):
     coverage: CoverageOut
     to_read: list[ReferenceOut]
     cited_by_several: list[ReferenceOut]
     citing_several: list[ReferenceOut]
+    outside: list[OutsidePickOut]
