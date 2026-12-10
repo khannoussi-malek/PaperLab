@@ -134,6 +134,7 @@ def test_a_version_tag_releases_and_a_change_to_the_release_files_is_a_dry_run()
     assert triggers["pull_request"]["paths"] == [
         ".github/workflows/release.yml",
         "desktop/**",
+        "capture/**",
         "Dockerfile",
         ".dockerignore",
         "voice/**",
