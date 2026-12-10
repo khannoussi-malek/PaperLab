@@ -1,10 +1,9 @@
 """References rank by the reader's own notes only, and say when their closest note is a nugget (M83, §5)."""
 
-import math
 from datetime import datetime, timezone
 
 import pytest
-from conftest import unit_vector
+from conftest import toward, unit_vector
 from sqlalchemy import delete
 
 from app.core.citations import reference_listing
@@ -17,13 +16,7 @@ TITLE = unit_vector("a reference title")
 
 
 def at(similarity: float, base: list[float] = TITLE) -> list[float]:
-    """A unit vector whose cosine similarity to `base` is `similarity`."""
-    other = unit_vector("somewhere else")
-    dot = sum(a * b for a, b in zip(other, base))
-    side = [o - dot * t for o, t in zip(other, base)]
-    norm = math.sqrt(sum(x * x for x in side))
-    rest = math.sqrt(1 - similarity**2)
-    return [similarity * t + rest * s / norm for t, s in zip(base, side)]
+    return toward(base, similarity)
 
 
 @pytest.fixture

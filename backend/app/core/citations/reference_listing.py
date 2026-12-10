@@ -19,7 +19,7 @@ from app.core.citations.references import (
     ReferenceRow,
     Summary,
 )
-from app.core.notes.ai_notes import MCP_OUTPUT_KIND
+from app.core.notes.nugget_touch import NUGGET_TOUCH, READER_NOTE, first_words
 from app.core.papers import papers
 from app.core.workspaces import workspaces
 from app.models.note import NoteKind
@@ -40,11 +40,6 @@ IN_LIBRARY = """in_library(ref_id, paper_id) AS (
          WHERE r.imported_as IS NULL
 )"""
 
-# Reader notes: the ones the reader wrote or kept. A note an agent wrote over MCP (provenance llm, from an mcp
-# llm_outputs row) is the agent's, not the reader's, so it neither ranks a reference nor touches one (M83).
-READER_NOTE = f"""NOT (nt.provenance = 'llm' AND EXISTS (
-               SELECT 1 FROM llm_outputs o WHERE o.id = nt.source_id AND o.kind = '{MCP_OUTPUT_KIND}'))"""
-
 # The reference's closest reader note (same embed model): its similarity ranks the row (D80), and a nugget close
 # enough touches it (NUGGET_TOUCH). Joined LATERAL as `closest`, so both statements share it.
 # ponytail: no vector index; at library scale (hundreds of refs, tens of notes) a scan beats an HNSW build. Add one
@@ -61,10 +56,6 @@ CLOSEST_NOTE = f"""LEFT JOIN LATERAL (
 CLOSEST_COLUMNS = """closest.similarity AS note_similarity, closest.kind AS touch_kind,
            closest.note_id AS touch_note_id, closest.paper_id AS touch_paper_id, closest.body AS touch_body"""
 
-# ponytail: the spec's default, not calibrated: similarity scales differ between embed models, and the test stack
-# doesn't embed with live's model (EmbeddingGemma). Measure on real titles and nuggets with that model, then set it.
-NUGGET_TOUCH = 0.6
-TOUCH_WORDS = 10
 # Columns the statements select only to rank a row or build its touch; every other column is a ReferenceRow field.
 _READ_ONLY = {"note_similarity", "citing", "touch_kind", "touch_note_id", "touch_paper_id", "touch_body"}
 
@@ -103,9 +94,9 @@ def _touch(fields: Mapping) -> NuggetTouch | None:
         or not fields["touch_paper_id"]
     ):
         return None
-    words = fields["touch_body"].split()
-    text_ = " ".join(words[:TOUCH_WORDS]) + ("…" if len(words) > TOUCH_WORDS else "")
-    return NuggetTouch(note_id=fields["touch_note_id"], paper_id=fields["touch_paper_id"], text=text_)
+    return NuggetTouch(
+        note_id=fields["touch_note_id"], paper_id=fields["touch_paper_id"], text=first_words(fields["touch_body"])
+    )
 
 
 def _row(fields: Mapping) -> ReferenceRow:

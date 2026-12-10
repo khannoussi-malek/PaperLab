@@ -50,6 +50,7 @@ from app.api import manuscript_section_review as manuscript_section_review_api
 from app.api import manuscripts as manuscripts_api
 from app.api import marks as marks_api
 from app.api import mcp as mcp_api
+from app.api import nugget_touch as nugget_touch_api
 from app.api import nuggets as nuggets_api
 from app.api import open_problems as open_problems_api
 from app.api import paper_sources as paper_sources_api
@@ -135,6 +136,7 @@ ROUTERS = (
     links_draft_api.router,
     open_problems_api.router,
     handout_api.router,
+    nugget_touch_api.router,
     briefs.router,
     checks.router,
     reading_bridge_api.router,
