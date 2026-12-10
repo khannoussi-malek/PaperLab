@@ -141,8 +141,8 @@ async def test_the_references_page_carries_the_touch_too(library):
     assert [r.touches.text for r in page.to_read if r.id == ref.id] == ["a nugget on the page"]
 
 
-async def test_every_reference_stays_one_row_with_no_notes_no_vector_or_several_notes(library):
-    paper, touched = await setup_reference(library, "Touched")
+async def test_every_reference_stays_one_row_with_no_vector_or_several_notes(library):
+    paper, _ = await setup_reference(library, "Touched")
     bare = ExternalRef(title="No vector", title_embed_model="test")  # a model name but no vector
     library.add(bare)
     await library.flush()
