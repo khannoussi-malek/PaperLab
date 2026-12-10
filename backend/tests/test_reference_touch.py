@@ -143,7 +143,7 @@ async def test_every_reference_stays_one_row_with_no_vector_or_several_notes(lib
         paper_references.insert(), [{"paper_id": paper.id, "ref_id": bare.id, "direction": "cites", "position": 1}]
     )
     await add_note(library, paper, "the closest nugget", at(0.9), kind="nugget")
-    await add_note(library, paper, "a further nugget", at(0.7), kind="nugget")
+    await add_note(library, paper, "a further nugget", at(0.8), kind="nugget")
 
     rows = (await reference_listing.listing(library, paper.id, "cites")).rows
 
