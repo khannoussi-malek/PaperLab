@@ -3,6 +3,7 @@ import { HandoutButton } from './HandoutButton'
 import { LinksSection } from './LinksSection'
 import { NuggetsSection } from './NuggetsSection'
 import { OpenProblemsSection } from './OpenProblemsSection'
+import { ReadingTallySection } from './ReadingTallySection'
 
 type Props = {
   paperId: string
@@ -21,6 +22,7 @@ export function ThirdPassPanel({ paperId, paper, onJump }: Props) {
       <NuggetsSection paperId={paperId} paper={paper} onJump={onJump} />
       <LinksSection paperId={paperId} paper={paper} />
       <OpenProblemsSection paperId={paperId} paper={paper} />
+      <ReadingTallySection paperId={paperId} />
     </aside>
   )
 }

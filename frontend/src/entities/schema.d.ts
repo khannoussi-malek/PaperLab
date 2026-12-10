@@ -1124,6 +1124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/{paper_id}/reading-tally": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reading Tally
+         * @description Quiz questions and checks, highlight decisions and dropped draft lines on this paper. 404 unknown paper.
+         */
+        get: operations["get_reading_tally_api_papers__paper_id__reading_tally_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -8416,6 +8436,30 @@ export interface components {
             /** Note Count */
             note_count: number;
         };
+        /**
+         * ReadingTallyOut
+         * @description How the reader checked the AI on one paper, each count with its base (M87).
+         */
+        ReadingTallyOut: {
+            /** Questions */
+            questions: number;
+            /** Checked */
+            checked: number;
+            /** Checked With Miss */
+            checked_with_miss: number;
+            /** Marks */
+            marks: number;
+            /** Marks Kept */
+            marks_kept: number;
+            /** Marks Recoloured */
+            marks_recoloured: number;
+            /** Marks Dropped */
+            marks_dropped: number;
+            /** Lines Offered */
+            lines_offered: number;
+            /** Lines Dropped */
+            lines_dropped: number;
+        };
         /** RebuildOut */
         RebuildOut: {
             /** Done */
@@ -12204,6 +12248,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperTouchOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reading_tally_api_papers__paper_id__reading_tally_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingTallyOut"];
                 };
             };
             /** @description Validation Error */
