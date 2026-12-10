@@ -30,7 +30,8 @@ const DRAFT: NuggetDraft = {
   ],
 }
 
-const renderSection = (onJump = vi.fn()) => render(<NuggetsSection paperId="p1" paper={PAPER} onJump={onJump} />)
+const renderSection = (onJump = vi.fn(), onWrite = vi.fn()) =>
+  render(<NuggetsSection paperId="p1" paper={PAPER} onJump={onJump} onWrite={onWrite} />)
 
 beforeEach(() => {
   marks.data = { marks: [mark('m1'), mark('m2'), mark('m3')], sections: [] }
@@ -112,7 +113,7 @@ describe('NuggetsSection', () => {
     expect(screen.getByRole('alert').textContent).toBe("The nugget couldn't be kept. Try again.")
     keep.error = null
     drop.error = new ApiError('line_not_found', 404, { detail: 'line_not_found' })
-    rerender(<NuggetsSection paperId="p1" paper={PAPER} onJump={vi.fn()} />)
+    rerender(<NuggetsSection paperId="p1" paper={PAPER} onJump={vi.fn()} onWrite={vi.fn()} />)
     expect(screen.getByRole('alert').textContent).toBe("The nugget couldn't be dropped. Try again.")
   })
 
@@ -135,4 +136,12 @@ describe('NuggetsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send and suggest' }))
     expect(run.confirm).toHaveBeenCalled()
   })
+})
+
+it('Write a nugget opens a note of kind Nugget, whatever the marks', () => {
+  marks.data = { marks: [], sections: [] }
+  const onWrite = vi.fn()
+  renderSection(vi.fn(), onWrite)
+  fireEvent.click(screen.getByRole('button', { name: 'Write a nugget' }))
+  expect(onWrite).toHaveBeenCalledOnce()
 })

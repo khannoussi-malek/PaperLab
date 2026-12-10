@@ -38,6 +38,8 @@ type Props = {
   movedToNotes: boolean
   onMovedToNotesChange: (moved: boolean) => void
   onNewPaperNote: () => void
+  /** Opens the whole-paper composer with this kind, on the Notes tab (the toolbar's Write it). */
+  onWriteNote: (kind: NoteKind) => void
   onCancelPaperNote: () => void
   onPaperNoteDirty: (dirty: boolean) => void
   onSavePaperNote: (body: string, kind: NoteKind | null) => Promise<boolean>
@@ -57,7 +59,7 @@ type Props = {
 export function ReaderSidePanel(props: Props) {
   const { paperId, paper, noPdf, tab, showTab, panelWidth, onWidthChange, lensReader } = props
   const { notes, draft, draftColor, onDraftColorChange, activeNoteId, wholePaperDraft, movedToNotes, onMovedToNotesChange } = props
-  const { onNewPaperNote, onCancelPaperNote, onPaperNoteDirty, onSavePaperNote, onSaveDraft, onCancelDraft, onAddNumber } = props
+  const { onNewPaperNote, onWriteNote, onCancelPaperNote, onPaperNoteDirty, onSavePaperNote, onSaveDraft, onCancelDraft, onAddNumber } = props
   const { onSelectNote, onShowPromotedNote, onUpdateNote, onColorNote, onDeleteNote, onFlashChunk, paperMarks } = props
   // The Quiz tab's "Ask your own": the chat input takes the text, unsent, and its tab opens. A new nonce re-fills it.
   const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
@@ -144,7 +146,7 @@ export function ReaderSidePanel(props: Props) {
           onShowReferences={() => showTab('references')}
         />
       }
-      pass3={<ThirdPassPanel paperId={paperId} paper={paper} onJump={paperMarks.jumpMark} />}
+      pass3={<ThirdPassPanel paperId={paperId} paper={paper} onJump={paperMarks.jumpMark} onWriteNugget={() => onWriteNote('nugget')} />}
     />
   )
 }
