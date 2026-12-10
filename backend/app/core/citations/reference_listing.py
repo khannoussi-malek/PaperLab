@@ -222,16 +222,19 @@ _OUTSIDE_FAR = text(
     """
 )
 
-# One more work from below the cut, by a seeded hash: the same pick all day, a new one the next.
+# One more work from below the cut, by a seeded hash: the same pick all day, a new one the next. The id is picked
+# first, so the closest-note lookup runs for that one row, not for every work below the cut.
 _OUTSIDE_RANDOM = text(
     f"""
-    WITH {_SCOPE}
+    WITH {_SCOPE}, pick(ref_id) AS (
+      SELECT r.id FROM external_refs r JOIN linked l ON l.ref_id = r.id
+       WHERE {_BELOW_CUT} AND NOT (r.id = ANY(CAST(:picked AS uuid[])))
+       ORDER BY md5(r.id::text || :seed), r.id
+       LIMIT 1
+    )
     SELECT {_PAGE_COLUMNS}
-      FROM external_refs r JOIN linked l ON l.ref_id = r.id
+      FROM external_refs r JOIN pick p ON p.ref_id = r.id JOIN linked l ON l.ref_id = r.id
       {CLOSEST_NOTE}
-     WHERE {_BELOW_CUT} AND NOT (r.id = ANY(CAST(:picked AS uuid[])))
-     ORDER BY md5(r.id::text || :seed), r.id
-     LIMIT 1
     """
 )
 

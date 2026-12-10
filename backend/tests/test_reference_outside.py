@@ -66,11 +66,24 @@ async def test_two_well_cited_works_far_from_the_notes_and_one_at_random(library
 
 
 async def test_the_random_pick_holds_for_a_seed_and_moves_across_seeds(library):
-    await pool(library)
+    first = await pool(library)
+    for i in range(4, 10):  # a random pool of 11: "Near and famous" and Obscure 0-9
+        await cited_once(library, first, f"Obscure {i}", 1, 0.5)
     await reader_note(library)
 
     assert (await outside(library))[2].reference.id == (await outside(library))[2].reference.id
     assert len({(await outside(library, f"day {d}"))[2].reference.title for d in range(10)}) > 1
+
+
+async def test_the_picks_repeat_neither_each_other_nor_the_pages_lists(library):
+    await pool(library)
+    await reader_note(library)
+
+    page = await reference_listing.library_listing(library, seed=SEED)
+
+    listed = {r.id for r in page.to_read + page.cited_by_several + page.citing_several}
+    picked = {p.reference.id for p in page.outside}
+    assert len(picked) == 3 and not picked & listed
 
 
 async def test_an_mcp_written_note_does_not_make_a_work_close(library):

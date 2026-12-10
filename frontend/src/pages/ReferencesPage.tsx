@@ -163,6 +163,8 @@ export function ReferencesPage({ workspaceId }: { workspaceId: string | null }) 
               )}
             </section>
 
+            <OutsideSection picks={page.data.outside} workspaceId={workspaceId ?? undefined} />
+
             <section aria-labelledby="citing-heading" className="flex flex-col gap-2">
               <div>
                 <h2 id="citing-heading" className="font-heading text-xl font-semibold">
@@ -183,7 +185,6 @@ export function ReferencesPage({ workspaceId }: { workspaceId: string | null }) 
               )}
             </section>
 
-            <OutsideSection picks={page.data.outside} workspaceId={workspaceId ?? undefined} />
           </>
         )}
       </div>

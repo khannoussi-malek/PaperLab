@@ -76,6 +76,24 @@ async def test_this_papers_own_nuggets_never_touch_it(library):
     assert await nugget_touch.nugget_touches(library, paper.id) == []
 
 
+async def test_a_nugget_on_this_paper_and_another_still_never_touches_this_one(library):
+    paper = await paper_with_chunks(library)
+    other = await paper_with_chunks(library, "An earlier paper")
+    both = await nugget(library, other, "a nugget on both papers", toward(EARLY, 0.95))
+    await library.execute(note_papers.insert(), [{"note_id": both.id, "paper_id": paper.id}])
+
+    assert await nugget_touch.nugget_touches(library, paper.id) == []
+
+
+async def test_a_paper_with_no_chunks_has_no_touches(library):
+    paper = Paper(file_path=None, title="Metadata only")
+    library.add(paper)
+    other = await paper_with_chunks(library, "An earlier paper")
+    await nugget(library, other, "a nugget", toward(EARLY, 0.95))
+
+    assert await nugget_touch.nugget_touches(library, paper.id) == []
+
+
 async def test_only_close_reader_nuggets_under_the_same_model_touch(library):
     paper = await paper_with_chunks(library)
     other = await paper_with_chunks(library, "An earlier paper")
