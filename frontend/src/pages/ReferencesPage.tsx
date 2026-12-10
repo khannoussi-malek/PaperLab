@@ -184,7 +184,6 @@ export function ReferencesPage({ workspaceId }: { workspaceId: string | null }) 
                 </ul>
               )}
             </section>
-
           </>
         )}
       </div>
