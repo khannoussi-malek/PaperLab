@@ -139,3 +139,19 @@ async def test_the_references_page_carries_the_touch_too(library):
     page = await reference_listing.library_listing(library)
 
     assert [r.touches.text for r in page.to_read if r.id == ref.id] == ["a nugget on the page"]
+
+
+async def test_every_reference_stays_one_row_with_no_notes_no_vector_or_several_notes(library):
+    paper, touched = await setup_reference(library, "Touched")
+    bare = ExternalRef(title="No vector", title_embed_model="test")  # a model name but no vector
+    library.add(bare)
+    await library.flush()
+    await library.execute(
+        paper_references.insert(), [{"paper_id": paper.id, "ref_id": bare.id, "direction": "cites", "position": 1}]
+    )
+    await add_note(library, paper, "the closest nugget", at(0.9), kind="nugget")
+    await add_note(library, paper, "a further nugget", at(0.7), kind="nugget")
+
+    rows = (await reference_listing.listing(library, paper.id, "cites")).rows
+
+    assert [(r.title, r.touches is not None) for r in rows] == [("Touched", True), ("No vector", False)]

@@ -54,7 +54,7 @@ CLOSEST_NOTE = f"""LEFT JOIN LATERAL (
                (SELECT np.paper_id FROM note_papers np WHERE np.note_id = nt.id ORDER BY np.paper_id LIMIT 1)
                  AS paper_id
           FROM note_embeddings n JOIN notes nt ON nt.id = n.note_id
-         WHERE n.embed_model = r.title_embed_model AND {READER_NOTE}
+         WHERE r.title_embedding IS NOT NULL AND n.embed_model = r.title_embed_model AND {READER_NOTE}
          ORDER BY r.title_embedding <=> n.embedding, nt.id
          LIMIT 1
       ) closest ON true"""
@@ -65,7 +65,8 @@ CLOSEST_COLUMNS = """closest.similarity AS note_similarity, closest.kind AS touc
 # doesn't embed with live's model (EmbeddingGemma). Measure on real titles and nuggets with that model, then set it.
 NUGGET_TOUCH = 0.6
 TOUCH_WORDS = 10
-_ROW_FIELDS = {field.name for field in dataclasses.fields(ReferenceRow)} - {"touches"}
+# Columns the statements select only to rank a row or build its touch; every other column is a ReferenceRow field.
+_READ_ONLY = {"note_similarity", "citing", "touch_kind", "touch_note_id", "touch_paper_id", "touch_body"}
 
 # D80's tiers, written once. Bare output-column names, so Postgres reads them as the SELECT's own columns in both
 # statements (pr.position in the tab, l.position on the page).
@@ -109,7 +110,9 @@ def _touch(fields: Mapping) -> NuggetTouch | None:
 
 def _row(fields: Mapping) -> ReferenceRow:
     """A ReferenceRow from either statement's columns: the ranking and touch columns are read, not kept."""
-    return ReferenceRow(**{key: value for key, value in fields.items() if key in _ROW_FIELDS}, touches=_touch(fields))
+    return ReferenceRow(
+        **{key: value for key, value in fields.items() if key not in _READ_ONLY}, touches=_touch(fields)
+    )
 
 
 def shown_state(state: str, error: str | None, requested_at: datetime | None) -> tuple[str, str | None]:
