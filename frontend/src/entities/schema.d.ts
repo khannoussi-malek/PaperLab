@@ -1103,6 +1103,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/{paper_id}/nugget-touches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Nugget Touches
+         * @description Up to 3 of the reader's nuggets from other papers, closest first, each with this paper's closest page.
+         *     404 unknown paper.
+         */
+        get: operations["get_nugget_touches_api_papers__paper_id__nugget_touches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -7476,6 +7497,19 @@ export interface components {
             /** Dropped */
             dropped: number;
         };
+        /**
+         * OutsidePickOut
+         * @description A work from below the page's cut (M84): `far` is well cited but far from the reader's notes, `random` a
+         *     seeded pick that changes daily.
+         */
+        OutsidePickOut: {
+            reference: components["schemas"]["ReferenceOut"];
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "far" | "random";
+        };
         /** PackageRecordExists */
         PackageRecordExists: {
             /** Exists */
@@ -7691,6 +7725,27 @@ export interface components {
             workspace_name: string;
             /** Tags */
             tags: string[];
+        };
+        /**
+         * PaperTouchOut
+         * @description One of the reader's nuggets from another paper that this paper comes close to: its first words, the nugget's
+         *     paper (for the link to the note), and this paper's closest page.
+         */
+        PaperTouchOut: {
+            /**
+             * Note Id
+             * Format: uuid
+             */
+            note_id: string;
+            /**
+             * Paper Id
+             * Format: uuid
+             */
+            paper_id: string;
+            /** Text */
+            text: string;
+            /** Page */
+            page: number;
         };
         /**
          * PaperUpdate
@@ -8417,6 +8472,8 @@ export interface components {
             cited_by_several: components["schemas"]["ReferenceOut"][];
             /** Citing Several */
             citing_several: components["schemas"]["ReferenceOut"][];
+            /** Outside */
+            outside: components["schemas"]["OutsidePickOut"][];
         };
         /** ReferencesOut */
         ReferencesOut: {
@@ -12090,6 +12147,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_nugget_touches_api_papers__paper_id__nugget_touches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperTouchOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

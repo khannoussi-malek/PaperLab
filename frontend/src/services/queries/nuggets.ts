@@ -30,3 +30,8 @@ export function useDropNugget(paperId: string) {
     onSettled: () => invalidateNuggets(client, paperId),
   })
 }
+
+/** The reader's nuggets from other papers that this paper touches. Not invalidated on a keep: a new nugget is
+ * embedded later by a worker job, so it shows the next time the tab mounts. */
+export const useNuggetTouches = (paperId: string) =>
+  useQuery({ queryKey: ['nugget-touches', paperId], queryFn: () => nuggetsApi.touches(paperId) })

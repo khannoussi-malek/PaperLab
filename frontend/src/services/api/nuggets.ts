@@ -1,5 +1,5 @@
 import { request, sendJson } from '../http'
-import type { Note, NuggetDraft } from '@/entities'
+import type { Note, NuggetDraft, PaperTouch } from '@/entities'
 
 const draftUrl = (paperId: string) => `/api/papers/${paperId}/nuggets/draft`
 const lineUrl = (paperId: string, outputId: string, index: number, action: 'keep' | 'drop') =>
@@ -13,6 +13,8 @@ export const nuggetsApi = {
   keep: (paperId: string, outputId: string, index: number) => request<Note>(lineUrl(paperId, outputId, index, 'keep'), { method: 'POST' }),
   /** Hides one line for good. */
   drop: (paperId: string, outputId: string, index: number) => request<void>(lineUrl(paperId, outputId, index, 'drop'), { method: 'POST' }),
+  /** Up to 3 of the reader's nuggets from other papers that this paper comes close to, closest first. */
+  touches: (paperId: string) => request<PaperTouch[]>(`/api/papers/${paperId}/nugget-touches`),
   /** The raw response, as marksApi.run: on success its body is the draft's SSE stream. */
   run: (paperId: string, modelId: string | null, confirmRemote: boolean, signal?: AbortSignal) =>
     fetch(draftUrl(paperId), { ...sendJson('POST', { model_id: modelId, confirm_remote: confirmRemote }), signal }),

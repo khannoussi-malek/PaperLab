@@ -11,6 +11,7 @@ import { usePaperMarksRun } from './usePaperMarksRun'
 import { BackgroundSection } from './BackgroundSection'
 import { PlanSection } from './PlanSection'
 import { FiveCsDraftSection } from './FiveCsDraftSection'
+import { NuggetTouchesSection } from './NuggetTouchesSection'
 import { canMark, filterMarks, focusRow, groupBySection, nextToCheck, pass1EmptyState, toCheckCount, type MarkFilter } from './pass1'
 
 export type FocusRequest = { id: string; nonce: number }
@@ -72,6 +73,7 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
 
   return (
     <aside aria-label="First pass" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-4">
+      <NuggetTouchesSection paperId={paperId} />
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           Marks · {toCheckCount(all)} to check · {all.filter((m) => m.state === 'kept').length} kept
