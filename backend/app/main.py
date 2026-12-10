@@ -56,6 +56,7 @@ from app.api import open_problems as open_problems_api
 from app.api import paper_sources as paper_sources_api
 from app.api import reading_bridge as reading_bridge_api
 from app.api import reading_plan as reading_plan_api
+from app.api import reading_tally as reading_tally_api
 from app.api import references as references_api
 from app.api import reporting_guidelines as reporting_guidelines_api
 from app.api import saved_searches as saved_searches_api
@@ -137,6 +138,7 @@ ROUTERS = (
     open_problems_api.router,
     handout_api.router,
     nugget_touch_api.router,
+    reading_tally_api.router,
     briefs.router,
     checks.router,
     reading_bridge_api.router,
