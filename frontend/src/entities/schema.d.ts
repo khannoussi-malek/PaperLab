@@ -1144,6 +1144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/papers/{paper_id}/later-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Later Work
+         * @description Up to 5 of the reader's open problems on this paper, each with up to 2 close citing works. 404 unknown paper.
+         */
+        get: operations["get_later_work_api_papers__paper_id__later_work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers/{paper_id}/briefs/{lens}": {
         parameters: {
             query?: never;
@@ -6611,6 +6631,39 @@ export interface components {
             interrupts: number;
             /** False Interrupts */
             false_interrupts: number;
+        };
+        /**
+         * LaterWorkOut
+         * @description One of the reader's open problems on a paper, with the later works citing the paper that come close (M88).
+         */
+        LaterWorkOut: {
+            /**
+             * Note Id
+             * Format: uuid
+             */
+            note_id: string;
+            /** Text */
+            text: string;
+            /** Works */
+            works: components["schemas"]["LaterWorkRefOut"][];
+        };
+        /** LaterWorkRefOut */
+        LaterWorkRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+            /** Doi */
+            doi: string | null;
+            /** External Ids */
+            external_ids: {
+                [key: string]: string;
+            };
         };
         /** Layout */
         Layout: {
@@ -12279,6 +12332,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadingTallyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_later_work_api_papers__paper_id__later_work_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaterWorkOut"][];
                 };
             };
             /** @description Validation Error */
