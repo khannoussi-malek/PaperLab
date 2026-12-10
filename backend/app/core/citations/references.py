@@ -47,6 +47,13 @@ _TAKE_LOCK = text("SELECT pg_advisory_xact_lock(:key)")
 
 
 @dataclass(frozen=True)
+class NuggetTouch:
+    note_id: uuid.UUID
+    paper_id: uuid.UUID  # the nugget's paper, for the link
+    text: str  # its first words
+
+
+@dataclass(frozen=True)
 class ReferenceRow:
     id: uuid.UUID
     title: str
@@ -64,6 +71,7 @@ class ReferenceRow:
     paper_has_pdf: bool | None  # whether that library paper has its PDF; None when the library doesn't hold it
     position: int
     queued_at: datetime | None  # when the reader marked it To read (D164)
+    touches: NuggetTouch | None = None  # the reader's nugget closest to it, when close enough (M83)
 
 
 @dataclass(frozen=True)

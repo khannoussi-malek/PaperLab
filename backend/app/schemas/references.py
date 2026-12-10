@@ -8,6 +8,14 @@ Direction = Literal["cites", "cited_by"]
 ReferencesState = Literal["none", "fetching", "ready", "failed"]
 
 
+class NuggetTouchOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    note_id: uuid.UUID
+    paper_id: uuid.UUID
+    text: str
+
+
 class ReferenceOut(BaseModel):
     """A reference or citing work, ranked for this library. `cocitation` counts the library papers linked to it the
     same way; `paper_id` is set when the library holds it. Never a vector."""
@@ -30,6 +38,7 @@ class ReferenceOut(BaseModel):
     paper_has_pdf: bool | None  # null when the library doesn't hold it
     position: int
     queued_at: datetime | None
+    touches: NuggetTouchOut | None = None  # the reader's nugget closest to it, when close enough
 
 
 class ReferencesSummary(BaseModel):
