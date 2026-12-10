@@ -20,7 +20,9 @@ _TALLY = text(
     """
     SELECT
       (SELECT count(*) FROM llm_outputs WHERE paper_id = :paper AND kind = :question) AS questions,
-      (SELECT count(*) FROM llm_outputs WHERE paper_id = :paper AND kind = :check) AS checked,
+      (SELECT count(*) FROM llm_outputs WHERE paper_id = :paper AND kind = :check
+          AND jsonb_array_length(coalesce(check_result->'lines', '[]')) > 0) AS checked,  -- a check that kept no line
+                                                                                         -- showed the reader nothing
       (SELECT count(*) FROM llm_outputs o WHERE o.paper_id = :paper AND o.kind = :check AND EXISTS (
           SELECT 1 FROM jsonb_array_elements(coalesce(o.check_result->'lines', '[]')) l
            WHERE l->>'verdict' IN ('missed', 'wrong'))) AS checked_with_miss,
@@ -30,10 +32,12 @@ _TALLY = text(
       (SELECT count(*) FROM llm_outputs o
          CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(o.check_result->'dropped_lines', '[]')) d(idx)
         WHERE o.paper_id = :paper AND o.kind = ANY(:drafts)
-          -- a dropped line kept later (a stale tab: the keep wins) is not dropped: a link draft records it in
-          -- check_result.kept, a nuggets or open-problems draft as a note on that line
-          AND NOT coalesce(o.check_result->'kept', '{}') ? d.idx
+          -- a dropped line kept later (a stale tab: the keep wins) is not dropped, as its draft shows it: a nuggets
+          -- or open-problems line kept as a note, a links line whose kept link still exists, typed, from this draft
           AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.source_id = o.id AND n.source_block = d.idx::int)
+          AND NOT EXISTS (SELECT 1 FROM paper_links pl
+                           WHERE pl.id::text = o.check_result->'kept'->>d.idx
+                             AND pl.source_id = o.id AND pl.kind IS NOT NULL)
       ) AS lines_dropped
       FROM (SELECT count(*) AS marks,
                    count(*) FILTER (WHERE state = 'kept') AS marks_kept,
@@ -47,7 +51,7 @@ _TALLY = text(
 @dataclass(frozen=True)
 class ReadingTally:
     questions: int  # quiz questions asked
-    checked: int  # quiz answers checked
+    checked: int  # quiz answers checked with at least one line shown
     checked_with_miss: int  # of those, with a line the model marked missed or wrong
     marks: int  # highlights the AI suggested that the paper still holds (a re-run replaces only undecided ones)
     marks_kept: int

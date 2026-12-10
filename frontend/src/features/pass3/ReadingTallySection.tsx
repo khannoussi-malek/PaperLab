@@ -2,10 +2,12 @@ import { useState } from 'react'
 import type { ReadingTally } from '@/entities'
 import { useReadingTally } from '@/services/queries/readingTally'
 
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
 const quiz = (t: ReadingTally) =>
   t.questions + t.checked === 0
     ? 'No quiz yet.'
-    : `Quiz: ${t.questions} questions asked; ${t.checked} answers checked, ${t.checked_with_miss} with something missed or wrong.`
+    : `Quiz: ${count(t.questions, 'question')} asked; ${count(t.checked, 'answer')} checked, ${t.checked_with_miss} with something missed or wrong.`
 
 const highlights = (t: ReadingTally) =>
   t.marks === 0
@@ -13,11 +15,12 @@ const highlights = (t: ReadingTally) =>
     : `Highlights: of ${t.marks} the AI suggested, you kept ${t.marks_kept} (${t.marks_recoloured} recoloured) and dropped ${t.marks_dropped}.`
 
 const drafts = (t: ReadingTally) =>
-  t.lines_offered === 0 ? 'No drafts yet.' : `Drafts: you dropped ${t.lines_dropped} of ${t.lines_offered} lines offered.`
+  t.lines_offered === 0 ? 'No drafts yet.' : `Drafts: you dropped ${t.lines_dropped} of ${count(t.lines_offered, 'line')} offered.`
 
 function Counts({ paperId }: { paperId: string }) {
-  const { data } = useReadingTally(paperId)
-  if (!data) return null
+  const { data, isPending, isError } = useReadingTally(paperId)
+  if (isPending) return <p className="pt-2 text-sm text-muted-foreground">Counting…</p>
+  if (isError || !data) return <p className="pt-2 text-sm text-destructive">Couldn't count this paper's checks. Close and open to try again.</p>
   return (
     <div className="flex flex-col gap-1 pt-2 text-sm">
       <p>{quiz(data)}</p>

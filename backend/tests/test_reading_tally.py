@@ -8,7 +8,7 @@ from test_sections import paper_with_headings
 
 from app.core.papers import reading_tally
 from app.domain.errors import NotFound
-from app.models import LLMOutput, Note, PaperMark
+from app.models import LLMOutput, Note, PaperLink, PaperMark
 
 pytestmark = pytest.mark.anyio
 
@@ -123,9 +123,8 @@ async def test_a_mark_recoloured_then_dropped_counts_as_dropped_only(session):
 
 async def test_a_dropped_line_kept_later_from_a_stale_tab_is_not_dropped(session):
     paper, _ = await paper_with_headings(session, ["Abstract"])
-    nuggets, links = output(paper, "nuggets_draft", draft(3, 2)), output(paper, "links_draft", draft(2, 2))
-    links.check_result = {**links.check_result, "kept": {"1": str(uuid.uuid4())}}
-    session.add_all([nuggets, links])
+    nuggets = output(paper, "nuggets_draft", draft(3, 2))
+    session.add(nuggets)
     await session.flush()
     session.add(
         Note(body="kept anyway", provenance="llm", source_id=nuggets.id, source_block=0)
@@ -134,7 +133,7 @@ async def test_a_dropped_line_kept_later_from_a_stale_tab_is_not_dropped(session
 
     tally = await reading_tally.tally(session, paper.id)
 
-    assert (tally.lines_offered, tally.lines_dropped) == (5, 2)  # nugget line 1 and link line 0
+    assert (tally.lines_offered, tally.lines_dropped) == (3, 1)  # nugget line 1
 
 
 async def test_deleting_a_quiz_note_leaves_its_question_counted(session):
@@ -149,3 +148,31 @@ async def test_deleting_a_quiz_note_leaves_its_question_counted(session):
     await session.flush()
 
     assert (await reading_tally.tally(session, paper.id)).questions == 1
+
+
+async def test_a_check_that_kept_no_line_showed_nothing_and_does_not_count(session):
+    paper, _ = await paper_with_headings(session, ["Abstract"])
+    session.add_all([output(paper, "quiz_check", check()), output(paper, "quiz_check", check("got"))])
+    await session.flush()
+
+    assert (await reading_tally.tally(session, paper.id)).checked == 1
+
+
+async def test_a_dropped_link_line_kept_later_counts_as_dropped_again_once_its_link_is_untyped(session):
+    paper, _ = await paper_with_headings(session, ["Abstract"])
+    other, _ = await paper_with_headings(session, ["Abstract"])
+    links = output(paper, "links_draft", draft(2, 2))
+    session.add(links)
+    await session.flush()
+    typed = PaperLink(from_paper=paper.id, to_paper=other.id, label="extends", kind="extends", source_id=links.id)
+    session.add(typed)
+    await session.flush()
+    links.check_result = {**links.check_result, "kept": {"0": str(typed.id), "1": str(uuid.uuid4())}}  # 1: link gone
+    await session.flush()
+
+    assert (await reading_tally.tally(session, paper.id)).lines_dropped == 1  # line 1, as the draft shows it
+
+    typed.kind = None  # made untyped again: the draft offers line 0 as dropped again
+    await session.flush()
+
+    assert (await reading_tally.tally(session, paper.id)).lines_dropped == 2
