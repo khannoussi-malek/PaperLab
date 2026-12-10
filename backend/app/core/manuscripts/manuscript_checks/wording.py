@@ -1,4 +1,5 @@
-"""P15: stock AI phrases ("it is worth noting") in prose; reads wording_lists.toml (S2P B2)."""
+"""P15: stock AI phrases ("it is worth noting") in prose; reads wording_lists.toml (S2P B2). M85: claim statements
+with no evidence in their sentence, and claims with no stated assumption anywhere (Keshav & Ganjali §6)."""
 
 import re
 import tomllib
@@ -26,8 +27,13 @@ class Rule:
 
 
 @cache
+def _lists() -> dict:
+    return tomllib.loads(LISTS.read_text(encoding="utf-8"))
+
+
+@cache
 def load_rules() -> dict[str, tuple[Rule, ...]]:
-    data = tomllib.loads(LISTS.read_text(encoding="utf-8"))
+    data = _lists()
     return {
         "ai_phrase": tuple(
             Rule(
@@ -70,9 +76,9 @@ def _ai_phrase(ctx: CheckContext) -> list[Finding]:
 
 
 def _sentence(blanked: str, spans: list[tuple[int, int, str]], start: int, end: int) -> str:
-    """The raw sentence holding [start, end); when the splitter found none there, the text between the nearest
-    sentence ends, so a neighbouring sentence never excuses this one."""
-    hit = [raw for s, e, raw in spans if s <= start <= e][:1]
+    """The sentence holding [start, end), comments blanked so a commented-out \\cite never excuses it; when the
+    splitter found none there, the text between the nearest sentence ends, so a neighbouring sentence never does."""
+    hit = [blanked[s:e] for s, e, _ in spans if s <= start <= e][:1]
     if hit:
         return hit[0]
     left = max(blanked.rfind(c, 0, start) for c in ".?!") + 1
@@ -105,7 +111,35 @@ def _overclaim(ctx: CheckContext) -> list[Finding]:
     return sorted(found, key=lambda f: (f.file, f.line))
 
 
+CLAIM_STATEMENTS = ("we_show", "results_show")  # the overclaim rules that are claim statements
+NO_ASSUMPTION = "Your claims never sit next to a stated assumption: no file says what they assume."
+NO_ASSUMPTION_HINT = (
+    "Say what each claim takes for granted: the setting, the data, the conditions it holds under; a Limitations "
+    "paragraph is the usual place."
+)
+
+
+@cache
+def load_assumptions() -> tuple[re.Pattern, re.Pattern]:
+    """(an assumption in prose, a heading that announces assumptions or limitations), from wording_lists.toml."""
+    entry = _lists()["assumptions"]
+    return re.compile(entry["pattern"], re.I), re.compile(entry["headings"], re.I)
+
+
+def _unstated_assumptions(ctx: CheckContext) -> list[Finding]:
+    """One finding for the manuscript when its prose states a claim but never an assumption or limitation."""
+    claims = [r.pattern for r in load_rules()["overclaim"] if r.id in CLAIM_STATEMENTS]
+    in_prose, in_headings = load_assumptions()
+    parts = [prose(ctx.files[p]) for p in ctx.files if p.endswith(".tex")]
+    if not any(c.search(text) for c in claims for _, text in parts):
+        return []
+    if any(in_prose.search(text) or in_headings.search(blanked) for blanked, text in parts):
+        return []
+    return [Finding("wording.unstated_assumptions", "info", None, None, NO_ASSUMPTION, NO_ASSUMPTION_HINT)]
+
+
 CHECKS = (
     Check("wording.ai_phrase", "cheap", 'Stock AI phrases such as "it is worth noting"', _ai_phrase),
     Check("wording.overclaim", "cheap", "Strong claim words that need evidence", _overclaim),
+    Check("wording.unstated_assumptions", "cheap", "Claims with no stated assumption anywhere", _unstated_assumptions),
 )

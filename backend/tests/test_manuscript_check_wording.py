@@ -18,9 +18,11 @@ def run(name, files):
 def test_lists_parse_and_every_pattern_compiles():
     rules = wording.load_rules()
     assert len(rules["ai_phrase"]) == 13
-    assert len(rules["overclaim"]) == 8
+    assert len(rules["overclaim"]) == 10
     ids = [r.id for group in rules.values() for r in group]
     assert len(ids) == len(set(ids))
+    prose_pattern, heading_pattern = wording.load_assumptions()
+    assert prose_pattern.search("we assume") and heading_pattern.search("\\section{Limitations}")
 
 
 def test_ai_phrases_flagged_with_file_line_message_and_hint():
@@ -155,3 +157,90 @@ def test_overclaim_on_a_thesis_sized_file_is_fast_and_does_not_split_every_sente
     start = time.perf_counter()
     assert len(run("wording.overclaim", "\\section{Method}\n" + body)) == 1
     assert time.perf_counter() - start < 2.0  # measured ~0.2 s; was ~4.3 s before the fix
+
+
+# --- claims next to their evidence and assumptions (Keshav & Ganjali §6, M85) ------------------------------------
+
+
+@pytest.mark.parametrize("text", [
+    "We show that retrieval beats size.", "This paper demonstrates that the cache helps.",
+    "We find that users skip the abstract.", "Our results show a clear gain.",
+    "Our experiments confirm the trend.",
+])
+def test_a_claim_statement_with_no_evidence_in_its_sentence_is_flagged(text):
+    [f] = run("wording.overclaim", text)
+    assert f.severity == "info"
+    assert "says where the evidence is" in f.message
+
+
+@pytest.mark.parametrize("text", [
+    "We show that retrieval beats size (Table~\\ref{tab:main}).", "Our results show a gain, as in \\cite{smith}.",
+    "We show that it holds in Section~\\cref{sec:eval}.",
+])
+def test_a_claim_statement_pointing_to_its_evidence_is_not(text):
+    assert run("wording.overclaim", text) == []
+
+
+def test_claims_with_no_stated_assumption_get_one_finding_for_the_manuscript():
+    files = {"intro.tex": "We show that x holds (Table~\\ref{t}).", "body.tex": "Text."}
+    [f] = run("wording.unstated_assumptions", files)
+    assert (f.check, f.severity, f.file, f.line) == ("wording.unstated_assumptions", "info", None, None)
+    assert f.message == "Your claims never sit next to a stated assumption: no file says what they assume."
+
+
+@pytest.mark.parametrize("assumption", [
+    "We assume the logs are complete.", "This rests on one assumption.", "Section 6 lists the limitations.",
+    "We discuss threats to validity.",
+])
+def test_any_stated_assumption_or_limitation_clears_it(assumption):
+    files = {"intro.tex": "Our results show a gain (Table~\\ref{t}).", "end.tex": assumption}
+    assert run("wording.unstated_assumptions", files) == []
+
+
+def test_no_claims_no_assumption_finding():
+    assert run("wording.unstated_assumptions", "A plain description of the system.") == []
+
+
+def test_an_assumption_only_in_a_comment_does_not_count():
+    assert len(run("wording.unstated_assumptions", "We show that x holds.\n% we assume y\n")) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "We show that it holds (Table 2).", "We show that it holds in Section~5.",
+    "We show that the bound is tight in Theorem 2.",
+    "As our results show in Table 3, the gain is large.", "We show that it holds, cf.~\\eqref{eq:1}.",
+    "We show that it holds (Appendix B).", "We show that it holds (Tab. 2).", "We show that it holds (Eq.~(3)).",
+])
+def test_a_plain_pointer_or_equation_reference_is_evidence_for_a_claim_statement(text):
+    assert run("wording.overclaim", text) == []
+
+
+@pytest.mark.parametrize("text", [
+    "We also show that it holds.", "We further demonstrate that it helps.", "We have shown that it holds.",
+    "Our results also show a gain.",
+])
+def test_claim_statements_with_an_adverb_or_a_perfect_tense_are_flagged(text):
+    assert len(run("wording.overclaim", text)) == 1
+
+
+def test_a_commented_out_citation_is_not_evidence():
+    assert len(run("wording.overclaim", "We show that the bound holds % \\cite{old}\nand more.")) == 1
+
+
+def test_a_nocite_is_not_evidence():
+    assert len(run("wording.overclaim", "We show that the bound holds \\nocite{x}.")) == 1
+
+
+def test_a_limitations_heading_counts_as_a_stated_assumption():
+    files = {"intro.tex": "We show that x holds.", "end.tex": "\\section{Limitations}\nThe method needs labelled data."}
+    assert run("wording.unstated_assumptions", files) == []
+
+
+def test_a_short_titled_limitations_heading_counts_too():
+    files = {"intro.tex": "We show that x holds.", "end.tex": "\\section[Limits]{Limitations}\nIt needs labels."}
+    assert run("wording.unstated_assumptions", files) == []
+
+
+def test_an_equation_reference_now_anchors_every_overclaim_rule():
+    assert run("wording.overclaim", "The method is robust, see \\eqref{eq:1}.") == []
+

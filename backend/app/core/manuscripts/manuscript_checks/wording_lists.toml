@@ -69,12 +69,14 @@ severity = "info"
 hint = 'Use "to".'
 
 [guards]
-anchored = '\\[A-Za-z]*[Cc]ite[A-Za-z]*|\\(?:[cC]|auto)?ref\b'
+anchored = '\\(?!no)[A-Za-z]*[Cc]ite[A-Za-z]*|\\(?:[cC]|auto|eq)?ref\b'
 statistics = '''(?<![A-Za-z\\])p\s*(?:[<=>]|\\l(?:e|eq|t|l)|\\geq?)\s*(?:0?\.\d|\\?10\^)|\bp[\s-]?values?\b|\b(?:t-?test|z-?test|wilcoxon|mann[\s-]?whitney|anova|chi[\s-]?squared?|kruskal|friedman|mcnemar|bootstrap(?:ped)?|permutation\s+test|confidence\s+interval|bonferroni|tukey|welch|cohen|effect\s+size|fisher)\b|\\chi\b|\bCIs?\b'''
 theory = '\b(?:theorem|lemma|proposition|corollary|conjecture|claim|inequality|bound|convergence|NP-hard|NP-complete)\b|\\(?:[cC])?ref\{(?:thm|lem|prop|cor)'
 definitional = '\b(?:definition|formulation|theorem|lemma|notation|equation)\b'
 digit = '\d'
 table_ref = '\\(?:[cC]|auto)?ref\{tab|\bTables?\b'
+# A plain-text pointer to evidence, for claim statements only (M85): "(Table 2)", "Section~5", "Appendix B".
+pointer = '\b(?:tables?|tabs?\.|figures?|figs?\.|sections?|secs?\.|theorems?|lemmas?|propositions?|corollar(?:y|ies)|equations?|eqs?\.|appendi(?:x|ces))(?:~|\s)*\(?[A-Z]?\d|\bappendix(?:~|\s)+[A-Z]\b|§\s*\d'
 
 [[overclaim]]
 id = "significant"
@@ -137,3 +139,27 @@ pattern = '\bwe\s+are\s+the\s+first\b|\b(?:were|was|is|are)\s+the\s+first(?:\s+(
 skip_sentence_if = ["anchored"]
 why = "a priority claim with no cited literature check."
 hint = "Priority claims need a cited literature check; say what is new instead."
+
+# Claim statements (Keshav & Ganjali §6, M85): a claim should sit next to its evidence. wording.unstated_assumptions
+# reads these two patterns too, to know the manuscript states claims.
+[[overclaim]]
+id = "we_show"
+pattern = '\b(?:we|this\s+(?:paper|work|study|article))\s+(?:(?:also|further|now|empirically|formally|then|have|can)\s+)*(?:show|shown|demonstrate|demonstrated|establish|established|find|found)s?\s+that\b'
+skip_sentence_if = ["anchored", "pointer"]
+severity = "info"
+why = "no citation, or table, figure or section reference, in this sentence says where the evidence is."
+hint = "Point to the evidence next to the claim, e.g. (Table 2) or (Section 5)."
+
+[[overclaim]]
+id = "results_show"
+pattern = '\bour\s+(?:results|experiments|findings|analysis|evaluation)\s+(?:(?:also|further|clearly)\s+)*(?:show|demonstrate|confirm|establish|indicate)s?\b'
+skip_sentence_if = ["anchored", "pointer"]
+severity = "info"
+why = "no citation, or table, figure or section reference, in this sentence says where the evidence is."
+hint = "Point to the evidence next to the claim, e.g. (Table 2) or (Section 5)."
+
+# What counts as a stated assumption for wording.unstated_assumptions.
+[assumptions]
+# headings: read on the comment-blanked source, since prose() blanks headings (\section{Limitations} counts).
+headings = '\\(?:sub)*section\*?(?:\[[^\]]*\])?\{[^}]*\b(?:limitations?|assumptions?|threats\s+to\s+validity)\b|\\paragraph\*?\{[^}]*\b(?:limitations?|assumptions?)\b'
+pattern = '\bassum(?:e|es|ed|ing|ptions?)\b|\bwe\s+suppose\b|\blimitations?\b|\bthreats?\s+to\s+validity\b'
