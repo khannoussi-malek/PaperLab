@@ -137,3 +137,25 @@ pattern = '\bwe\s+are\s+the\s+first\b|\b(?:were|was|is|are)\s+the\s+first(?:\s+(
 skip_sentence_if = ["anchored"]
 why = "a priority claim with no cited literature check."
 hint = "Priority claims need a cited literature check; say what is new instead."
+
+# Claim statements (Keshav & Ganjali §6, M85): a claim should sit next to its evidence. wording.unstated_assumptions
+# reads these two patterns too, to know the manuscript states claims.
+[[overclaim]]
+id = "we_show"
+pattern = '\b(?:we|this\s+(?:paper|work|study|article))\s+(?:show|demonstrate|establish|find)s?\s+that\b'
+skip_sentence_if = ["anchored"]
+severity = "info"
+why = "no citation, or table, figure or section reference, in this sentence says where the evidence is."
+hint = "Point to the evidence next to the claim, e.g. (Table 2) or (Section 5)."
+
+[[overclaim]]
+id = "results_show"
+pattern = '\bour\s+(?:results|experiments|findings|analysis|evaluation)\s+(?:show|demonstrate|confirm|establish|indicate)s?\b'
+skip_sentence_if = ["anchored"]
+severity = "info"
+why = "no citation, or table, figure or section reference, in this sentence says where the evidence is."
+hint = "Point to the evidence next to the claim, e.g. (Table 2) or (Section 5)."
+
+# What counts as a stated assumption for wording.unstated_assumptions.
+[assumptions]
+pattern = '\bassum(?:e|es|ed|ing|ptions?)\b|\bwe\s+suppose\b|\blimitations?\b|\bthreats?\s+to\s+validity\b'
