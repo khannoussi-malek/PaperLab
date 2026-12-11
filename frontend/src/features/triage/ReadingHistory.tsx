@@ -7,10 +7,8 @@ export function ReadingHistory({ paperId, enabled = true }: { paperId: string; e
   const { data, error } = useTriageEvents(paperId, enabled)
   const events = [...(data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))
   return (
-    <section aria-labelledby="reading-history-heading" className="mt-3">
-      <h3 id="reading-history-heading" className="text-sm font-medium">
-        History
-      </h3>
+    // Named, not headed: it sits in a fold already labelled History, once per pass.
+    <section aria-label="History">
       {error ? (
         <ErrorAlert message={error.message} />
       ) : data && events.length === 0 ? (

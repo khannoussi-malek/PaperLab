@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Paper } from '@/entities'
-import { emptyListText, matchesReading, nextPass, PASSES, readingChip, type Triage } from '@/entities/passes'
+import { emptyListText, matchesReading, nextPass, nextStep, PASSES, readingChip, type Triage } from '@/entities/passes'
 
 describe('PASSES exit-test kinds', () => {
   it('gives passes 1 to 3 their note kind and leaves the five Cs as they were', () => {
@@ -54,5 +54,11 @@ describe('emptyListText', () => {
     expect(emptyListText('', 'drop')).toBe('No dropped papers.')
     expect(emptyListText('turing', 'all')).toBe('No papers match “turing”')
     expect(emptyListText('turing', 'keep')).toBe('No papers match “turing” in Keep')
+  })
+})
+
+describe('nextStep', () => {
+  it('opens Read on the pass after the last one done', () => {
+    expect([0, 1, 2, 3].map(nextStep)).toEqual(['pass1', 'quiz', 'pass3', 'pass3'])
   })
 })
