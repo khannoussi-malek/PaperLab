@@ -70,16 +70,23 @@ describe('FirstPassPanel', () => {
     expect(patch).toHaveBeenCalledWith({ markId: 'm1', body: { state: 'kept' } })
   })
 
-  it('shows the two plan sections under their headings', () => {
+  it('folds the extras: what the paper assumes, the plan to build for pass 2, the five Cs draft', () => {
     renderPanel()
-    expect(screen.getByRole('heading', { level: 2, name: 'What this paper assumes' })).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 2, name: 'Your plan for pass 2' })).toBeTruthy()
+    const fold = screen.getByText('More for this pass').closest('details')!
+    expect(fold.open).toBe(false)
+    expect(within(fold).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['What this paper assumes', 'Your plan for pass 2', 'Five Cs draft'])
+    expect(screen.getByRole('heading', { name: 'What this paper assumes' })).not.toBeVisible()
   })
 
-  it('shows the Five Cs draft under its own heading, after the plan', () => {
-    renderPanel()
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['What this paper assumes', 'Your plan for pass 2', 'Five Cs draft'])
+  it('keeps the marks in view, and puts the extras it is given in the fold and the footer after it', () => {
+    list.data = { marks: [mark()], sections: [{ chunk_id: 's1', cut: false }] }
+    render(
+      <FirstPassPanel paperId="p1" paper={PAPER} sections={[SECTION]} focusRequest={null} active onJump={vi.fn()} onShowReferences={vi.fn()}
+        more={<p>guide</p>} footer={<p>footer</p>} />
+    )
+    expect(within(screen.getByRole('listitem')).getByRole('button', { name: 'Keep' })).toBeVisible()
+    expect(screen.getByText('guide')).not.toBeVisible()
+    expect(screen.getByText('footer')).toBeVisible()
   })
 
   it('has no select-all control', () => {

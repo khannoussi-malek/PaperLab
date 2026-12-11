@@ -19,7 +19,7 @@ type Props = {
 const MIN_KEPT = 3
 const TYPE_WORD: Record<NuggetLine['type'], string> = { claim: 'Claim', method: 'Method', idea: 'Idea' }
 const HELP = 'A claim, method or idea from this paper, in your own words. Write one, by typing or saying it, or keep a suggestion.'
-const TOO_FEW = 'Keep at least 3 marks in First pass to suggest nuggets.'
+const TOO_FEW = 'Keep 3 marks in First pass to get suggestions.'
 const STALE_LINE = 'Some marks this draft rests on have changed. Suggest again.'
 const NOTHING_LEFT = 'No new nuggets in this draft. Keep more marks, or suggest again.'
 const KEEP_FAILED = "The nugget couldn't be kept. Try again."
@@ -61,9 +61,12 @@ export function NuggetsSection({ paperId, paper, onJump, onWrite }: Props) {
         <h3 id="nuggets-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Nuggets</h3>
         <div className="flex gap-1">
           <Button size="sm" variant="outline" onClick={onWrite}>Write a nugget</Button>
-          <Button size="sm" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
-            {current ? 'Suggest again' : 'Suggest nuggets'}
-          </Button>
+          {/* No button it couldn't run: under 3 kept marks the line below says how to get one. */}
+          {(current || kept.length >= MIN_KEPT) && (
+            <Button size="sm" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
+              {current ? 'Suggest again' : 'Suggest nuggets'}
+            </Button>
+          )}
         </div>
       </div>
       <p className="text-sm text-muted-foreground">{HELP}</p>

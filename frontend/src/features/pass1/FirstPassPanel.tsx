@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MarkCategory, Paper, PaperMark, Section } from '@/entities'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { LoadError } from '@/components/ErrorAlert'
+import { MoreFold } from '@/components/MoreFold'
 import { usePatchMark, usePaperMarks } from '@/services/queries/marks'
 import { PaperMarkRow } from './PaperMarkRow'
 import { MARK_SET, markColor } from './markSet'
@@ -28,6 +29,10 @@ type Props = {
   onJump: (mark: PaperMark) => void
   /** Opens the References tab, from a concept's or a question's reference pointer. */
   onShowReferences: () => void
+  /** More for this pass, after the panel's own extras (the Read tab adds the section briefs and the guide). */
+  more?: ReactNode
+  /** The pass's end: self check, Mark pass done, decision. */
+  footer?: ReactNode
 }
 
 const FILTERS: { key: MarkFilter; label: string }[] = [
@@ -38,7 +43,7 @@ const FILTERS: { key: MarkFilter; label: string }[] = [
 const CUT_NOTE = 'This section is long; marks cover its first part.'
 
 /** The reader's First pass tab (spec §2.5): the paper's marks to keep or drop, grouped by section, with the PDF layer switch. */
-export function FirstPassPanel({ paperId, paper, sections, focusRequest, active, onJump, onShowReferences }: Props) {
+export function FirstPassPanel({ paperId, paper, sections, focusRequest, active, onJump, onShowReferences, more, footer }: Props) {
   const marks = usePaperMarks(paperId)
   const patch = usePatchMark(paperId)
   const run = usePaperMarksRun(paperId)
@@ -73,7 +78,6 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
 
   return (
     <aside aria-label="First pass" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-4">
-      <NuggetTouchesSection paperId={paperId} />
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           Marks · {toCheckCount(all)} to check · {all.filter((m) => m.state === 'kept').length} kept
@@ -150,12 +154,17 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
           </section>
         ))}
       </div>
-      <h2 className="pt-2 text-sm font-semibold">What this paper assumes</h2>
-      <BackgroundSection paperId={paperId} paper={paper} onShowReferences={onShowReferences} />
-      <h2 className="pt-2 text-sm font-semibold">Your plan for pass 2</h2>
-      <PlanSection paperId={paperId} onShowReferences={onShowReferences} />
-      <h2 className="pt-2 text-sm font-semibold">Five Cs draft</h2>
-      <FiveCsDraftSection paperId={paperId} paper={paper} onJump={onJump} />
+      <MoreFold>
+        <NuggetTouchesSection paperId={paperId} />
+        <h2 className="text-sm font-semibold">What this paper assumes</h2>
+        <BackgroundSection paperId={paperId} paper={paper} onShowReferences={onShowReferences} />
+        <h2 className="pt-2 text-sm font-semibold">Your plan for pass 2</h2>
+        <PlanSection paperId={paperId} onShowReferences={onShowReferences} />
+        <h2 className="pt-2 text-sm font-semibold">Five Cs draft</h2>
+        <FiveCsDraftSection paperId={paperId} paper={paper} onJump={onJump} />
+        {more}
+      </MoreFold>
+      {footer}
     </aside>
   )
 }
