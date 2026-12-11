@@ -1,14 +1,17 @@
 import type { WorkspaceTab } from '@/router/route'
 
+/** The six tabs along the top: a review step's URL value opens the one "review" tab. */
+export type TopTab = Exclude<WorkspaceTab, ReviewStep | 'tree'> | 'review'
+export type ReviewStep = 'search' | 'acquisition' | 'screening' | 'reading' | 'prisma'
+
 export type TabMeta = {
-  value: WorkspaceTab
+  value: WorkspaceTab | 'review'
   group: 'papers' | 'review'
   label: string
   step?: 1 | 2 | 3 | 4 | 5
   stepLine: string
 }
 
-export const GROUP_LABELS = { papers: 'Your papers', review: 'Systematic review' } as const
 
 /** Display order. Tab labels carry their step number; `tabAriaLabel` keeps the plain name first. */
 export const WORKSPACE_TABS: readonly TabMeta[] = [
@@ -25,7 +28,23 @@ export const WORKSPACE_TABS: readonly TabMeta[] = [
   { value: 'prisma', group: 'review', label: 'PRISMA report', step: 5, stepLine: 'Step 5 of 5. The counts at each step, in the PRISMA 2020 flow, ready for your methods section.' },
 ]
 
-const COUNT_NOUN: Partial<Record<WorkspaceTab, string>> = {
+const REVIEW: TabMeta = {
+  value: 'review',
+  group: 'review',
+  label: 'Systematic review',
+  stepLine: 'A systematic review in five steps, from the first search to the PRISMA report.',
+}
+
+/** Along the top: the five tabs for your papers, then "Systematic review", which holds the five steps. */
+export const TOP_TABS: readonly TabMeta[] = [...WORKSPACE_TABS.filter((tab) => tab.group === 'papers'), REVIEW]
+
+/** The review's step bar, in order. */
+export const REVIEW_STEPS: readonly TabMeta[] = WORKSPACE_TABS.filter((tab) => tab.step)
+
+/** Which top tab a URL value opens: every review step (and the snowball tree, a view of step 1) opens "review". */
+export const topTab = (tab: WorkspaceTab): TopTab => (WORKSPACE_TABS.find((meta) => meta.value === tab)?.group === 'review' ? 'review' : (tab as TopTab))
+
+const COUNT_NOUN: Partial<Record<TabMeta['value'], string>> = {
   papers: 'papers',
   notes: 'notes',
   tree: 'to snowball',
