@@ -41,3 +41,20 @@ test('a run with nothing to report shows nothing', () => {
   const { container } = render(<SourceResults run={run({ outcome: 'complete' })} />)
   expect(container.innerHTML).toBe('')
 })
+
+test('the per-source list folds away; partial and warnings stay outside the fold', () => {
+  render(
+    <SourceResults
+      run={run({
+        outcome: 'partial',
+        warnings: [{ source: 'semantic_scholar', message: 'Semantic Scholar refuses most searches without an API key.' }],
+        source_results: [{ source: 'arxiv', state: 'complete', raw_count: 3, new_hits: 3 }],
+      })}
+    />,
+  )
+  const details = screen.getByRole('list').closest('details')!
+  expect(details.open).toBe(false)
+  expect(details.querySelector('summary')!.textContent).toBe('Each source · 1 source')
+  expect(details.contains(screen.getByText(/Partial search/))).toBe(false)
+  expect(details.contains(screen.getByRole('status'))).toBe(false)
+})

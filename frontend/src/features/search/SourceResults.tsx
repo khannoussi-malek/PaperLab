@@ -30,15 +30,18 @@ export function SourceResults({ run }: { run: SearchRun }) {
       )}
       {run.outcome === 'complete' && <p>Every source finished.</p>}
       {results.length > 0 && (
-        <ul className="grid gap-0.5">
-          {results.map((result) => (
-            <li key={result.source}>
-              <span className="text-foreground">{sourceName(result.source)}</span>: {STATE_WORDS[result.state] ?? result.state} ·{' '}
-              {plural(result.raw_count ?? 0, 'result')}, {result.new_hits ?? 0} new
-              {result.reason ? ` · ${result.reason}` : ''}
-            </li>
-          ))}
-        </ul>
+        <details>
+          <summary className="cursor-pointer">{`Each source · ${plural(results.length, 'source')}`}</summary>
+          <ul className="grid gap-0.5">
+            {results.map((result) => (
+              <li key={result.source}>
+                <span className="text-foreground">{sourceName(result.source)}</span>: {STATE_WORDS[result.state] ?? result.state} ·{' '}
+                {plural(result.raw_count ?? 0, 'result')}, {result.new_hits ?? 0} new
+                {result.reason ? ` · ${result.reason}` : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   )
