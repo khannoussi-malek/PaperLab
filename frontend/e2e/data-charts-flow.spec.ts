@@ -1,4 +1,4 @@
-import { dragBox, expect, openReader, selectSubstring, TABLE_LINE, test } from './fixtures'
+import { dragBox, expect, openReader, selectSubstring, TABLE_LINE, test, openView } from './fixtures'
 
 test('capture, add a number, add own data, chart all three, fix a cell, open the source, note it, rename, duplicate, edit, dark mode', async ({
   page,
@@ -27,7 +27,7 @@ test('capture, add a number, add own data, chart all three, fix a cell, open the
   const number = page.getByRole('dialog', { name: 'Add as number' })
   await number.getByRole('textbox', { name: 'Label' }).fill('XLNet-ish')
   await number.getByRole('button', { name: 'Add number' }).click()
-  await page.getByRole('tab', { name: 'Data' }).click()
+  await openView(page, 'Data')
   const numbersCard = page.locator('article.dataset-card', { hasText: '1 number' })
   await expect(numbersCard).toBeVisible()
   const numbersId = await numbersCard.getAttribute('data-dataset-id')

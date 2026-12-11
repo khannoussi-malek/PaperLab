@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest'
 import type { Paper } from '@/entities'
 import { ReaderToolbar } from './ReaderToolbar'
 
-vi.mock('@/features/triage/ReadingControl', () => ({ ReadingControl: () => null }))
 vi.mock('./PaperDetailsDialog', () => ({ PaperDetailsDialog: () => null }))
 vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => null }))
 
@@ -16,7 +15,7 @@ const toolbar = (hasPdf: boolean) =>
       onZoomChange={vi.fn()}
       capturing={false}
       onCaptureChange={vi.fn()}
-      onOpenReferences={vi.fn()}
+      onOpenReading={vi.fn()}
       lensControl={<span>lens picker</span>}
     />,
   )

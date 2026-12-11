@@ -1,4 +1,4 @@
-import { addTable, expect, openReader, TABLE_LINE, test } from './fixtures'
+import { addTable, expect, openReader, TABLE_LINE, test, openSectionBriefs } from './fixtures'
 
 test('Chart in chat draws a captured table, and Save chart keeps it', async ({ page, request, tablePaperId, dataName }) => {
   await addTable(request, tablePaperId, 1, `${dataName} table`, [
@@ -25,8 +25,8 @@ test('Suggest numbers lists a section’s numbers with quotes, and Add marks the
   tablePaperId,
 }) => {
   await openReader(page, tablePaperId, TABLE_LINE)
-  await page.getByRole('tab', { name: 'Lens' }).click()
-  const panel = page.getByRole('complementary', { name: 'Lens' })
+  await openSectionBriefs(page)
+  const panel = page.getByRole('region', { name: 'Section by section' })
   await panel.getByRole('button', { name: /Section actions for 1 Results/ }).click()
   await page.getByRole('menuitem', { name: 'Suggest numbers…' }).click()
 

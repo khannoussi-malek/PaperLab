@@ -12,7 +12,7 @@ vi.mock('@/services/queries/lenses', () => ({
 it('a section clicked while the chunks still load jumps there once they arrive', () => {
   chunks = { data: undefined, isError: false }
   const onJump = vi.fn()
-  const { result, rerender } = renderHook(() => useLensReader('p1', 'lens', onJump))
+  const { result, rerender } = renderHook(() => useLensReader('p1', 'pass1', onJump))
   act(() => result.current.jumpToChunk('c2'))
   expect(onJump).not.toHaveBeenCalled()
 
@@ -26,7 +26,7 @@ it('a section clicked while the chunks still load jumps there once they arrive',
 it('drops the waiting jump when the chunks fail to load', () => {
   chunks = { data: undefined, isError: false }
   const onJump = vi.fn()
-  const { result, rerender } = renderHook(() => useLensReader('p1', 'lens', onJump))
+  const { result, rerender } = renderHook(() => useLensReader('p1', 'pass1', onJump))
   act(() => result.current.jumpToChunk('c2'))
   chunks = { data: undefined, isError: true }
   rerender()

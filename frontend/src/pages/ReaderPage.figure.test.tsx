@@ -70,7 +70,7 @@ vi.mock('@/features/evidence/EvidencePanel', () => ({ EvidencePanel: () => null 
 vi.mock('@/features/library/GetPdfActions', () => ({ GetPdfActions: () => null }))
 vi.mock('@/features/reader/PaperTagChips', () => ({ PaperTagChips: () => null }))
 vi.mock('@/features/reader/ReadingContextBanner', () => ({ ReadingContextBanner: () => null }))
-vi.mock('@/features/triage/ReadingControl', () => ({ ReadingControl: () => null }))
+vi.mock('@/features/triage/PassFooter', () => ({ PassFooter: () => null }))
 vi.mock('@/features/reader/PaperDetailsDialog', () => ({ PaperDetailsDialog: () => null }))
 vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => null }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })

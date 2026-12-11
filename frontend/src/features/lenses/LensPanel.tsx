@@ -86,8 +86,9 @@ export function LensPanel({ paperId, reader, hasPdf }: Props) {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <aside aria-label="Lens" className="lens-panel flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-4">
+    // Shown inside First pass's fold, which pads and scrolls it.
+    <section aria-label="Section by section" className="lens-panel flex flex-col gap-3">
       {children}
-    </aside>
+    </section>
   )
 }

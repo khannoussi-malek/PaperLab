@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test'
-import { expect, openReader, pickLens, test } from './fixtures'
+import { expect, openReader, pickLens, test, openView, openSectionBriefs } from './fixtures'
 
 const QUESTION = 'What problem does this section address?' // the fake model's one question
 const INTRO = '1 Introduction'
 
 async function openQuiz(page: Page, paperId: string) {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Quiz' }).click()
+  await openView(page, 'Second pass')
   return page.getByRole('complementary', { name: 'Quiz' })
 }
 
@@ -44,7 +44,7 @@ test('a ticked section is quizzed, the answer is checked with quotes, and a quot
 
   // Kept after a reload: the round, its answer and its check come back from the server.
   await page.reload()
-  await page.getByRole('tab', { name: 'Quiz' }).click()
+  await openView(page, 'Second pass')
   await expect(sectionRow(page, INTRO).getByText(/^✗ Missed: /)).toBeVisible()
 })
 
@@ -55,7 +55,7 @@ test('Save Q&A to notes adds a Q&A note with the question and the answer', async
   await expect(row.getByRole('button', { name: 'Save Q&A to notes' })).toBeDisabled()
 
   await page.getByRole('tab', { name: 'Notes' }).click()
-  const panel = page.locator('.reader-panel [role="tabpanel"][data-state="active"]')
+  const panel = page.locator('.reader-panel > [role="tabpanel"][data-state="active"]')
   await expect(panel.getByText('Questions asked by the quiz; answers are yours.')).toBeVisible()
   await expect(panel).toContainText(QUESTION)
   await expect(panel).toContainText('Anchoring notes')
@@ -63,23 +63,23 @@ test('Save Q&A to notes adds a Q&A note with the question and the answer', async
 
 test('Guided reading folds the Lens brief until its sections are ticked', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Lens' }).click()
-  const lens = page.getByRole('complementary', { name: 'Lens' })
+  await openSectionBriefs(page)
+  const lens = page.getByRole('region', { name: 'Section by section' })
   const card = lens.locator('.brief-card')
   await pickLens(page, 'Key ideas')
   await card.getByRole('button', { name: 'Generate brief' }).click()
   await expect(card.locator('.brief-text')).toHaveText('Fake answer: the method is described here [C1].')
 
   // On: the brief (Key ideas covers the introduction) folds until that section is ticked.
-  await page.getByRole('tab', { name: 'Quiz' }).click()
+  await openView(page, 'Second pass')
   await page.getByRole('switch', { name: 'Guided reading' }).click()
-  await page.getByRole('tab', { name: 'Lens' }).click()
+  await openSectionBriefs(page)
   await expect(lens.getByText(/This brief covers sections you haven.t ticked yet \(1 left\)/)).toBeVisible()
   await expect(card).toHaveCount(0)
 
-  await page.getByRole('tab', { name: 'Quiz' }).click()
+  await openView(page, 'Second pass')
   await tick(page, INTRO)
-  await page.getByRole('tab', { name: 'Lens' }).click()
+  await openSectionBriefs(page)
   await expect(card.locator('.brief-text')).toHaveText('Fake answer: the method is described here [C1].')
 })
 

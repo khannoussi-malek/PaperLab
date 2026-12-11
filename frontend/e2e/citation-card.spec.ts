@@ -268,7 +268,7 @@ test.describe('once the references are looked up', () => {
     await glideToCitation(page, 3)
     await card.getByRole('button', { name: 'Open References' }).click()
     await expect(page).toHaveURL(new RegExp(`#/papers/${citationPaperId}\\?tab=references$`))
-    const panel = page.getByRole('complementary', { name: 'References' })
+    const panel = page.getByRole('complementary', { name: 'Related' })
     await expect(panel.locator('.reference-row')).toHaveCount(3, { timeout: 30_000 })
 
     // [2]: matched by its title (read across the columns), no free PDF.

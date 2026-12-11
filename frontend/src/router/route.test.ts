@@ -43,9 +43,8 @@ describe('parseRoute', () => {
     expect(parseRoute(readerHref(id, 'references'))).toEqual({ name: 'reader', paperId: id, tab: 'references', target: null })
   })
 
-  it('keeps the Lens tab in the hash', () => {
-    expect(readerHref(id, 'lens')).toBe(`#/papers/${id}?tab=lens`)
-    expect(parseRoute(readerHref(id, 'lens'))).toEqual({ name: 'reader', paperId: id, tab: 'lens', target: null })
+  it('opens an old Lens link on First pass, where the section briefs now live', () => {
+    expect(parseRoute(`#/papers/${id}?tab=lens`)).toEqual({ name: 'reader', paperId: id, tab: 'pass1', target: null })
   })
 
   it('keeps the Third pass tab in the hash', () => {

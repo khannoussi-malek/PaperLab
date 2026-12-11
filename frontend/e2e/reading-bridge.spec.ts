@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, FIXTURE_FILE, openReader, removePaperAndNotes, test } from './fixtures'
+import { expect, FIXTURE_FILE, openReader, removePaperAndNotes, test, openView } from './fixtures'
 
 // Same helper as workspace-search.spec.ts/workspace-snowball-prisma.spec.ts's own (not exported there, so
 // duplicated here rather than reaching into a sibling spec file) — polls the run's own status via the API.
@@ -127,12 +127,12 @@ test('shows why a paper is here, its reading queue, and never a not-yet-imported
   await page.reload()
   await expect(page.locator('.reading-queue li')).toHaveCount(1) // still only seedHit's paper, not secondPaperId.
 
-  // Scenario 2, second half: set a reading pass via the reader's own Reading control (M21), then confirm the
-  // Reading tab shows the updated chip on return.
+  // Scenario 2, second half: mark pass 1 done in the reader's Read tab, then confirm the workspace's Reading tab
+  // shows the updated chip on return.
   await openReader(page, seedHit.paper_id)
-  await page.getByRole('button', { name: 'Reading' }).click()
-  await page.getByRole('radio', { name: 'Pass 1' }).click()
-  await page.keyboard.press('Escape')
+  await openView(page, 'First pass')
+  await page.getByRole('button', { name: 'Mark pass 1 done' }).click()
+  await expect(page.getByRole('button', { name: /^Reading: Pass 1/ })).toBeVisible()
 
   await page.goto(`/#/workspaces/${workspaceId}?tab=reading&run=${runId}`)
   await expect(queueRow.locator('.reading-chip')).toHaveText('Pass 1')

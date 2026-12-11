@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
-import { expect, openReader, test } from './fixtures'
+import { expect, openReader, test, openView } from './fixtures'
 
 async function openFirstPass(page: Page, paperId: string) {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass')
   return page.getByRole('complementary', { name: 'First pass' })
 }
 
@@ -39,7 +39,7 @@ test('marking a paper shows marks in the tab and as underlines; keep one, drop a
 
   // Kept after a reload, and a dropped mark stays gone.
   await page.reload()
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass')
   await expect(rows(page)).toHaveCount(count - 1)
 })
 
@@ -50,7 +50,7 @@ test('the layer switch hides and shows the underlines, and is remembered', async
   await expect(underlines(page)).toHaveCount(0)
 
   await page.reload()
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass')
   await expect(rows(page).first()).toBeVisible()
   await expect(underlines(page)).toHaveCount(0)
 

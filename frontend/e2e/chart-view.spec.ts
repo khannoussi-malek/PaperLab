@@ -34,7 +34,7 @@ test("a saved chart draws its series and lists its numbers, and a bar opens that
 
   await clickBar(page, 1)
   await expect(page).toHaveURL(new RegExp(`#/papers/${paperId}\\?tab=data$`))
-  await expect(page.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#reader-panel-tabs').getByRole('button', { name: 'Data' })).toHaveAttribute('data-active', 'true')
   await expect(page.locator('.pdf-page[data-page="1"] .chunk-flash')).toHaveCount(1)
 })
 

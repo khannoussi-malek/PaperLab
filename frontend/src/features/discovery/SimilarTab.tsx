@@ -6,8 +6,8 @@ import { CandidateList } from './CandidateList'
 export function SimilarTab({ paperId, active }: { paperId: string; active: boolean }) {
   const similar = useSimilarPapers(paperId, active)
   return (
-    // RightPanel draws the glass and the border, as for Notes and Data.
-    <aside className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4" aria-label="Similar papers">
+    // Shown inside Related, which scrolls and pads it.
+    <section className="flex flex-col gap-3" aria-label="Similar papers">
       <p className="text-sm text-muted-foreground">Papers like this one, suggested by Semantic Scholar.</p>
       {similar.isError && <LoadError message={similar.error.message} onRetry={() => void similar.refetch()} />}
       {similar.data !== undefined ? (
@@ -15,6 +15,6 @@ export function SimilarTab({ paperId, active }: { paperId: string; active: boole
       ) : (
         !similar.isError && <p className="text-muted-foreground">Finding similar papers…</p>
       )}
-    </aside>
+    </section>
   )
 }

@@ -12,8 +12,10 @@ export function LensPicker({ reader }: { reader: LensReader }) {
   return (
     <div className="flex items-center gap-1">
       <Select value={lensId} onValueChange={(value) => reader.pick(value as LensId)} disabled={lenses.length === 0}>
-        <SelectTrigger size="sm" aria-label="Lens" className="w-40">
-          <SelectValue placeholder="Lens">{lens?.label}</SelectValue>
+        {/* "Show:" so it reads as a filter on the pages, not a mode. */}
+        <SelectTrigger size="sm" aria-label="Show sections" className="w-48">
+          <span className="text-muted-foreground">Show:</span>
+          <SelectValue placeholder="Full paper">{lens?.label}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {lenses.map((option) => (

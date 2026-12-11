@@ -1,9 +1,9 @@
-import { expect, openReader, pickLens, test } from './fixtures'
+import { expect, openReader, pickLens, test, openSectionBriefs } from './fixtures'
 
 test('the Lens tab lists the lens, and a role fix stays after a reload until Automatic undoes it', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Lens' }).click()
-  const panel = page.getByRole('complementary', { name: 'Lens' })
+  await openSectionBriefs(page)
+  const panel = page.getByRole('region', { name: 'Section by section' })
   const rows = panel.locator('li.lens-section')
   const method = rows.filter({ hasText: '2 Method' })
 
@@ -29,6 +29,7 @@ test('the Lens tab lists the lens, and a role fix stays after a reload until Aut
 
   // It is kept: after a reload (the hash keeps the tab; the lens starts on Full paper again) it is in Key ideas.
   await page.reload()
+  await openSectionBriefs(page) // the fold starts closed again
   await expect(method.locator('.role-chip')).toHaveText('Conclusion')
   await pickLens(page, 'Key ideas')
   await expect(rows).toHaveCount(2)
@@ -44,8 +45,8 @@ test('the Lens tab lists the lens, and a role fix stays after a reload until Aut
 
 test('a lens says when the paper has no sections for it, or no limitations section', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Lens' }).click()
-  const panel = page.getByRole('complementary', { name: 'Lens' })
+  await openSectionBriefs(page)
+  const panel = page.getByRole('region', { name: 'Section by section' })
 
   await pickLens(page, 'Related work')
   await expect(panel.locator('.lens-notice')).toHaveText(
@@ -59,23 +60,19 @@ test('a lens says when the paper has no sections for it, or no limitations secti
   await expect(panel.locator('li.lens-section')).toHaveCount(1)
 })
 
-test('at the narrowest panel the Lens tab is in view when it is the active tab', async ({ page, paperId }) => {
+test('at the narrowest panel all five choices fit, and an old Lens link opens First pass', async ({ page, paperId }) => {
   await page.addInitScript(() => window.localStorage.setItem('paperlab-panel-width', '320'))
   await openReader(page, paperId)
   const panel = page.locator('.reader-panel')
-  const lensTab = panel.getByRole('tab', { name: 'Lens' })
-
-  // Seven tabs in 320 px: they fit, or the tab list scrolls sideways and brings the active tab into view (R4).
   await page.evaluate((id) => {
     window.location.hash = `#/papers/${id}?tab=lens`
   }, paperId)
-  await expect(lensTab).toHaveAttribute('data-state', 'active')
+  await expect(page.getByRole('tablist', { name: 'Passes' }).getByRole('tab', { name: 'First pass' })).toHaveAttribute('data-state', 'active')
   const panelBox = await panel.boundingBox()
   expect(Math.round(panelBox!.width)).toBe(320)
-  await expect
-    .poll(async () => {
-      const tabBox = await lensTab.boundingBox()
-      return tabBox!.x >= panelBox!.x && tabBox!.x + tabBox!.width <= panelBox!.x + panelBox!.width
-    })
-    .toBe(true)
+  const tabs = page.locator('#reader-panel-tabs')
+  for (const choice of [tabs.getByRole('tab', { name: 'Read' }), tabs.getByRole('button', { name: 'More' })]) {
+    const box = await choice.boundingBox()
+    expect(box!.x + box!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width)
+  }
 })

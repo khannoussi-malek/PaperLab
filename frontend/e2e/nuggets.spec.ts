@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openReader, test } from './fixtures'
+import { expect, openReader, test, openView } from './fixtures'
 
 const rows = (page: Page) => page.getByRole('complementary', { name: 'First pass' }).locator('li[data-mark-id]')
 const CLAIM = 'one memory store holds recall steady on long texts'
@@ -9,7 +9,7 @@ const METHOD = 'recall is checked on several benchmarks'
 // citation, which the rules drop.
 test('keep a suggested nugget: its quote shows first, it becomes a Nugget note, and a dropped one stays gone after reload', async ({ page, request, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass')
   const firstPass = page.getByRole('complementary', { name: 'First pass' })
   await firstPass.getByRole('button', { name: 'Mark this paper' }).click()
   await expect(firstPass.getByRole('button', { name: 'Mark again' })).toBeEnabled({ timeout: 60_000 })
@@ -19,7 +19,7 @@ test('keep a suggested nugget: its quote shows first, it becomes a Nugget note, 
     await expect(row.getByText('AI · kept by you')).toBeVisible()
   }
 
-  await page.getByRole('tab', { name: 'Third pass' }).click()
+  await openView(page, 'Third pass')
   const panel = page.getByRole('complementary', { name: 'Third pass' })
   await panel.getByRole('button', { name: 'Suggest nuggets' }).click()
   await expect(panel.getByText('AI, from 3 marks you kept')).toBeVisible({ timeout: 60_000 })
@@ -40,7 +40,7 @@ test('keep a suggested nugget: its quote shows first, it becomes a Nugget note, 
   expect(nugget!.anchors.length).toBe(1)
 
   await page.reload()
-  await page.getByRole('tab', { name: 'Third pass' }).click()
+  await openView(page, 'Third pass', { fold: true })
   await expect(panel.getByText('Kept as a note')).toBeVisible()
   await expect(panel.getByText(METHOD)).toHaveCount(0)
   await expect(panel.getByText('No new nuggets in this draft. Keep more marks, or suggest again.')).toBeVisible()

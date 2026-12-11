@@ -106,3 +106,8 @@ export function emptyListText(query: string, filter: ReadingFilter): string {
 
 /** Whether a reading-path run (marks, nuggets) can start: the paper has its full text and is ready. */
 export const canMark = (paper: Pick<Paper, 'has_pdf' | 'status'> | undefined): boolean => paper?.has_pdf === true && paper.status === 'ready'
+
+/** The Read step a reader opens on: the pass after the last one they marked done (D118: only their own clicks). */
+export function nextStep(readingPass: number): 'pass1' | 'quiz' | 'pass3' {
+  return readingPass <= 0 ? 'pass1' : readingPass === 1 ? 'quiz' : 'pass3'
+}

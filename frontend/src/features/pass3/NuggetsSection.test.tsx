@@ -77,12 +77,13 @@ describe('NuggetsSection', () => {
     expect(onJump).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }))
   })
 
-  it('the button is disabled under three kept marks, with the hint', () => {
+  it('under three kept marks there is no Suggest button, only the line saying how to get one', () => {
     marks.data = { marks: [mark('m1'), mark('m2')], sections: [] }
     draft.data = null
     renderSection()
-    expect(screen.getByRole('button', { name: 'Suggest nuggets' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText('Keep at least 3 marks in First pass to suggest nuggets.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Suggest nuggets' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Write a nugget' })).toBeTruthy()
+    expect(screen.getByText('Keep 3 marks in First pass to get suggestions.')).toBeTruthy()
   })
 
   it('stale shows the alert', () => {

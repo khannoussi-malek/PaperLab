@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import type { Paper, Section } from '@/entities'
 import { Switch } from '@/components/ui/switch'
 import { useGuidedReading } from '@/lib/guidedGate'
 import { useQuiz, useSaveQuizNote, useSectionReads, useSetSectionRead } from '@/services/queries/quiz'
 import { LoadError } from '@/components/ErrorAlert'
+import { MoreFold } from '@/components/MoreFold'
 import { quizEmptyText, quizSections } from './quiz'
 import { QuizPlanBox } from './QuizPlanBox'
 import { QuizSection } from './QuizSection'
@@ -17,10 +19,14 @@ type Props = {
   onAskYourOwn: (text: string) => void
   /** Opens the References tab, from the plan's reference pointers. */
   onShowReferences: () => void
+  /** More for this pass (the Read tab's guide), in a closed fold. */
+  more?: ReactNode
+  /** The pass's end: self check and Mark pass done. */
+  footer?: ReactNode
 }
 
 /** The reader's Quiz tab (spec §3): the pass-2 plan, then every section but back matter, ticked as read, each with its questions. */
-export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAskYourOwn, onShowReferences }: Props) {
+export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAskYourOwn, onShowReferences, more, footer }: Props) {
   const [guided, setGuided] = useGuidedReading()
   const quiz = useQuiz(paperId)
   const reads = useSectionReads(paperId)
@@ -60,6 +66,8 @@ export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAsk
           ))}
         </ul>
       )}
+      {more && <MoreFold>{more}</MoreFold>}
+      {footer}
     </aside>
   )
 }

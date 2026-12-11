@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { expect, removePaperAndNotes, test } from './fixtures'
+import { expect, removePaperAndNotes, test, openView, openFold } from './fixtures'
 import { decideByKey, desk, eventsOf, openDesk, pdfColumn, readingOf, retitle, rowOf, switchTo, topId } from './triage-desk-helpers'
 
 // The triage desk on the test stack (fake providers, no LLM). Every test gives its papers one unique title and searches
@@ -62,9 +62,11 @@ test('Not relevant asks first: chips write nothing until a reason is picked; it 
   await switchTo(page, 'List')
   await expect(chip(page, id)).toHaveText('Reading: Dropped') // still in All papers, not hidden
   await page.goto(`/#/papers/${id}`)
-  await page.getByRole('button', { name: 'Reading' }).click()
-  await page.getByRole('radio', { name: 'Keep' }).click()
-  const history = page.getByRole('region', { name: 'History' })
+  await openView(page, 'First pass')
+  const pass1 = page.getByRole('region', { name: 'Finish pass 1' })
+  await pass1.getByRole('button', { name: 'Keep' }).click()
+  await openFold(pass1, 'History')
+  const history = pass1.getByRole('region', { name: 'History' })
   await expect(history.getByRole('listitem')).toHaveCount(2)
   await expect(history).toContainText('Dropped')
   await expect(history).toContainText('from the desk')

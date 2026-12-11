@@ -73,6 +73,14 @@ beforeEach(() => {
 })
 
 describe('QuizPanel', () => {
+  it('puts what it is given in a closed fold, and the footer last', () => {
+    renderPanel({ more: <p>guide</p>, footer: <p>footer</p> })
+    expect(screen.getByText('More for this pass').closest('details')!.open).toBe(false)
+    expect(screen.getByText('guide')).not.toBeVisible()
+    expect(screen.getByRole('complementary', { name: 'Quiz' }).lastElementChild?.textContent).toBe('footer')
+  })
+
+
   it('the Guided reading switch stores its setting', () => {
     localStorage.clear()
     renderPanel()
