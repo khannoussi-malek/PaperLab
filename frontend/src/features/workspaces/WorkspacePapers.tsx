@@ -1,20 +1,15 @@
-import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { usePaperTags, useTags, useUploadPapers, useWorkspacePapers } from '@/services/queries'
 import { Button } from '@/components/ui/button'
-import { FindPapersButton } from '@/features/discovery/FindPapersButton'
 import { ErrorAlert, LoadError } from '@/components/ErrorAlert'
 import { PaperList } from '@/features/library/PaperList'
-import { ImportFromZoteroButton } from '@/features/library/ImportFromZoteroButton'
 import { ViewSwitch, usePaperView } from '@/features/library/ViewSwitch'
-import { UploadPdfsButton } from '@/features/library/UploadPdfsButton'
 import type { TagMatch } from '@/router/route'
 import { AddPapersDialog } from './AddPapersDialog'
-import { Hint } from '@/components/Hint'
+import { AddPapersMenu } from './AddPapersMenu'
 import { ExportSelectedMenu } from './ExportSelectedMenu'
 import { TagFilterMenu } from './TagFilterMenu'
 import { TagPicker } from './TagPicker'
-import { READ_ONLY_TEXT } from '@/lib/errorWords'
 import { useReadOnlyWorkspace } from './readOnlyContext'
 import { EmptyState, TabSkeleton } from './TabStates'
 import { TagSidebar } from './TagSidebar'
@@ -53,24 +48,13 @@ export function WorkspacePapers({
   return (
     <div className="flex flex-col gap-4 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Hint hint="Pick papers already in your library.">
-          <Button onClick={() => setAdding(true)} disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined}>
-            <Plus aria-hidden />
-            Add from library
-          </Button>
-        </Hint>
-        <UploadPdfsButton
-          variant="outline"
-          hint="Add PDFs from your computer."
+        <AddPapersMenu
+          workspaceId={workspaceId}
           isPending={upload.isPending}
           onUpload={(files) => upload.mutate(files)}
+          onAddFromLibrary={() => setAdding(true)}
+          readOnly={readOnly}
         />
-        <FindPapersButton
-          workspaceId={workspaceId}
-          label="Find by DOI or title"
-          hint="Look a paper up by DOI, arXiv ID or title."
-        />
-        <ImportFromZoteroButton workspaceId={workspaceId} />
       </div>
 
       {upload.error && <ErrorAlert message={upload.error.message} />}

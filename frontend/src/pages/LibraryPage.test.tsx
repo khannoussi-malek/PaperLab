@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '@/services/api'
 import { LibraryPage } from '@/pages/LibraryPage'
@@ -15,7 +15,7 @@ vi.mock('@/services/queries', async (importOriginal) => ({
   useManuscripts: () => ({ data: undefined }),
   useNovelty: () => ({ data: undefined, error: null, isPending: false, mutate: vi.fn(), reset: vi.fn() }),
 }))
-vi.mock('@/layout/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }))
+vi.mock('@/layout/AppShell', () => ({ AppShell: ({ actions, children }: { actions?: React.ReactNode; children: React.ReactNode }) => <main>{actions}{children}</main> }))
 vi.mock('@/features/library/FoundPdfsNotice', () => ({ FoundPdfsNotice: () => null }))
 vi.mock('@/features/discovery/FindPapersButton', () => ({ FindPapersButton: () => null }))
 type Selection = { selected: ReadonlySet<string>; onToggle: (id: string) => void }
@@ -42,7 +42,7 @@ afterEach(() => {
 
 test('the empty Library still says what to do, with the icon as the fallback when 3D cannot run', () => {
   render(<LibraryPage />)
-  expect(screen.getByText('No papers yet. Upload a PDF, or add one by DOI.')).toBeInTheDocument()
+  expect(screen.getByText('No papers yet. Use Add papers to upload a PDF or find one by DOI.')).toBeInTheDocument()
   expect(document.querySelector('svg.lucide-file-text')).not.toBeNull()
   expect(document.querySelector('canvas')).toBeNull()
 })
@@ -86,9 +86,17 @@ test('the List | Deck switch defaults to list, remembers deck, and the deck offe
   expect(view()).toBe('deck')
 })
 
-test('the Library page opens the novelty panel from a Has this been done? button', () => {
+test('Check an idea opens the novelty check in a dialog', () => {
   render(<QueryClientProvider client={new QueryClient()}><LibraryPage /></QueryClientProvider>)
   expect(screen.queryByLabelText('Paste an idea or an abstract')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Has this been done?' }))
-  expect(screen.getByLabelText('Paste an idea or an abstract')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Check an idea' }))
+  const dialog = screen.getByRole('dialog', { name: 'Check an idea' })
+  expect(within(dialog).getByLabelText('Paste an idea or an abstract')).toBeInTheDocument()
+})
+
+test('one Add papers button stands for every way in', () => {
+  render(<QueryClientProvider client={new QueryClient()}><LibraryPage /></QueryClientProvider>)
+  expect(screen.getByRole('button', { name: 'Add papers' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Upload PDFs' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Import from Zotero' })).toBeNull()
 })

@@ -29,18 +29,31 @@ const GENERAL_DISCLOSURE =
 const inWords = (error: Error | null) =>
   error?.message === 'workspace_name_taken' ? new Error('A workspace with this name already exists.') : error
 
-/** "Import from Zotero" and its dialog: a references file or Zotero zip into the library, or a workspace. */
-export function ImportFromZoteroButton({ workspaceId, variant = 'outline' }: { workspaceId?: string; variant?: 'default' | 'outline' }) {
+/** "Import from Zotero" and its dialog: a references file or Zotero zip into the library, or a workspace. Given
+ * `open`, it renders only the dialog, opened from elsewhere (the Add papers menu). */
+export function ImportFromZoteroButton({
+  workspaceId,
+  variant = 'outline',
+  open,
+  onOpenChange,
+}: {
+  workspaceId?: string
+  variant?: 'default' | 'outline'
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
   return (
-    <Dialog>
-      <Hint hint="Bring in a Zotero export: .bib, .ris, CSL-JSON, or the zip with PDFs.">
-        <DialogTrigger asChild>
-          <Button variant={variant}>
-            <FileUp aria-hidden />
-            Import from Zotero
-          </Button>
-        </DialogTrigger>
-      </Hint>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open === undefined && (
+        <Hint hint="Bring in a Zotero export: .bib, .ris, CSL-JSON, or the zip with PDFs.">
+          <DialogTrigger asChild>
+            <Button variant={variant}>
+              <FileUp aria-hidden />
+              Import from Zotero
+            </Button>
+          </DialogTrigger>
+        </Hint>
+      )}
       <DialogContent className={cn(glass, 'bg-glass-strong ring-glass-border sm:max-w-xl')}>
         <DialogHeader>
           <DialogTitle>Import from Zotero</DialogTitle>

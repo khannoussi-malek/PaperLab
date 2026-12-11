@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { delayedIn } from '@/components/motion'
 import { Scene3D } from '@/features/scene3d/Scene3D'
 import { cn } from '@/lib/utils'
-import { FindPapersButton } from '@/features/discovery/FindPapersButton'
 import { ExportSelectedMenu } from '@/features/workspaces/ExportSelectedMenu'
 import { ManuscriptList } from '@/features/manuscripts/ManuscriptList'
 import { useManuscripts } from '@/services/queries'
@@ -15,9 +14,10 @@ import { PaperList } from '@/features/library/PaperList'
 import { FoundPdfsNotice } from '@/features/library/FoundPdfsNotice'
 import { ViewSwitch, usePaperView } from '@/features/library/ViewSwitch'
 import { SearchNotice } from '@/features/library/SearchNotice'
-import { ImportFromZoteroButton } from '@/features/library/ImportFromZoteroButton'
-import { UploadPdfsButton } from '@/features/library/UploadPdfsButton'
 import { NoveltyPanel } from '@/features/library/NoveltyPanel'
+import { AddPapersMenu } from '@/features/workspaces/AddPapersMenu'
+import { glass } from '@/components/glass'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
 const loadLibraryScene = () => import('@/features/scene3d/directors/library')
 
@@ -31,7 +31,6 @@ export function LibraryPage() {
   const [view, setView, exitTriage] = usePaperView('paperlab-library-view', 'library')
   const [visible, setVisible] = useState<string[] | null>(null)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
-  const [checking, setChecking] = useState(false)
   // A pick hidden by the list's own search is kept, but only the rows on screen are counted and exported.
   const selectedIds = (list ?? []).filter((p) => picked.has(p.id) && (visible?.includes(p.id) ?? true)).map((p) => p.id)
   const toggle = (id: string) => setPicked((prev) => new Set(prev.has(id) ? [...prev].filter((x) => x !== id) : [...prev, id]))
@@ -41,9 +40,19 @@ export function LibraryPage() {
       title="PaperLab"
       actions={
         <>
-          <FindPapersButton />
-          <ImportFromZoteroButton />
-          <UploadPdfsButton isPending={upload.isPending} onUpload={(files) => upload.mutate(files)} />
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost">Check an idea</Button>
+            </DialogTrigger>
+            <DialogContent className={cn(glass, 'bg-glass-strong ring-glass-border sm:max-w-2xl')}>
+              <DialogHeader>
+                <DialogTitle>Check an idea</DialogTitle>
+                <DialogDescription>Has this been done? Paste an idea or an abstract to find the closest papers in your library.</DialogDescription>
+              </DialogHeader>
+              <NoveltyPanel />
+            </DialogContent>
+          </Dialog>
+          <AddPapersMenu isPending={upload.isPending} onUpload={(files) => upload.mutate(files)} />
         </>
       }
       status={list && plural(list.length, 'paper')}
@@ -53,9 +62,6 @@ export function LibraryPage() {
         <FoundPdfsNotice />
 
         {upload.error && <ErrorAlert message={upload.error.message} />}
-
-        <Button variant="outline" className="self-start" aria-expanded={checking} onClick={() => setChecking((open) => !open)}>Has this been done?</Button>
-        {checking && <NoveltyPanel />}
 
         {list === undefined ? (
           papers.isError ? (
@@ -71,7 +77,7 @@ export function LibraryPage() {
               fallback={<FileText aria-hidden className="size-8 text-muted-foreground" />}
               className="h-48 w-64"
             />
-            <p className="text-muted-foreground">No papers yet. Upload a PDF, or add one by DOI.</p>
+            <p className="text-muted-foreground">No papers yet. Use Add papers to upload a PDF or find one by DOI.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-3">

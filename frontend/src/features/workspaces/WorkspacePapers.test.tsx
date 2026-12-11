@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import * as queries from '@/services/queries'
 import type { Paper } from '@/entities'
@@ -170,35 +169,19 @@ test('while loading it shows a skeleton, not the empty copy', () => {
   expect(screen.queryByText('No papers yet')).toBeNull()
 })
 
-test('an empty workspace says so and keeps the three add buttons', () => {
+test('an empty workspace says so and keeps the Add papers menu', () => {
   setup([], 'any', [])
   expect(screen.getByRole('heading', { name: 'No papers yet' })).toBeTruthy()
   expect(screen.getByText('Add them from your library, upload PDFs, or find one by DOI or title.')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Add from library' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Add papers' })).toBeTruthy()
 })
 
-test('"Find by DOI or title" on the Papers tab opens the find dialog', () => {
+test('Add papers offers the library first, and Find by DOI or title opens the find dialog', () => {
   setup([])
-  fireEvent.click(screen.getByRole('button', { name: 'Find by DOI or title' }))
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Add papers' }), { button: 0, ctrlKey: false })
+  expect(screen.getAllByRole('menuitem')[0]).toHaveTextContent('Add from library')
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Find by DOI or title/ }))
   expect(screen.getByRole('dialog', { name: 'Find papers' })).toBeTruthy()
-})
-
-test('the three ways in are named in words', () => {
-  setup([])
-  const ways = [
-    ['Add from library', 'Pick papers already in your library.'],
-    ['Upload PDFs', 'Add PDFs from your computer.'],
-    ['Find by DOI or title', 'Look a paper up by DOI, arXiv ID or title.'],
-  ]
-  for (const [name, tip] of ways) {
-    const button = screen.getByRole('button', { name })
-    act(() => button.focus())
-    const tooltip = screen.getByRole('tooltip')
-    expect(tooltip).toHaveTextContent(tip)
-    expect(button.getAttribute('aria-describedby')).toBe(screen.getByText(tip, { selector: '[data-slot=tooltip-content]' }).id)
-    act(() => button.blur())
-  }
-  expect(screen.queryByRole('button', { name: /Add papers|Find papers/ })).toBeNull()
 })
 
 test('a paper without a PDF is badged in its row, with no pages flying and no status chip while its abstract embeds', () => {
