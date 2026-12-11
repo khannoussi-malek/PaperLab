@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -226,14 +226,13 @@ test('the Deck view drops checkboxes and the selection bar; List brings them bac
   expect(screen.getByText('1 selected')).toBeInTheDocument()
 })
 
-test('the Triage view is offered beside List and Deck and opens the workspace desk', async () => {
+test('Sort papers, beside List and Deck, opens the workspace desk and gets focus back on leaving', async () => {
   setup([])
-  const group = screen.getByRole('group', { name: 'Show papers as' })
-  fireEvent.click(within(group).getByRole('button', { name: 'Triage' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Sort papers/ }))
   expect(screen.getByRole('group', { name: 'Triage' })).toBeInTheDocument()
   expect(screen.getByText(/Triage · this workspace · 3 left of 3/)).toBeInTheDocument()
   expect(sessionStorage.getItem('paperlab-triage-session:workspace:w1')).not.toBeNull()
   fireEvent.keyDown(screen.getByRole('group', { name: 'Triage' }), { key: 'Escape' })
   expect(screen.queryByRole('group', { name: 'Triage' })).toBeNull()
-  await waitFor(() => expect(within(group).getByRole('button', { name: 'Triage' })).toHaveFocus())
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Sort papers/ })).toHaveFocus())
 })

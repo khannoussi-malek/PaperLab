@@ -75,7 +75,7 @@ export function LibraryPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <ViewSwitch view={view} onChange={setView} />
+            <ViewSwitch view={view} onChange={setView} papers={list} />
             {view === 'list' && selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span role="status" className="text-sm">{selectedIds.length} selected</span>

@@ -89,7 +89,7 @@ export function WorkspacePapers({
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <TagFilterMenu {...filterProps} />
-              <ViewSwitch view={view} onChange={setView} />
+              <ViewSwitch view={view} onChange={setView} papers={all} />
             </div>
             {view === 'list' && selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
