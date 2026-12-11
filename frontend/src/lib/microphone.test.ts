@@ -155,3 +155,11 @@ it('a stream without an audio track frees the microphone and lets it go', async 
   expect(mocks.stopTrack).toHaveBeenCalled()
   await expect(start()).resolves.toBeDefined()
 })
+
+it('stopping an old microphone twice does not free the microphone a newer start holds', async () => {
+  const old = await start()
+  await old.stop()
+  await start()
+  await old.stop()
+  await expect(start()).rejects.toThrow(MICROPHONE_IN_USE)
+})

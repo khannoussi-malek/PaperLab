@@ -88,9 +88,12 @@ export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Mic
       onSpeechStart: handlers.onSpeechStart,
       onSpeechEnd: handlers.onSpeechEnd,
     })
+    let stopped = false
     return {
       echoCancelled: track.getSettings().echoCancellation !== false,
       stop: async () => {
+        if (stopped) return // a second stop of an old microphone must not free a newer one's hold
+        stopped = true
         unwatch()
         inUse = false // at once: a start right after a stop must not wait for the detector to wind down
         try {
