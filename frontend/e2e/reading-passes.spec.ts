@@ -1,19 +1,18 @@
-import { expect, openReader, test } from './fixtures'
+import { expect, openFold, openReader, openView, test } from './fixtures'
 
 // Parallel-safe (D51): each test uses its own fixture paper(s), never a shared one; nothing here touches a setting.
 
-test('sets a pass and a decision in the reader, and shows the chip after a reload', async ({ page, paperId, secondPaperId }) => {
+test('sets a pass and a decision in the Read tab, and shows the chip after a reload', async ({ page, paperId, secondPaperId }) => {
   await openReader(page, paperId)
-  const button = page.getByRole('button', { name: 'Reading' })
-
-  await button.click()
-  await page.getByRole('radio', { name: 'Pass 2' }).click()
-  await expect(page.getByRole('heading', { name: 'Pass 3 · 1–5 hours' })).toBeVisible()
-
-  await page.getByRole('radio', { name: 'Later' }).click()
-  await page.keyboard.press('Escape')
-  await expect(button).toBeFocused()
-  await expect(button).toHaveAccessibleName('Reading Pass 2 · Later')
+  await page.getByRole('button', { name: 'Reading: Not started' }).click()
+  const pass1 = page.getByRole('region', { name: 'Finish pass 1' })
+  await pass1.getByRole('button', { name: 'Mark pass 1 done' }).click()
+  await pass1.getByRole('button', { name: 'Later' }).click()
+  await expect(pass1.getByRole('button', { name: 'Later' })).toHaveAttribute('aria-pressed', 'true')
+  await openView(page, 'Second pass')
+  await page.getByRole('region', { name: 'Finish pass 2' }).getByRole('button', { name: 'Mark pass 2 done' }).click()
+  await expect(page.getByRole('button', { name: 'Reading: Pass 2 · Later' })).toBeVisible()
+  await expect(page.getByRole('tablist', { name: 'Passes' }).getByRole('tab', { name: 'Second pass, done' })).toBeVisible()
 
   await page.goto('/#/')
   await expect(page.locator(`li.paper-row[data-paper-id="${paperId}"] .reading-chip`)).toHaveText('Reading: Pass 2 · Later')
@@ -53,23 +52,20 @@ test('shows the pass on the graph panel', async ({ page, request, paperId }) => 
   await expect(page.locator(`.graph-paper[data-paper-id="${paperId}"]`)).toContainText('Pass 2')
 })
 
-test('sets a pass with the keyboard, and Open References shows the References tab', async ({ page, secondPaperId }) => {
+test('the chip opens Read from the keyboard, a pass is marked done, and Open References shows Related', async ({ page, secondPaperId }) => {
   await openReader(page, secondPaperId)
-  const button = page.getByRole('button', { name: 'Reading' })
-
-  await button.focus()
+  await page.getByRole('button', { name: 'Reading: Not started' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('radio', { name: 'None yet' })).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  // Space selects the now-focused radio directly, rather than relying on ArrowDown's own auto-select: a known
-  // upstream radix-ui RadioGroup timing bug (confirmed against 1.6.7, the latest stable) makes that unreliable.
-  await expect(page.getByRole('radio', { name: 'Pass 1' })).toBeFocused()
-  await page.keyboard.press('Space')
-  await expect(page.getByRole('radio', { name: 'Pass 1' })).toHaveAttribute('data-state', 'checked')
+  await expect(page.getByRole('tablist', { name: 'Passes' }).getByRole('tab', { name: 'First pass' })).toHaveAttribute('data-state', 'active')
 
-  await page.getByRole('button', { name: 'Open References' }).focus()
+  await page.getByRole('button', { name: 'Mark pass 1 done' }).focus()
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Reading: Pass 1' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Finish pass 1' }).getByRole('button', { name: 'Undo' })).toBeVisible()
 
-  await expect(page.getByRole('tab', { name: 'References' })).toHaveAttribute('aria-selected', 'true')
-  await expect(button).toHaveAccessibleName('Reading Pass 1')
+  const pass1 = page.getByRole('complementary', { name: 'First pass' })
+  await openFold(pass1)
+  await pass1.getByRole('button', { name: 'Open References' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#reader-panel-tabs').getByRole('tab', { name: 'Related' })).toHaveAttribute('aria-selected', 'true')
 })

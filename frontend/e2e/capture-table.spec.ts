@@ -20,7 +20,7 @@ test('drawing a box over a table previews its grid; fixing it and saving outline
   await expect(dialog).toBeHidden()
 
   await expect(page.locator('.pdf-page[data-page="1"] .table-region')).toHaveCount(1)
-  await expect(page.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#reader-panel-tabs').getByRole('button', { name: 'Data' })).toHaveAttribute('data-active', 'true')
   const card = page.locator('article.dataset-card', { hasText: 'Table 1: Results on the dev set.' })
   await expect(card).toContainText('p. 1 · 2 rows × 3 columns')
 

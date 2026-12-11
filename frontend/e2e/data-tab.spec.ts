@@ -1,4 +1,4 @@
-import { addTable, expect, openReader, test } from './fixtures'
+import { addTable, expect, openReader, test, openView } from './fixtures'
 
 // The fixture's page 2 starts below the fold at the reader's zoom, so being in view proves the reader scrolled there.
 
@@ -8,7 +8,7 @@ test("the Data tab lists a paper's tables, and Show in paper flashes the table o
   paperId,
 }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Data' }).click()
+  await openView(page, 'Data')
   await expect(page.getByText('No data from this paper yet.')).toBeVisible()
 
   const table = await addTable(request, paperId, 2, 'Table 1: Results on the dev set.', [
@@ -33,6 +33,6 @@ test('a region link opens the Data tab and flashes that place once, then leaves 
   const flash = page.locator('.pdf-page[data-page="2"] .chunk-flash')
   await expect(flash.first()).toBeInViewport()
   await expect(flash).toHaveCount(2)
-  await expect(page.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#reader-panel-tabs').getByRole('button', { name: 'Data' })).toHaveAttribute('data-active', 'true')
   await expect(page).toHaveURL(new RegExp(`#/papers/${paperId}\\?tab=data$`))
 })

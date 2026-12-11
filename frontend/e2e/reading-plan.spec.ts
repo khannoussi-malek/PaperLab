@@ -1,4 +1,4 @@
-import { expect, openReader, test } from './fixtures'
+import { expect, openReader, test, openView } from './fixtures'
 
 const QUESTION = 'What does the method assume about its inputs?'
 
@@ -7,7 +7,7 @@ const QUESTION = 'What does the method assume about its inputs?'
 // for this test and deleted after it, and its plan items go with it.
 test('background points to the paper’s own references; a look-up and a kept question show in the Quiz tab', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass', { fold: true })
   const panel = page.getByRole('complementary', { name: 'First pass' })
 
   // Pointers need the reference list: fetch it first, then list.
@@ -27,7 +27,7 @@ test('background points to the paper’s own references; a look-up and a kept qu
 
   await panel.getByRole('button', { name: `Keep: ${QUESTION}` }).click()
 
-  await page.getByRole('tab', { name: 'Quiz' }).click()
+  await openView(page, 'Second pass')
   const quiz = page.getByRole('complementary', { name: 'Quiz' })
   await expect(quiz.getByText('Your plan · 1 look-up · 1 question')).toBeVisible()
   await quiz.getByRole('button', { name: `Ask: ${QUESTION}` }).click()

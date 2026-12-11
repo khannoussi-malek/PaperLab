@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openReader, test } from './fixtures'
+import { expect, openReader, test, openView } from './fixtures'
 
 const rows = (page: Page) => page.getByRole('complementary', { name: 'First pass' }).locator('li[data-mark-id]')
 const CLAIM = 'one memory store holds recall steady on long texts'
@@ -9,7 +9,7 @@ const QUESTION = 'does this hold beyond the setting the paper tested?'
 // problem citing the inputs it was sent, plus a line with no citation, which the rules drop.
 test('draft open problems from a kept nugget: the input shows first, a kept one is a Future work note, and the handout holds both', async ({ page, request, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass')
   const firstPass = page.getByRole('complementary', { name: 'First pass' })
   await firstPass.getByRole('button', { name: 'Mark this paper' }).click()
   await expect(firstPass.getByRole('button', { name: 'Mark again' })).toBeEnabled({ timeout: 60_000 })
@@ -19,7 +19,7 @@ test('draft open problems from a kept nugget: the input shows first, a kept one 
     await expect(row.getByText('AI · kept by you')).toBeVisible()
   }
 
-  await page.getByRole('tab', { name: 'Third pass' }).click()
+  await openView(page, 'Third pass', { fold: true })
   const panel = page.getByRole('complementary', { name: 'Third pass' })
   await panel.getByRole('button', { name: 'Suggest nuggets' }).click()
   await panel.getByRole('button', { name: `Keep: ${CLAIM}` }).click({ timeout: 60_000 })
@@ -48,7 +48,7 @@ test('draft open problems from a kept nugget: the input shows first, a kept one 
   expect(handout).toContain(`## Open problems\n\n- ${QUESTION}`)
 
   await page.reload()
-  await page.getByRole('tab', { name: 'Third pass' }).click()
+  await openView(page, 'Third pass', { fold: true })
   await expect(panel.locator('li', { hasText: QUESTION }).getByText('Kept as a note')).toBeVisible()
   await page.getByRole('tab', { name: 'Notes' }).click()
   await expect(page.locator(`article.note[data-note-id="${problem!.id}"] .note-kind`)).toHaveText('Future work')

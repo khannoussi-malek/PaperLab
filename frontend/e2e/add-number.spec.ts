@@ -1,4 +1,4 @@
-import { expect, openReader, selectSubstring, TABLE_LINE, test } from './fixtures'
+import { expect, openReader, selectSubstring, TABLE_LINE, test, openView } from './fixtures'
 
 test('a selected number is saved with its error and unit, listed in the Data tab and underlined on the page', async ({
   page,
@@ -21,7 +21,7 @@ test('a selected number is saved with its error and unit, listed in the Data tab
   await dialog.getByRole('button', { name: 'Add number' }).click()
   await expect(dialog).toBeHidden()
 
-  await page.getByRole('tab', { name: 'Data' }).click()
+  await openView(page, 'Data')
   await expect(page.locator('article.dataset-card')).toContainText('1 number')
   await expect(page.locator('.pdf-page[data-page="1"] .number-mark')).toHaveCount(1)
 

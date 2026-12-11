@@ -1,4 +1,4 @@
-import { expect, openReader, test } from './fixtures'
+import { expect, openReader, test, openView } from './fixtures'
 
 const TEXT = 'both papers stand on the same ground'
 
@@ -16,7 +16,7 @@ test('compare two papers: a kept typed link shows both quotes, lists under Kept 
     expect((await request.put(`/api/workspaces/${workspaceId}/papers/${id}`)).status()).toBe(204)
   }
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Third pass' }).click()
+  await openView(page, 'Third pass', { fold: true })
   const panel = page.getByRole('complementary', { name: 'Third pass' })
   await panel.getByLabel('Compare with').selectOption(secondPaperId)
   await panel.getByRole('button', { name: 'Compare' }).click()

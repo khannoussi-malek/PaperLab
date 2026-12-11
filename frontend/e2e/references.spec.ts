@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator } from '@playwright/test'
-import { expect, openReader, removePaperAndNotes, test } from './fixtures'
+import { expect, openReader, removePaperAndNotes, test, openView } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // The API runs with DISCOVERY_PROVIDER=fake (backend/app/providers/discovery_fake.py): the `paperId` fixture paper
@@ -39,11 +39,11 @@ const rowOf = (scope: Locator, title: string) => scope.locator('.reference-row')
 
 test('auto-fetches references on open, switches Cited/Citing, and imports one with a free PDF', { tag }, async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'References' }).click()
+  await openView(page, 'Cited')
   await expect(page).toHaveURL(new RegExp(`#/papers/${paperId}\\?tab=references$`))
 
   // Opening the tab alone queues the fetch (D78): no button to click.
-  const panel = page.getByRole('complementary', { name: 'References' })
+  const panel = page.getByRole('complementary', { name: 'Related' })
   await expect(panel.getByText('Fetching references…')).toBeVisible()
 
   // Cited (the default direction): the three papers this paper cites.
@@ -70,9 +70,9 @@ test('auto-fetches references on open, switches Cited/Citing, and imports one wi
 
 test('shows why a refresh failed', { tag }, async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'References' }).click()
+  await openView(page, 'Cited')
 
-  const panel = page.getByRole('complementary', { name: 'References' })
+  const panel = page.getByRole('complementary', { name: 'Related' })
   await expect(panel.locator('.reference-row')).toHaveCount(3, { timeout: 30_000 })
 
   await page.route('**/api/papers/*/references/refresh', (route) =>
@@ -89,9 +89,9 @@ test('shows why the first fetch could not be queued, with Try again', { tag }, a
     route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Queuing the fetch failed for this test.' }) }),
   )
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'References' }).click()
+  await openView(page, 'Cited')
 
-  const panel = page.getByRole('complementary', { name: 'References' })
+  const panel = page.getByRole('complementary', { name: 'Related' })
   await expect(panel.getByText('Queuing the fetch failed for this test.')).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
   await page.unroute('**/api/papers/*/references/refresh')

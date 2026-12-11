@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openReader, test } from './fixtures'
+import { expect, openReader, test, openView } from './fixtures'
 
 const rows = (page: Page) => page.getByRole('complementary', { name: 'First pass' }).locator('li[data-mark-id]')
 
@@ -7,7 +7,7 @@ const rows = (page: Page) => page.getByRole('complementary', { name: 'First pass
 // Contributions [M1][M3], plus a Clarity line the rules drop.
 test('a five Cs draft from kept marks: a citation flashes its mark, kept lines save as an AI five Cs note', async ({ page, request, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'First pass' }).click()
+  await openView(page, 'First pass', { fold: true })
   const panel = page.getByRole('complementary', { name: 'First pass' })
   await panel.getByRole('button', { name: 'Mark this paper' }).click()
   await expect(panel.getByRole('button', { name: 'Mark again' })).toBeEnabled({ timeout: 60_000 })

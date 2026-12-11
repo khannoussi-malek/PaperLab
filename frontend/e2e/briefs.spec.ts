@@ -1,9 +1,9 @@
-import { expect, openReader, pickLens, test } from './fixtures'
+import { expect, openReader, pickLens, test, openSectionBriefs } from './fixtures'
 
 test('a Key ideas brief is AI, cites its passage, and goes out of date when a role changes', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Lens' }).click()
-  const panel = page.getByRole('complementary', { name: 'Lens' })
+  await openSectionBriefs(page)
+  const panel = page.getByRole('region', { name: 'Section by section' })
   const card = panel.locator('.brief-card')
 
   await pickLens(page, 'Key ideas')

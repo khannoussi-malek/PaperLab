@@ -10,8 +10,7 @@ import {
   removePaperAndNotes,
   selectAllOf,
   test,
-  uploadAndWaitUntilReady,
-} from './fixtures'
+  uploadAndWaitUntilReady, openView } from './fixtures'
 
 // citation-paper.pdf (fixtures/make_citation_paper.py): page 2 has "Figure 1: A figure caption." at (316, 400).
 const CITATION_FILE = fileURLToPath(new URL('./fixtures/citation-paper.pdf', import.meta.url))
@@ -198,12 +197,13 @@ test('an AI note cannot be checked, even after it is given a checkable kind', as
   await expect(page.getByRole('tooltip').first()).toContainText('Only text you wrote can be checked. This note came from AI.')
 })
 
-test('the Reading control shows pass 1’s test, opens the composer, and reports the check', async ({ page, request, paperId, llmName }) => {
+test('First pass ends with its self check: it opens the composer, and reports the check', async ({ page, request, paperId, llmName }) => {
   await useLocalModel(page, request, llmName)
   await openReader(page, paperId)
-  await page.getByRole('button', { name: 'Reading' }).click()
-  await expect(page.getByText('Your five Cs: not written yet')).toBeVisible()
-  await page.getByRole('button', { name: 'Write it' }).click()
+  await page.getByRole('button', { name: 'Reading: Not started' }).click()
+  const pass1 = page.getByRole('region', { name: 'Finish pass 1' })
+  await expect(pass1.getByText('Your five Cs: not written yet')).toBeVisible()
+  await pass1.getByRole('button', { name: 'Write it' }).click()
 
   const body = page.getByRole('textbox', { name: 'New note' })
   const headings = (await body.inputValue()).split('\n')
@@ -216,8 +216,8 @@ test('the Reading control shows pass 1’s test, opens the composer, and reports
   await expect(card.locator('.check-line').first()).toBeVisible()
   await expect(card.getByRole('button', { name: 'Check again' })).toBeEnabled()
 
-  await page.getByRole('button', { name: 'Reading' }).click()
-  await expect(page.getByText(/Your five Cs: checked .*: 1 missing, 1 unsupported/)).toBeVisible()
+  await openView(page, 'First pass')
+  await expect(pass1.getByText(/Your five Cs: checked .*: 1 missing, 1 unsupported/)).toBeVisible()
 })
 
 test('a cloud model asks first: the dialog names the host, Cancel sends nothing, Send shows the lines', async ({ page, paperId, llmConnection }) => {

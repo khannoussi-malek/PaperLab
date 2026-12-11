@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { expect, openReader, removePaperAndNotes, test } from './fixtures'
+import { expect, openReader, removePaperAndNotes, test, openView } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // The API runs with DISCOVERY_PROVIDER=fake (backend/app/providers/discovery_fake.py): with every source but OpenAlex
@@ -149,8 +149,8 @@ test('the Similar tab asks for suggestions only once opened, and adds one', { ta
   await openReader(page, paperId)
   expect(asked).toEqual([])
 
-  await page.getByRole('tab', { name: 'Similar' }).click()
-  const panel = page.getByRole('complementary', { name: 'Similar papers' })
+  await openView(page, 'Similar')
+  const panel = page.getByRole('region', { name: 'Similar papers' })
   await expect(panel.locator('.candidate-row')).toHaveCount(3)
   expect(asked).toHaveLength(1)
   await expect(page).toHaveURL(new RegExp(`#/papers/${paperId}\\?tab=similar$`))

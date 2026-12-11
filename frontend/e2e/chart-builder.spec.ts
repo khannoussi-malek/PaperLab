@@ -1,4 +1,4 @@
-import { addChart, addNote, addOwnData, addTable, barSpec, expect, openReader, test } from './fixtures'
+import { addChart, addNote, addOwnData, addTable, barSpec, expect, openReader, test, openView } from './fixtures'
 
 test('a bar chart built from a paper table and your own data previews both series and saves', async ({ page, request, paperId, dataName }) => {
   const table = await addTable(request, paperId, 1, `${dataName} table`, [
@@ -56,7 +56,7 @@ test("Quick chart from the Data tab charts every number column, and too many ser
     ['BERT-L', '90.9', '91.8'],
   ])
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Data' }).click()
+  await openView(page, 'Data')
   await page.locator('article.dataset-card').getByRole('link', { name: 'Quick chart' }).click()
   await expect(page).toHaveURL(/#\/charts\/new\?dataset=/)
   await expect(page.locator('.series-card')).toHaveCount(2)

@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator } from '@playwright/test'
-import { expect, openReader, removePaperAndNotes, test } from './fixtures'
+import { expect, openReader, removePaperAndNotes, test, openView } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 const FREE = 'PaperLab Find Papers Fixture'
@@ -52,8 +52,8 @@ test('marks To read in a tab, keeps it through a Refresh, and lists it on the pa
   }
 
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'References' }).click()
-  const firstTab = page.getByRole('complementary', { name: 'References' })
+  await openView(page, 'Cited')
+  const firstTab = page.getByRole('complementary', { name: 'Related' })
   await expect(firstTab.locator('.reference-row')).toHaveCount(3, { timeout: 30_000 })
   // A killed earlier run's fakes could already be queued; start clean.
   for (const title of [FREE, LANDING, CLOSED]) {
@@ -62,13 +62,13 @@ test('marks To read in a tab, keeps it through a Refresh, and lists it on the pa
   }
 
   await openReader(page, secondPaperId)
-  await page.getByRole('tab', { name: 'References' }).click()
-  const secondTab = page.getByRole('complementary', { name: 'References' })
+  await openView(page, 'Cited')
+  const secondTab = page.getByRole('complementary', { name: 'Related' })
   await expect(secondTab.locator('.reference-row')).toHaveCount(3, { timeout: 30_000 })
 
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'References' }).click()
-  const panel = page.getByRole('complementary', { name: 'References' })
+  await openView(page, 'Cited')
+  const panel = page.getByRole('complementary', { name: 'Related' })
   await expect(panel.locator('.reference-row')).toHaveCount(3)
   await rowOf(panel, CLOSED).getByRole('button', { name: /^To read:/ }).click()
   await expect(rowOf(panel, CLOSED).getByRole('button', { name: /^To read:/ })).toHaveAttribute('aria-pressed', 'true')

@@ -278,9 +278,40 @@ export async function openReader(page: Page, paperId: string, firstLine = FIRST_
   return line
 }
 
+export type ReaderView = 'First pass' | 'Second pass' | 'Third pass' | 'Cited' | 'Citing' | 'Similar' | 'Data' | 'Evidence'
+
+/** Shows one view of the reader's side panel: a pass under Read, a list under Related, or Data / Evidence under More. */
+export async function openView(page: Page, view: ReaderView, { fold = false }: { fold?: boolean } = {}) {
+  const tabs = page.locator('#reader-panel-tabs')
+  if (view === 'Data' || view === 'Evidence') {
+    await tabs.getByRole('button', { name: /^(More|Data|Evidence)$/ }).click()
+    await page.getByRole('menuitem', { name: view }).click()
+    return
+  }
+  const pass = view.endsWith('pass')
+  await tabs.getByRole('tab', { name: pass ? 'Read' : 'Related', exact: true }).click()
+  const inner = pass ? page.getByRole('tablist', { name: 'Passes' }) : page.getByRole('complementary', { name: 'Related' })
+  await inner.getByRole('tab', { name: view }).click()
+  // A pass's extras sit in its closed "More for this pass" fold.
+  if (pass && fold) await openFold(page.getByRole('complementary', { name: view === 'Second pass' ? 'Quiz' : view }))
+}
+
+/** Opens a closed fold ("More for this pass", "History") inside `scope`. */
+export async function openFold(scope: Locator, label = 'More for this pass') {
+  const summary = scope.locator('summary', { hasText: label })
+  if (!(await summary.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await summary.click()
+}
+
+/** The section briefs, now under First pass's fold. */
+export async function openSectionBriefs(page: Page): Promise<Locator> {
+  await openView(page, 'First pass')
+  await openFold(page.getByRole('complementary', { name: 'First pass' }))
+  return page.getByRole('region', { name: 'Section by section' })
+}
+
 /** Picks a reading lens in the reader's toolbar. */
 export async function pickLens(page: Page, label: string) {
-  await page.getByRole('combobox', { name: 'Lens' }).click()
+  await page.getByRole('combobox', { name: 'Show sections' }).click()
   await page.getByRole('option', { name: label }).click()
 }
 

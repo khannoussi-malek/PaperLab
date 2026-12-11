@@ -1,4 +1,4 @@
-import { addChart, addTable, barSpec, expect, openReader, test } from './fixtures'
+import { addChart, addTable, barSpec, expect, openReader, test, openView } from './fixtures'
 
 test('fixing a cell marks it edited, and charts show the fixed value', async ({ page, request, paperId, dataName }) => {
   const table = await addTable(request, paperId, 1, `${dataName} table`, [
@@ -9,7 +9,7 @@ test('fixing a cell marks it edited, and charts show the fixed value', async ({ 
   const chart = await addChart(request, `${dataName} chart`, barSpec(table, 'System', ['F1']))
 
   await openReader(page, paperId)
-  await page.getByRole('tab', { name: 'Data' }).click()
+  await openView(page, 'Data')
   await page.locator(`article.dataset-card[data-dataset-id="${table.id}"]`).getByRole('link', { name: 'Open' }).click()
   await expect(page.getByRole('heading', { name: `${dataName} table` })).toBeVisible()
 
