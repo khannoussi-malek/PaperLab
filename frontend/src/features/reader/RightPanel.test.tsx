@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { ReaderTab } from '@/router/route'
 import { RightPanel } from './RightPanel'
@@ -24,7 +24,10 @@ function renderPanel(tab: ReaderTab, onTabChange = vi.fn(), readDefault: ReaderT
 it('shows five top choices: Notes, Chat, Read, Related and a More menu', () => {
   renderPanel('notes')
   expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Notes', 'Chat', 'Read', 'Related'])
-  expect(screen.getByRole('button', { name: 'More' })).toBeTruthy()
+  // More is a menu button beside the tab row, not inside it: a tablist holds only tabs.
+  const tablist = screen.getByRole('tablist')
+  expect(within(tablist).queryByRole('button')).toBeNull()
+  expect(tablist.parentElement!.contains(screen.getByRole('button', { name: 'More' }))).toBe(true)
 })
 
 it('a pass is shown under Read, and a Similar link under Related', () => {

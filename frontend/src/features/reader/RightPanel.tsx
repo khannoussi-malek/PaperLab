@@ -67,11 +67,14 @@ export function RightPanel({ tab, onTabChange, readDefault, width, onWidthChange
       className={cn('reader-panel relative min-h-0 gap-0 border-l border-glass-border', glass)}
     >
       <PanelResizeHandle limits={READER_PANEL} width={width} onWidthChange={onWidthChange} />
-      <TabsList id="reader-panel-tabs" className="mx-4 mt-3 w-auto justify-start">
-        <TabsTrigger value="notes">Notes</TabsTrigger>
-        <TabsTrigger value="chat">Chat</TabsTrigger>
-        <TabsTrigger value="read">Read</TabsTrigger>
-        <TabsTrigger value="related">Related</TabsTrigger>
+      {/* One pill holds the tabs and, beside them, the More menu: a tablist holds only tabs, so More sits outside it. */}
+      <div id="reader-panel-tabs" className="mx-4 mt-3 flex h-8 w-fit items-center rounded-lg bg-muted p-[3px] text-muted-foreground">
+        <TabsList className="h-full bg-transparent p-0">
+          <TabsTrigger value="notes">Notes</TabsTrigger>
+          <TabsTrigger value="chat">Chat</TabsTrigger>
+          <TabsTrigger value="read">Read</TabsTrigger>
+          <TabsTrigger value="related">Related</TabsTrigger>
+        </TabsList>
         <DropdownMenu>
           <DropdownMenuTrigger
             data-active={more ? 'true' : undefined}
@@ -92,7 +95,7 @@ export function RightPanel({ tab, onTabChange, readDefault, width, onWidthChange
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      </TabsList>
+      </div>
       <TabsContent value="notes" forceMount className={panel}>
         {notes}
       </TabsContent>
