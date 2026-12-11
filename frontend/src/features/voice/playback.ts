@@ -1,4 +1,4 @@
-import { PLAY_LEAD_S } from './constants'
+import { PLAY_LEAD_S } from '@/lib/voiceConstants'
 
 export type Playback = {
   /** Queues a chunk after the ones before it; `onFirst` gets the `performance.now()` time it will be heard. */

@@ -4359,6 +4359,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voice/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description Dictation: one phrase of 16 kHz mono float32 samples, as the socket takes them, to its words. Nothing is kept,
+         *     and the words come from the voice program on this machine. The cap holds while the body is read.
+         */
+        post: operations["transcribe_api_voice_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/voice/latency": {
         parameters: {
             query?: never;
@@ -10117,6 +10138,11 @@ export interface components {
         };
         /** TokenEvent */
         TokenEvent: {
+            /** Text */
+            text: string;
+        };
+        /** Transcript */
+        Transcript: {
             /** Text */
             text: string;
         };
@@ -19279,6 +19305,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceStatus"];
+                };
+            };
+        };
+    };
+    transcribe_api_voice_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcript"];
                 };
             };
         };

@@ -1,8 +1,26 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, expect, test, vi } from 'vitest'
+import { api } from '@/services/api'
+import type { MicrophoneHandlers } from '@/lib/microphone'
 import { KIND_HINT, TEMPLATE } from './noteKinds'
 import { NoteComposer, PlainNoteComposer } from './NoteComposer'
+
+const mic = vi.hoisted(() => ({ handlers: null as MicrophoneHandlers | null, stop: vi.fn(async () => {}) }))
+vi.mock('@/lib/microphone', async (original) => ({
+  ...(await original<typeof import('@/lib/microphone')>()),
+  startMicrophone: async (h: MicrophoneHandlers) => {
+    mic.handlers = h
+    return { stop: mic.stop, echoCancelled: true }
+  },
+}))
+
+// The Dictate button reads the voice program's status; here it is ready.
+vi.mock('@/services/queries', async (original) => ({
+  ...(await original<typeof import('@/services/queries')>()),
+  useVoiceStatus: () => ({ data: { ready: true, stage: 'ready', detail: null }, isError: false }),
+}))
+
 
 beforeAll(() => {
   Object.assign(Element.prototype, {
@@ -104,4 +122,40 @@ test('an untouched template cannot be saved, and the box takes focus when it has
   expect(screen.getByRole('textbox')).toHaveFocus()
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', ctrlKey: true })
   expect(onSave).not.toHaveBeenCalled()
+})
+
+test('dictated words join what was typed, count as typed, and saving turns the microphone off', async () => {
+  vi.spyOn(api, 'transcribe').mockResolvedValue({ text: 'small models suffice.' })
+  const onSave = vi.fn(async () => true)
+  render(<PlainNoteComposer onSave={onSave} />)
+  const box = screen.getByRole('textbox', { name: 'New note' })
+  fireEvent.change(box, { target: { value: 'Claim:' } })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Dictate' }))
+  expect(await screen.findByRole('button', { name: 'Stop dictating' })).toHaveAttribute('aria-pressed', 'true')
+  mic.handlers!.onSpeechEnd(new Float32Array(4))
+
+  await waitFor(() => expect(box).toHaveValue('Claim: small models suffice.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith('Claim: small models suffice.', null))
+  expect(mic.stop).toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a selection note can be dictated too', async () => {
+  vi.spyOn(api, 'transcribe').mockResolvedValue({ text: 'Spoken.' })
+  render(
+    <NoteComposer
+      draft={{ page: 1, rects: [], quotedText: 'Sleep helps memory' }}
+      color="#fde047"
+      onColorChange={vi.fn()}
+      onSave={vi.fn(async () => true)}
+      onCancel={vi.fn()}
+      onAddNumber={vi.fn()}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Dictate' }))
+  await screen.findByRole('button', { name: 'Stop dictating' })
+  mic.handlers!.onSpeechEnd(new Float32Array(4))
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('Spoken.'))
 })

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useVoiceLatency, useVoiceStatus } from '@/services/queries'
 import type { VoiceLatencyGroup, VoicePercentiles, VoiceStatus } from '@/entities'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { INTERRUPT_SUSTAIN_MS } from '../voice/constants'
+import { INTERRUPT_SUSTAIN_MS } from '@/lib/voiceConstants'
 import { useVoiceBridge } from './desktop'
 import { VoiceSwitch } from './VoiceSwitch'
 

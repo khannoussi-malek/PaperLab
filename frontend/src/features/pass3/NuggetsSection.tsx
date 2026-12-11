@@ -12,11 +12,13 @@ type Props = {
   paper: Paper | undefined
   /** Jumps to a cited mark in the PDF. */
   onJump: (mark: PaperMark) => void
+  /** Opens a note of kind Nugget, to type or dictate. */
+  onWrite: () => void
 }
 
 const MIN_KEPT = 3
 const TYPE_WORD: Record<NuggetLine['type'], string> = { claim: 'Claim', method: 'Method', idea: 'Idea' }
-const HELP = 'A claim, method or idea from this paper, in your own words. Write one as a note of kind Nugget, or keep a suggestion.'
+const HELP = 'A claim, method or idea from this paper, in your own words. Write one, by typing or saying it, or keep a suggestion.'
 const TOO_FEW = 'Keep at least 3 marks in First pass to suggest nuggets.'
 const STALE_LINE = 'Some marks this draft rests on have changed. Suggest again.'
 const NOTHING_LEFT = 'No new nuggets in this draft. Keep more marks, or suggest again.'
@@ -24,7 +26,7 @@ const KEEP_FAILED = "The nugget couldn't be kept. Try again."
 const DROP_FAILED = "The nugget couldn't be dropped. Try again."
 
 /** "Nuggets": AI suggestions from the reader's kept marks, each kept or dropped on its own after its quote is read. */
-export function NuggetsSection({ paperId, paper, onJump }: Props) {
+export function NuggetsSection({ paperId, paper, onJump, onWrite }: Props) {
   const marks = usePaperMarks(paperId)
   const draft = useNuggets(paperId)
   const keep = useKeepNugget(paperId)
@@ -57,9 +59,12 @@ export function NuggetsSection({ paperId, paper, onJump }: Props) {
     <section aria-labelledby="nuggets-heading" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <h3 id="nuggets-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Nuggets</h3>
-        <Button size="sm" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
-          {current ? 'Suggest again' : 'Suggest nuggets'}
-        </Button>
+        <div className="flex gap-1">
+          <Button size="sm" variant="outline" onClick={onWrite}>Write a nugget</Button>
+          <Button size="sm" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
+            {current ? 'Suggest again' : 'Suggest nuggets'}
+          </Button>
+        </div>
       </div>
       <p className="text-sm text-muted-foreground">{HELP}</p>
       {marks.data && kept.length < MIN_KEPT && <p className="text-sm text-muted-foreground">{TOO_FEW}</p>}

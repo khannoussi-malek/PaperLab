@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { NoteKind } from '@/entities'
 import { glass } from '@/components/glass'
 import { fadeIn } from '@/components/motion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -68,6 +69,12 @@ export function ReaderPage({ paperId, tab, target }: Props) {
     movedToNotes, setMovedToNotes, blockedByTypedNote, saveDraft, savePaperNote, newPaperNote, paperNoteDirty,
     highlightDraft, updateNoteBody, recolorNote, deleteNote, focusComposer, addNumberFromDraft,
   } = useNoteComposer({ paperId, noPdf, attempt, setError })
+  /** A whole-paper note of this kind, on the Notes tab: the toolbar's Write it and Third pass's Write a nugget. */
+  function writeNote(kind: NoteKind) {
+    setDraft(null)
+    setWholePaperDraft({ kind })
+    showTab('notes')
+  }
   const captureDrag = useCaptureDrag(scale, (page, region) => {
     if (blockedByTypedNote()) return
     setWholePaperDraft(null)
@@ -134,11 +141,7 @@ export function ReaderPage({ paperId, tab, target }: Props) {
           drawingFigure={captureDrag.drawingFigure}
           onDrawingFigureChange={captureDrag.setDrawingFigure}
           onOpenReferences={() => showTab('references')}
-          onWriteNote={(kind) => {
-            setDraft(null)
-            setWholePaperDraft({ kind })
-            showTab('notes')
-          }}
+          onWriteNote={writeNote}
           onOpenNote={(id) => focusNote({ id })}
           tags={paper.data && <PaperTagChips paperId={paper.data.id} />}
           lensControl={<LensPicker reader={lensReader} />}
@@ -230,6 +233,7 @@ export function ReaderPage({ paperId, tab, target }: Props) {
         movedToNotes={movedToNotes}
         onMovedToNotesChange={setMovedToNotes}
         onNewPaperNote={newPaperNote}
+        onWriteNote={writeNote}
         onCancelPaperNote={() => setWholePaperDraft(null)}
         onPaperNoteDirty={paperNoteDirty}
         onSavePaperNote={savePaperNote}

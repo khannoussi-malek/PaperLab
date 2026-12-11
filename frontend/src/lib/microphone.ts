@@ -6,7 +6,7 @@ import {
   SPEECH_THRESHOLD,
   VAD_MODEL,
   VOICE_ASSETS,
-} from './constants'
+} from './voiceConstants'
 
 export type MicrophoneHandlers = {
   /** Every 32 ms frame's chance of being speech, 0 to 1. */
@@ -30,6 +30,10 @@ export type Microphone = {
 /** A reason in words, for the reader. */
 export class MicrophoneError extends Error {}
 
+export const MICROPHONE_IN_USE = 'The microphone is already on in PaperLab. Turn it off first.'
+// One microphone user at a time: voice chat and dictation would otherwise both hear, and answer, the same words.
+let inUse = false
+
 function describe(error: unknown): string {
   const name = error instanceof DOMException ? error.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') {
@@ -45,12 +49,15 @@ function describe(error: unknown): string {
  * here, on first use, so the app's first load doesn't carry it. Rejects with a MicrophoneError.
  */
 export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Microphone> {
+  if (inUse) throw new MicrophoneError(MICROPHONE_IN_USE)
+  inUse = true
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     })
   } catch (error) {
+    inUse = false
     throw new MicrophoneError(describe(error))
   }
   const track = stream.getAudioTracks()[0]
@@ -60,9 +67,9 @@ export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Mic
     ['mute', handlers.onMuted],
     ['unmute', handlers.onUnmuted],
   ] as const
-  for (const [event, listener] of watched) track.addEventListener(event, listener)
-  const unwatch = () => watched.forEach(([event, listener]) => track.removeEventListener(event, listener))
+  const unwatch = () => watched.forEach(([event, listener]) => track?.removeEventListener(event, listener))
   try {
+    for (const [event, listener] of watched) track.addEventListener(event, listener) // no audio track: lands in catch
     const { MicVAD } = await import('@ricky0123/vad-web')
     const vad = await MicVAD.new({
       model: VAD_MODEL,
@@ -81,10 +88,14 @@ export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Mic
       onSpeechStart: handlers.onSpeechStart,
       onSpeechEnd: handlers.onSpeechEnd,
     })
+    let stopped = false
     return {
       echoCancelled: track.getSettings().echoCancellation !== false,
       stop: async () => {
+        if (stopped) return // a second stop of an old microphone must not free a newer one's hold
+        stopped = true
         unwatch()
+        inUse = false // at once: a start right after a stop must not wait for the detector to wind down
         try {
           await vad.destroy()
         } finally {
@@ -96,6 +107,7 @@ export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Mic
     console.warn('the speech detector did not start', error)
     unwatch()
     release()
+    inUse = false
     throw new MicrophoneError(describe(null))
   }
 }

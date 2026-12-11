@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@ricky0123/vad-web', () => ({ MicVAD: { new: mocks.create } }))
 
-import { startMicrophone } from './microphone'
+import { MICROPHONE_IN_USE, startMicrophone, type Microphone } from './microphone'
 
 const track = Object.assign(new EventTarget(), { stop: mocks.stopTrack, getSettings: () => mocks.settings })
 const stream = { getAudioTracks: () => [track], getTracks: () => [track] }
@@ -22,7 +22,17 @@ const handlers = () => ({
   onMuted: vi.fn(),
   onUnmuted: vi.fn(),
 })
-const start = (h = handlers()) => startMicrophone(h)
+// Every microphone a test opens is closed after it, so the next test may open one.
+let opened: Microphone[] = []
+const start = async (h = handlers()) => {
+  const mic = await startMicrophone(h)
+  opened.push(mic)
+  return mic
+}
+afterEach(async () => {
+  await Promise.allSettled(opened.map((mic) => mic.stop()))
+  opened = []
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -64,7 +74,9 @@ it('hands the detector’s events to the page', async () => {
 })
 
 it('reports whether the browser really cancels echo', async () => {
-  expect((await start()).echoCancelled).toBe(true)
+  const first = await start()
+  expect(first.echoCancelled).toBe(true)
+  await first.stop()
   mocks.settings = { echoCancellation: false }
   expect((await start()).echoCancelled).toBe(false)
 })
@@ -99,7 +111,7 @@ it('stop releases the track even when the detector will not destroy', async () =
 
 it('tells the page when the track ends, mutes or unmutes, until stopped', async () => {
   const h = handlers()
-  const mic = await startMicrophone(h)
+  const mic = await start(h)
   track.dispatchEvent(new Event('mute'))
   track.dispatchEvent(new Event('unmute'))
   track.dispatchEvent(new Event('ended'))
@@ -109,4 +121,45 @@ it('tells the page when the track ends, mutes or unmutes, until stopped', async 
   await mic.stop()
   track.dispatchEvent(new Event('mute'))
   expect(h.onMuted).toHaveBeenCalledOnce() // listeners are gone
+})
+
+it('refuses a second microphone while one is open, and opens again once it is stopped', async () => {
+  const mic = await start()
+  await expect(start()).rejects.toThrow(MICROPHONE_IN_USE)
+  expect(mocks.getUserMedia).toHaveBeenCalledOnce()
+  await mic.stop()
+  await expect(start()).resolves.toBeDefined()
+})
+
+it('frees the microphone for the next start when a start fails', async () => {
+  mocks.getUserMedia.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'))
+  await expect(start()).rejects.toThrow('Microphone access was refused.')
+  mocks.create.mockRejectedValueOnce(new Error('missing model'))
+  await expect(start()).rejects.toThrow('The microphone could not be started.')
+  await expect(start()).resolves.toBeDefined()
+})
+
+it('a start right after a stop is not refused while the detector is still winding down', async () => {
+  let finish: () => void = () => {}
+  mocks.destroy.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+  const mic = await start()
+  const stopping = mic.stop() // not awaited, as the hooks do
+  await expect(start()).resolves.toBeDefined()
+  finish()
+  await stopping
+})
+
+it('a stream without an audio track frees the microphone and lets it go', async () => {
+  mocks.getUserMedia.mockResolvedValueOnce({ getAudioTracks: () => [], getTracks: () => [track] })
+  await expect(start()).rejects.toThrow('The microphone could not be started.')
+  expect(mocks.stopTrack).toHaveBeenCalled()
+  await expect(start()).resolves.toBeDefined()
+})
+
+it('stopping an old microphone twice does not free the microphone a newer start holds', async () => {
+  const old = await start()
+  await old.stop()
+  await start()
+  await old.stop()
+  await expect(start()).rejects.toThrow(MICROPHONE_IN_USE)
 })

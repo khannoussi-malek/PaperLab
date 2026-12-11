@@ -6,6 +6,13 @@ import { NoteCard } from './NoteCard'
 import { TEMPLATE } from './noteKinds'
 import { NotesPanel } from './NotesPanel'
 
+// The Dictate button reads the voice program's status; here it is ready.
+vi.mock('@/services/queries', async (original) => ({
+  ...(await original<typeof import('@/services/queries')>()),
+  useVoiceStatus: () => ({ data: { ready: true, stage: 'ready', detail: null }, isError: false }),
+}))
+
+
 vi.mock('./SuggestedNotes', () => ({ SuggestedNotes: () => null }))
 vi.mock('../checks/NoteCheck', () => ({ NoteCheck: ({ note }: { note: { id: string } }) => <div>check-slot-{note.id}</div> }))
 
