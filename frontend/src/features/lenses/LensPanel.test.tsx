@@ -26,7 +26,7 @@ function panel(hasPdf: boolean, jumpToChunk = vi.fn()) {
 describe('LensPanel', () => {
   it('without a PDF says only that lenses need one', () => {
     panel(false)
-    expect(screen.getByRole('complementary', { name: 'Lens' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Section by section' })).toHaveTextContent(
       "Lenses read a paper's sections. Attach its PDF to use them.",
     )
     expect(screen.queryByRole('list', { name: 'Sections' })).toBeNull()
@@ -45,13 +45,13 @@ describe('LensPanel states', () => {
   it('keeps the Lens region while the sections load', () => {
     const reader = { lens: null, sections: [], sectionsQuery: { error: null } } as unknown as LensReader
     render(<QueryClientProvider client={new QueryClient()}><LensPanel paperId="p1" reader={reader} hasPdf /></QueryClientProvider>)
-    expect(screen.getByRole('complementary', { name: 'Lens' })).toHaveTextContent('Reading the sections')
+    expect(screen.getByRole('region', { name: 'Section by section' })).toHaveTextContent('Reading the sections')
   })
 
   it('keeps the Lens region when the sections fail to load', () => {
     const reader = { lens: null, sections: [], sectionsQuery: { error: new Error('boom'), refetch: vi.fn() } } as unknown as LensReader
     render(<QueryClientProvider client={new QueryClient()}><LensPanel paperId="p1" reader={reader} hasPdf /></QueryClientProvider>)
-    expect(screen.getByRole('complementary', { name: 'Lens' })).toHaveTextContent('boom')
+    expect(screen.getByRole('region', { name: 'Section by section' })).toHaveTextContent('boom')
   })
 })
 

@@ -5,6 +5,7 @@ import { fadeIn } from '@/components/motion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { copyText } from '@/lib/clipboard'
 import { readerHref, type ReaderTab, type ReaderTarget } from '@/router/route'
+import { nextStep } from '@/entities/passes'
 import { cn } from '@/lib/utils'
 import { AddNumberDialog } from '@/features/datasets/AddNumberDialog'
 import { CaptureTableDialog } from '@/features/datasets/CaptureTableDialog'
@@ -140,9 +141,7 @@ export function ReaderPage({ paperId, tab, target }: Props) {
           onCaptureChange={captureDrag.setCapturing}
           drawingFigure={captureDrag.drawingFigure}
           onDrawingFigureChange={captureDrag.setDrawingFigure}
-          onOpenReferences={() => showTab('references')}
-          onWriteNote={writeNote}
-          onOpenNote={(id) => focusNote({ id })}
+          onOpenReading={() => showTab(nextStep(paper.data?.reading_pass ?? 0))}
           tags={paper.data && <PaperTagChips paperId={paper.data.id} />}
           lensControl={<LensPicker reader={lensReader} />}
         />

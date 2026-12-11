@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
-import type { NoteKind, Paper } from '@/entities'
+import type { Paper } from '@/entities'
 import { Frame, Table2, ZoomIn, ZoomOut } from 'lucide-react'
 import { glass } from '@/components/glass'
 import { ModeToggle } from '@/components/mode-toggle'
 import { delayedIn } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { ReadingControl } from '@/features/triage/ReadingControl'
+import { ReadingChip } from '@/features/triage/ReadingChip'
 import { PaperDetailsDialog } from './PaperDetailsDialog'
 import { SourceBadges } from './SourceBadges'
 import { ZOOM_STEPS } from './zoom'
@@ -21,16 +21,15 @@ type Props = {
   /** Whether dragging on the pages draws a box on a figure to note. */
   drawingFigure?: boolean
   onDrawingFigureChange?: (on: boolean) => void
-  onOpenReferences: () => void
-  onWriteNote?: (kind: NoteKind) => void
-  onOpenNote?: (noteId: string) => void
+  /** Opens the Read tab on the reader's next pass (the reading chip). */
+  onOpenReading: () => void
   /** The paper's tag chips; the page supplies them so the toolbar stays free of data hooks. */
   tags?: React.ReactNode
-  /** The reading lens picker and its steps (M16), after Reading and before Capture table; shown only with a PDF. */
+  /** The reading lens picker and its steps (M16), after the reading chip and before Capture table; shown only with a PDF. */
   lensControl?: ReactNode
 }
 
-export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCaptureChange, drawingFigure = false, onDrawingFigureChange, onOpenReferences, onWriteNote, onOpenNote, tags, lensControl }: Props) {
+export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCaptureChange, drawingFigure = false, onDrawingFigureChange, onOpenReading, tags, lensControl }: Props) {
   const title = paper?.title
   // A paper saved without its PDF has no pages to zoom or capture from; while it loads, the controls show as usual.
   const pages = paper?.has_pdf !== false
@@ -48,7 +47,7 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
           <SourceBadges paper={paper} />
         </div>
       )}
-      {paper && <ReadingControl paper={paper} onOpenReferences={onOpenReferences} onWriteNote={onWriteNote} onOpenNote={onOpenNote} />}
+      {paper && <ReadingChip paper={paper} onOpen={onOpenReading} />}
       {pages && lensControl}
       {pages && (
         <Button
@@ -64,7 +63,7 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
       )}
       {pages && onDrawingFigureChange && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           aria-pressed={drawingFigure}
           className="aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"

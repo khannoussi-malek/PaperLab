@@ -55,7 +55,8 @@ vi.mock('@/services/queries/lenses', () => ({
 }))
 vi.mock('@/features/lenses/LensPanel', () => ({ LensPanel: () => null }))
 vi.mock('@/features/quiz/QuizPanel', () => ({ QuizPanel: () => null }))
-vi.mock('@/features/pass1/FirstPassPanel', () => ({ FirstPassPanel: () => null }))
+// Renders only its footer: the pass's self check, where Write it lives.
+vi.mock('@/features/pass1/FirstPassPanel', () => ({ FirstPassPanel: ({ footer }: { footer?: React.ReactNode }) => footer ?? null }))
 vi.mock('@/features/pass3/ThirdPassPanel', () => ({ ThirdPassPanel: () => null }))
 vi.mock('@/services/queries/marks', () => ({ usePaperMarks: () => ({ data: undefined }) }))
 vi.mock('@/features/discovery/SimilarTab', () => ({ SimilarTab: () => null }))
@@ -64,8 +65,9 @@ vi.mock('@/features/evidence/EvidencePanel', () => ({ EvidencePanel: () => null 
 vi.mock('@/features/library/GetPdfActions', () => ({ GetPdfActions: () => null }))
 vi.mock('@/features/reader/PaperTagChips', () => ({ PaperTagChips: () => null }))
 vi.mock('@/features/reader/ReadingContextBanner', () => ({ ReadingContextBanner: () => null }))
-vi.mock('@/features/triage/ReadingControl', () => ({
-  ReadingControl: (props: NonNullable<typeof state.reading>) => {
+// The self check's Write it sits at the end of each pass in the Read tab.
+vi.mock('@/features/triage/PassFooter', () => ({
+  PassFooter: (props: NonNullable<typeof state.reading>) => {
     state.reading = props
     return null
   },

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Note, NoteKind, Paper } from '@/entities'
+import { nextStep, PASSES, type Pass } from '@/entities/passes'
 import type { ReaderTab } from '@/router/route'
 import { ChatPanel } from '@/features/chat/ChatPanel'
 import { DataPanel } from '@/features/datasets/DataPanel'
@@ -13,10 +14,13 @@ import { NotesPanel } from '@/features/notes/NotesPanel'
 import { ReferencesTab } from '@/features/references/ReferencesTab'
 import { EvidencePanel } from '@/features/evidence/EvidencePanel'
 import { RightPanel } from '@/features/reader/RightPanel'
+import { PassFooter } from '@/features/triage/PassFooter'
+import { PassGuide } from '@/features/triage/PassGuide'
 import type { NoteDraft } from '@/features/reader/selection'
 import type { PdfRect } from '@/lib/coords'
 import { scrollToElement, scrollToPage } from '@/features/reader/readerScroll'
 import type { usePaperMarkLayer } from './usePaperMarkLayer'
+import { ReadTab } from './ReadTab'
 
 const STILL_EMBEDDING = 'Still preparing full search. Until it finishes, long papers answer from keyword matches.'
 
@@ -55,7 +59,7 @@ type Props = {
   paperMarks: ReturnType<typeof usePaperMarkLayer>
 }
 
-/** The reader's right-hand panel: the Notes, Chat, Data, Similar, References, Evidence, Lens, First pass and Quiz tabs. */
+/** The reader's right-hand panel: Notes, Chat, Read (the three passes), Related (references, similar) and More (Data, Evidence). */
 export function ReaderSidePanel(props: Props) {
   const { paperId, paper, noPdf, tab, showTab, panelWidth, onWidthChange, lensReader } = props
   const { notes, draft, draftColor, onDraftColorChange, activeNoteId, wholePaperDraft, movedToNotes, onMovedToNotesChange } = props
@@ -67,10 +71,16 @@ export function ReaderSidePanel(props: Props) {
     setPrefill((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
     showTab('chat')
   }
+  const showReferences = () => showTab('references')
+  // One pass's extras and end: the guide goes in its fold, the self check and Mark pass done after it.
+  const guide = (pass: Pass) => <PassGuide pass={pass} onOpenReferences={showReferences} />
+  const footer = (pass: Pass) =>
+    paper && <PassFooter paper={paper} pass={pass} onWriteNote={onWriteNote} onOpenNote={(id) => onSelectNote({ id })} />
   return (
     <RightPanel
       tab={tab}
       onTabChange={showTab}
+      readDefault={nextStep(paper?.reading_pass ?? 0)}
       width={panelWidth}
       onWidthChange={onWidthChange}
       notes={
@@ -120,33 +130,65 @@ export function ReaderSidePanel(props: Props) {
         />
       }
       data={<DataPanel paperId={paperId} onShowRegion={onFlashChunk} />}
-      similar={<SimilarTab paperId={paperId} active={tab === 'similar'} />}
-      references={<ReferencesTab paperId={paperId} active={tab === 'references'} />}
+      related={
+        <ReferencesTab
+          paperId={paperId}
+          active={tab === 'references'}
+          similar={<SimilarTab paperId={paperId} active={tab === 'similar'} />}
+          showSimilar={tab === 'similar'}
+          onShowSimilar={(on) => showTab(on ? 'similar' : 'references')}
+        />
+      }
       evidence={<EvidencePanel paperId={paperId} hasPdf={!noPdf} onShowRegion={onFlashChunk} />}
-      lens={<LensPanel paperId={paperId} reader={lensReader} hasPdf={!noPdf} />}
-      pass1={
-        <FirstPassPanel
-          paperId={paperId}
-          paper={paper}
-          sections={lensReader.sections}
-          focusRequest={paperMarks.focusRequest}
-          active={tab === 'pass1'}
-          onJump={paperMarks.jumpMark}
-          onShowReferences={() => showTab('references')}
+      read={
+        <ReadTab
+          tab={tab}
+          onTabChange={showTab}
+          readingPass={paper?.reading_pass ?? 0}
+          pass1={
+            <FirstPassPanel
+              paperId={paperId}
+              paper={paper}
+              sections={lensReader.sections}
+              focusRequest={paperMarks.focusRequest}
+              active={tab === 'pass1'}
+              onJump={paperMarks.jumpMark}
+              onShowReferences={showReferences}
+              more={
+                <>
+                  <h2 className="pt-2 text-sm font-semibold">Section by section</h2>
+                  <LensPanel paperId={paperId} reader={lensReader} hasPdf={!noPdf} />
+                  {guide(PASSES[0])}
+                </>
+              }
+              footer={footer(PASSES[0])}
+            />
+          }
+          quiz={
+            <QuizPanel
+              paperId={paperId}
+              hasPdf={!noPdf}
+              paper={paper}
+              reader={lensReader}
+              onJumpToChunk={lensReader.jumpToChunk}
+              onAskYourOwn={askOwn}
+              onShowReferences={showReferences}
+              more={guide(PASSES[1])}
+              footer={footer(PASSES[1])}
+            />
+          }
+          pass3={
+            <ThirdPassPanel
+              paperId={paperId}
+              paper={paper}
+              onJump={paperMarks.jumpMark}
+              onWriteNugget={() => onWriteNote('nugget')}
+              more={guide(PASSES[2])}
+              footer={footer(PASSES[2])}
+            />
+          }
         />
       }
-      quiz={
-        <QuizPanel
-          paperId={paperId}
-          hasPdf={!noPdf}
-          paper={paper}
-          reader={lensReader}
-          onJumpToChunk={lensReader.jumpToChunk}
-          onAskYourOwn={askOwn}
-          onShowReferences={() => showTab('references')}
-        />
-      }
-      pass3={<ThirdPassPanel paperId={paperId} paper={paper} onJump={paperMarks.jumpMark} onWriteNugget={() => onWriteNote('nugget')} />}
     />
   )
 }

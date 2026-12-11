@@ -4,13 +4,12 @@ import { expect, it, vi } from 'vitest'
 import type { Paper } from '@/entities'
 import { ReaderToolbar } from './ReaderToolbar'
 
-vi.mock('@/features/triage/ReadingControl', () => ({ ReadingControl: () => null }))
 vi.mock('./PaperDetailsDialog', () => ({ PaperDetailsDialog: () => null }))
 vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => null }))
 
 const paper = { title: 'T', source_type: 'preprint', peer_reviewed: 'false', evidence_access: 'full_text' } as Paper
 const renderToolbar = () =>
-  render(<ReaderToolbar paper={paper} zoomIndex={0} onZoomChange={vi.fn()} capturing={false} onCaptureChange={vi.fn()} onOpenReferences={vi.fn()} tags={<i>chips</i>} />)
+  render(<ReaderToolbar paper={paper} zoomIndex={0} onZoomChange={vi.fn()} capturing={false} onCaptureChange={vi.fn()} onOpenReading={vi.fn()} tags={<i>chips</i>} />)
 
 it('shows the tags in their own wrapping row, and the header group only holds the source badges', () => {
   renderToolbar()

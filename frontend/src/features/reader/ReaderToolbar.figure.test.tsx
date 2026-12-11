@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest'
 import type { Paper } from '@/entities'
 import { ReaderToolbar } from './ReaderToolbar'
 
-vi.mock('@/features/triage/ReadingControl', () => ({ ReadingControl: () => null }))
 vi.mock('./PaperDetailsDialog', () => ({ PaperDetailsDialog: () => null }))
 vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => null }))
 
@@ -13,7 +12,7 @@ const paper = (extra: Partial<Paper> = {}) =>
 const renderToolbar = (p: Paper, drawingFigure: boolean, onDrawingFigureChange: ((on: boolean) => void) | null = vi.fn()) =>
   render(
     <ReaderToolbar paper={p} zoomIndex={0} onZoomChange={vi.fn()} capturing={false} onCaptureChange={vi.fn()}
-      drawingFigure={drawingFigure} onDrawingFigureChange={onDrawingFigureChange ?? undefined} onOpenReferences={vi.fn()} />,
+      drawingFigure={drawingFigure} onDrawingFigureChange={onDrawingFigureChange ?? undefined} onOpenReading={vi.fn()} />,
   )
 
 it('shows Note on figure with its pressed state and calls back with the opposite', () => {
