@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { withViewTransition } from '@/components/motion'
 
-export type ReaderTab = 'notes' | 'chat' | 'data' | 'similar' | 'references' | 'evidence' | 'lens' | 'pass1' | 'quiz' | 'pass3'
+export type ReaderTab = 'notes' | 'chat' | 'data' | 'similar' | 'references' | 'evidence' | 'pass1' | 'quiz' | 'pass3'
 export type WorkspaceTab = 'papers' | 'notes' | 'chat' | 'search' | 'tree' | 'acquisition' | 'screening' | 'prisma' | 'reading' | 'evidence' | 'write'
 /** Settings is one page per section, so a section can be linked to, reloaded and kept in the window's history. */
 export type SettingsSection = 'models' | 'skills' | 'sources' | 'search' | 'glass' | 'voice' | 'desktop' | 'claude'
@@ -147,7 +147,8 @@ export function parseRoute(hash: string): Route {
       match: params.get('match') === 'all' ? 'all' : 'any',
     }
   }
-  const readerTab = tab === 'chat' || tab === 'data' || tab === 'similar' || tab === 'references' || tab === 'evidence' || tab === 'lens' || tab === 'pass1' || tab === 'quiz' || tab === 'pass3' ? tab : 'notes'
+  // An old Lens link opens First pass, where the section briefs now live.
+  const readerTab = tab === 'lens' ? 'pass1' : tab === 'chat' || tab === 'data' || tab === 'similar' || tab === 'references' || tab === 'evidence' || tab === 'pass1' || tab === 'quiz' || tab === 'pass3' ? tab : 'notes'
   return { name: 'reader', paperId: match[2], tab: readerTab, target: readerTarget(params) }
 }
 
