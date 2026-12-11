@@ -92,6 +92,7 @@ it('a stop while the microphone is still opening closes it once it opens', async
   act(() => {
     starting = hook.result.current.start()
   })
+  await waitFor(() => expect(mocks.startMicrophone).toHaveBeenCalledOnce()) // it is opening now
   act(() => hook.result.current.stop())
   open()
   await act(() => starting)
@@ -120,4 +121,43 @@ it('a microphone that dies turns dictation off and says so', async () => {
   act(() => mocks.handlers!.onEnded())
   expect(hook.result.current).toMatchObject({ state: 'off', problem: 'The microphone stopped. Press Dictate to go on.' })
   expect(mocks.stop).toHaveBeenCalledOnce()
+})
+
+it('Dictate pressed again while the stopped microphone is still opening waits for it, then opens', async () => {
+  let open: () => void = () => {}
+  mocks.startMicrophone.mockImplementationOnce(
+    () => new Promise((resolve) => (open = () => resolve({ stop: mocks.stop, echoCancelled: true }))),
+  )
+  const hook = renderHook(() => useDictation(vi.fn()))
+  let first: Promise<void> = Promise.resolve()
+  let second: Promise<void> = Promise.resolve()
+  act(() => {
+    first = hook.result.current.start()
+  })
+  await waitFor(() => expect(mocks.startMicrophone).toHaveBeenCalledOnce()) // it is opening now
+  act(() => hook.result.current.stop())
+  act(() => {
+    second = hook.result.current.start()
+  })
+  expect(mocks.startMicrophone).toHaveBeenCalledOnce() // the second waits for the first opening to settle
+  open()
+  await act(async () => {
+    await first
+    await second
+  })
+  expect(mocks.stop).toHaveBeenCalledOnce() // the stale microphone was closed
+  expect(mocks.startMicrophone).toHaveBeenCalledTimes(2)
+  expect(hook.result.current.state).toBe('listening')
+})
+
+it('a stop before the microphone began to open means it never opens', async () => {
+  const hook = renderHook(() => useDictation(vi.fn()))
+  let starting: Promise<void> = Promise.resolve()
+  act(() => {
+    starting = hook.result.current.start()
+    hook.result.current.stop()
+  })
+  await act(() => starting)
+  expect(mocks.startMicrophone).not.toHaveBeenCalled()
+  expect(hook.result.current.state).toBe('off')
 })

@@ -25,6 +25,7 @@ export function useDictation(onPhrase: (words: string) => void) {
   const mic = useRef<Microphone | null>(null)
   const session = useRef(0) // each start and stop opens a new one; late work of an old one is dropped
   const queue = useRef<Promise<void>>(Promise.resolve())
+  const opening = useRef<Promise<void>>(Promise.resolve()) // a start waits for the one before it to settle
   const phrase = useRef(onPhrase)
   useEffect(() => {
     phrase.current = onPhrase
@@ -52,10 +53,17 @@ export function useDictation(onPhrase: (words: string) => void) {
     })
   }
 
-  async function start() {
+  function start(): Promise<void> {
     const id = ++session.current
     setProblem(null)
     setState('starting')
+    // A stopped start may still be opening the microphone; it closes it once open, and only then is it free.
+    opening.current = opening.current.then(() => open(id))
+    return opening.current
+  }
+
+  async function open(id: number) {
+    if (session.current !== id) return // stopped or restarted before its turn came
     try {
       const opened = await startMicrophone({
         onFrame: () => {},

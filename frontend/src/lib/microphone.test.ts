@@ -138,3 +138,20 @@ it('frees the microphone for the next start when a start fails', async () => {
   await expect(start()).rejects.toThrow('The microphone could not be started.')
   await expect(start()).resolves.toBeDefined()
 })
+
+it('a start right after a stop is not refused while the detector is still winding down', async () => {
+  let finish: () => void = () => {}
+  mocks.destroy.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+  const mic = await start()
+  const stopping = mic.stop() // not awaited, as the hooks do
+  await expect(start()).resolves.toBeDefined()
+  finish()
+  await stopping
+})
+
+it('a stream without an audio track frees the microphone and lets it go', async () => {
+  mocks.getUserMedia.mockResolvedValueOnce({ getAudioTracks: () => [], getTracks: () => [track] })
+  await expect(start()).rejects.toThrow('The microphone could not be started.')
+  expect(mocks.stopTrack).toHaveBeenCalled()
+  await expect(start()).resolves.toBeDefined()
+})

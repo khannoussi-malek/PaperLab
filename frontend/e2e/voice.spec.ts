@@ -101,3 +101,21 @@ test('with voice off the button says where to turn it on, and typed chat still w
   const answer = await ask(page, 'What is the method?')
   await expect(answer).toContainText('Fake answer')
 })
+
+test('a nugget can be said instead of typed: the words land in the note, which saves as a Nugget', async ({ page, paperId }) => {
+  // Looped: the detector loads after the microphone opens, so on a busy machine one question could end before it listens.
+  await fakeMicrophone(page, true)
+  await page.goto(`/#/papers/${paperId}?tab=pass3`)
+  await page.getByRole('button', { name: 'Write a nugget' }).click()
+  await expect(page.getByRole('combobox', { name: 'Kind' }).last()).toContainText('Nugget')
+
+  await page.getByRole('button', { name: 'Dictate' }).click()
+  const box = page.getByRole('textbox', { name: 'New note' })
+  await expect(box).toHaveValue(/What does this paper say\?/, { timeout: 45_000 })
+  await page.getByRole('button', { name: 'Stop dictating' }).click()
+  await page.getByRole('button', { name: 'Save note' }).click()
+
+  const saved = page.locator('article', { hasText: HEARD })
+  await expect(saved).toBeVisible()
+  await expect(saved).toContainText('Nugget')
+})

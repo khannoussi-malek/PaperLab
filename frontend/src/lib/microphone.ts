@@ -67,9 +67,9 @@ export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Mic
     ['mute', handlers.onMuted],
     ['unmute', handlers.onUnmuted],
   ] as const
-  for (const [event, listener] of watched) track.addEventListener(event, listener)
-  const unwatch = () => watched.forEach(([event, listener]) => track.removeEventListener(event, listener))
+  const unwatch = () => watched.forEach(([event, listener]) => track?.removeEventListener(event, listener))
   try {
+    for (const [event, listener] of watched) track.addEventListener(event, listener) // no audio track: lands in catch
     const { MicVAD } = await import('@ricky0123/vad-web')
     const vad = await MicVAD.new({
       model: VAD_MODEL,
@@ -92,11 +92,11 @@ export async function startMicrophone(handlers: MicrophoneHandlers): Promise<Mic
       echoCancelled: track.getSettings().echoCancellation !== false,
       stop: async () => {
         unwatch()
+        inUse = false // at once: a start right after a stop must not wait for the detector to wind down
         try {
           await vad.destroy()
         } finally {
           release()
-          inUse = false
         }
       },
     }
