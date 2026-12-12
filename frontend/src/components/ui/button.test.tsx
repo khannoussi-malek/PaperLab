@@ -29,6 +29,15 @@ describe('Button as liquid glass', () => {
     }
   })
 
+  it('a disabled outline or secondary button drops the glass, so it does not look like one that works', () => {
+    for (const variant of ['outline', 'secondary'] as const) {
+      const classes = classesOf(variant)
+      expect(classes).toContain('disabled:bg-transparent')
+      expect(classes).toContain('disabled:inset-shadow-none')
+      expect(classes).toContain('aria-disabled:bg-transparent') // a pending button that stays focusable
+    }
+  })
+
   it('ghost stays bare until hovered, then becomes glass', () => {
     const classes = classesOf('ghost')
     expect(classes).toContain('hover:bg-glass-strong')

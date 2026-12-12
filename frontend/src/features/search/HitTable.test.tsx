@@ -777,7 +777,10 @@ test('"Clear old results" asks for confirmation before deleting anything', async
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  const clear = screen.getByRole('button', { name: 'Clear old results' })
+  // it reaches past this view, so an empty list here does not make it look broken
+  expect(clear).toHaveAttribute('title', 'Clears results not yet imported, from every run')
+  fireEvent.click(clear)
 
   expect(window.confirm).toHaveBeenCalled()
   expect(api.clearSearchHits).not.toHaveBeenCalled()
