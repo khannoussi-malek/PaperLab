@@ -4,6 +4,7 @@ import type { Paper } from '@/entities'
 import { TRIAGES, type Pass, type Triage } from '@/entities/passes'
 import { useSetReading } from '@/services/queries'
 import { Button } from '@/components/ui/button'
+import { chosen as chosenStyle } from '@/components/glass'
 import { cn } from '@/lib/utils'
 import { ErrorAlert } from '@/components/ErrorAlert'
 import { MoreFold } from '@/components/MoreFold'
@@ -41,7 +42,7 @@ export function PassFooter({ paper, pass, onWriteNote, onOpenNote }: Props) {
                   variant="outline"
                   size="sm"
                   aria-pressed={chosen}
-                  className={cn('aria-pressed:bg-secondary aria-pressed:font-medium', i > 0 && '-ml-px', i === 0 ? 'rounded-r-none' : i === TRIAGES.length - 1 ? 'rounded-l-none' : 'rounded-none')}
+                  className={cn(chosenStyle, i > 0 && '-ml-px', i === 0 ? 'rounded-r-none' : i === TRIAGES.length - 1 ? 'rounded-l-none' : 'rounded-none')}
                   disabled={setReading.isPending}
                   onClick={() => set({ triage: chosen ? null : option.value })}
                 >

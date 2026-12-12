@@ -65,9 +65,25 @@ describe('FirstPassPanel', () => {
     expect(run.querySelector('svg.lucide-sparkles')).not.toBeNull()
   })
 
-  it('lays the four mark colours out two by two', () => {
+  it('lays the four mark colours out two by two, drawn dashed like a suggested mark on the PDF', () => {
     renderPanel()
     expect(screen.getByText('Assumption').parentElement!.className).toContain('grid-cols-2')
+    expect(screen.getByText('Assumption').querySelector('span')!.className).toContain('border-dashed')
+  })
+
+  it('shows which filter is on, tinted and ringed', () => {
+    renderPanel()
+    const all = within(screen.getByRole('group', { name: 'Filter' })).getByRole('button', { name: 'All' })
+    expect(all).toHaveAttribute('aria-pressed', 'true')
+    expect(all.className).toContain('aria-pressed:bg-primary/15')
+  })
+
+  it('says a mark is the AI\'s with the Sparkles icon, and Recolour opens with a chevron', () => {
+    renderPanel()
+    const row = document.querySelector('li[data-mark-id]') as HTMLElement
+    expect(within(row).getByText('AI · suggested').querySelector('svg.lucide-sparkles')).not.toBeNull()
+    const recolour = within(row).getByRole('button', { name: 'Recolour' })
+    expect(recolour.querySelector('svg.lucide-chevron-down')).not.toBeNull()
   })
 
   it('says why there is nothing to mark yet', () => {

@@ -1,5 +1,7 @@
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import type { MarkCategory, PaperMark } from '@/entities'
+import { chosen } from '@/components/glass'
 import { Button } from '@/components/ui/button'
 import { MARK_SET, markColor, markLabel } from './markSet'
 import { provenanceLine } from './pass1'
@@ -37,7 +39,10 @@ export function PaperMarkRow({ mark, onKeep, onDrop, onRecolour, onJump, onKey }
         <button type="button" onClick={onJump} className="text-left text-sm italic hover:underline">
           “{mark.quote}”
         </button>
-        <p className="text-xs text-muted-foreground">{provenanceLine(mark)}</p>
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Sparkles aria-hidden className="size-3 text-provenance-llm" />
+          {provenanceLine(mark)}
+        </p>
         <div className="mt-1 flex flex-wrap gap-1">
           <Button size="sm" variant="outline" disabled={mark.state === 'kept'} onClick={onKeep}>
             Keep
@@ -46,7 +51,8 @@ export function PaperMarkRow({ mark, onKeep, onDrop, onRecolour, onJump, onKey }
             Drop
           </Button>
           <Button size="sm" variant="ghost" aria-expanded={recolouring} onClick={() => setRecolouring((open) => !open)}>
-            Recolour ▾
+            Recolour
+            <ChevronDown aria-hidden />
           </Button>
         </div>
         {recolouring && (
@@ -56,6 +62,7 @@ export function PaperMarkRow({ mark, onKeep, onDrop, onRecolour, onJump, onKey }
                 key={entry.key}
                 size="sm"
                 variant="ghost"
+                className={chosen}
                 aria-pressed={entry.key === mark.category}
                 onClick={() => {
                   onRecolour(entry.key)

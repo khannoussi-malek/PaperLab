@@ -123,6 +123,8 @@ it('the decision looks like buttons, and the chosen one carries a check mark, no
   expect(buttons.map((b) => b.getAttribute('data-variant'))).toEqual(['outline', 'outline', 'outline'])
   expect(screen.getByRole('button', { name: 'Later' }).querySelector('svg')).not.toBeNull()
   expect(screen.getByRole('button', { name: 'Keep' }).querySelector('svg')).toBeNull()
+  // the chosen side is tinted and ringed as well, so it stands out on glass in both themes
+  expect(screen.getByRole('button', { name: 'Later' }).className).toMatch(/aria-pressed:bg-primary\/15.*aria-pressed:ring-1/)
 })
 
 it('the reading chip shows the word Reading to sighted readers too', () => {

@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MarkCategory, Paper, PaperMark, Section } from '@/entities'
+import { chosen } from '@/components/glass'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { LoadError } from '@/components/ErrorAlert'
@@ -95,7 +96,8 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
       <div className="grid w-fit grid-cols-2 gap-x-6 gap-y-1 text-xs text-muted-foreground">
         {MARK_SET.map((entry) => (
           <span key={entry.key} className="flex items-center gap-1">
-            <span aria-hidden className="inline-block h-0.5 w-4" style={{ background: markColor(entry.key) }} />
+            {/* dashed, like a suggested mark's underline on the PDF */}
+            <span aria-hidden className="inline-block w-4 border-b-2 border-dashed" style={{ borderColor: markColor(entry.key) }} />
             {entry.label}
           </span>
         ))}
@@ -127,7 +129,7 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
       {!empty && all.length > 0 && (
         <div role="group" aria-label="Filter" className="flex gap-1">
           {FILTERS.map((option) => (
-            <Button key={option.key} size="sm" variant="ghost" aria-pressed={filter === option.key} onClick={() => setFilter(option.key)}>
+            <Button key={option.key} size="sm" variant="ghost" className={chosen} aria-pressed={filter === option.key} onClick={() => setFilter(option.key)}>
               {option.label}
             </Button>
           ))}

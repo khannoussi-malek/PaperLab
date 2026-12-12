@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaperMark } from '@/entities'
-import { MARKS_INTRO, canMark, markAt, nextToCheck, pass1EmptyState, toCheckCount } from './pass1'
+import { MARKS_INTRO, canMark, groupBySection, markAt, nextToCheck, pass1EmptyState, toCheckCount } from './pass1'
 
 const mark = (id: string, state: PaperMark['state'] = 'suggested'): PaperMark => ({
   id,
@@ -69,5 +69,14 @@ describe('markAt', () => {
   it('ignores other pages and points beside the line', () => {
     expect(markAt(marks, 3, [100, 19.5])).toBeNull()
     expect(markAt(marks, 2, [205, 19.5])).toBeNull()
+  })
+})
+
+describe('groupBySection', () => {
+  it('lists a section\'s marks in reading order (page, then line, then column), whatever order they came in', () => {
+    const at = (id: string, page: number, bbox: number[][]) => ({ ...mark(id), page, bbox }) as PaperMark
+    const marks = [at('low', 1, [[72, 300, 200, 310]]), at('next-page', 2, [[72, 50, 200, 60]]), at('right', 1, [[300, 100, 400, 110]]), at('top', 1, [[72, 100, 200, 110]])]
+    const section = { title: 'Intro', role: 'body', first_chunk_id: 's' } as never
+    expect(groupBySection(marks, [section], [])[0].marks.map((m) => m.id)).toEqual(['top', 'right', 'low', 'next-page'])
   })
 })
