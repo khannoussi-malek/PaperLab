@@ -28,8 +28,11 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
   const shown: ReviewStep = tree ? 'search' : (REVIEW_STEPS.find((step) => step.value === tab)?.value as ReviewStep | undefined) ?? 'search'
   const current = REVIEW_STEPS.find((step) => step.value === shown)!
   const bar = useRef<HTMLDivElement>(null)
-  // On a narrow screen the bar scrolls sideways: bring the chosen step into view.
-  useLayoutEffect(() => bar.current?.querySelector<HTMLElement>('[data-state="active"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), [shown])
+  // On a narrow screen the bar scrolls sideways: bring the chosen step into view. Braces, so nothing is returned:
+  // Chrome's scrollIntoView gives back a promise, which React would take for a clean-up function and crash on.
+  useLayoutEffect(() => {
+    bar.current?.querySelector<HTMLElement>('[data-state="active"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [shown])
   return (
     <Tabs value={shown} onValueChange={(value) => onTabChange(value as ReviewStep)} className="min-h-0 flex-1 gap-2">
       <TabsList ref={bar} aria-label="Review steps" className="h-auto max-w-full justify-start overflow-x-auto">

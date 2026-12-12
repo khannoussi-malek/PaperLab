@@ -176,3 +176,12 @@ test('the active tab scrolls into view on change', () => {
   expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
   expect(scroll.mock.contexts.map((tab) => (tab as HTMLElement).getAttribute('aria-label'))).toContainEqual(expect.stringMatching(/^Reading list/))
 })
+
+test('a browser whose scrollIntoView returns a promise (Chrome) does not break the page on leaving it', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  Element.prototype.scrollIntoView = (() => Promise.resolve()) as unknown as Element['scrollIntoView']
+  const view = page('prisma')
+  expect(() => view.rerender(<WorkspacePage workspaceId="w1" tab="search" runId={null} tags={[]} match="any" />)).not.toThrow()
+  expect(error.mock.calls.filter(([message]) => String(message).includes('must not return anything besides a function'))).toEqual([])
+  error.mockRestore()
+})
