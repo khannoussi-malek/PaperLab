@@ -1,8 +1,10 @@
+import { Check } from 'lucide-react'
 import { useState } from 'react'
 import type { Paper } from '@/entities'
 import { TRIAGES, type Pass, type Triage } from '@/entities/passes'
 import { useSetReading } from '@/services/queries'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { ErrorAlert } from '@/components/ErrorAlert'
 import { MoreFold } from '@/components/MoreFold'
 import { ExitTestRow } from '@/features/checks/ExitTestRow'
@@ -16,7 +18,7 @@ type Props = {
   onOpenNote: (noteId: string) => void
 }
 
-/** The end of one pass in the Read tab (D118, D167): its self check, "Mark pass n done", and for pass 1 the decision.
+/** The end of one pass in the Read tab (D118, D167): its self check, for pass 1 the decision, then "Mark pass n done".
  * Only the reader's own clicks set either field. */
 export function PassFooter({ paper, pass, onWriteNote, onOpenNote }: Props) {
   const setReading = useSetReading()
@@ -26,6 +28,31 @@ export function PassFooter({ paper, pass, onWriteNote, onOpenNote }: Props) {
   return (
     <section aria-label={`Finish pass ${n}`} className="flex flex-col gap-2 border-t border-glass-border pt-3">
       <ExitTestRow paperId={paper.id} pass={pass} onWrite={onWriteNote} onOpen={onOpenNote} />
+      {n === 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Read it further?</span>
+          {/* A segmented choice: outlined buttons, the chosen one filled and ticked, so it never rests on colour. */}
+          <div role="group" aria-label="Decision" className="flex">
+            {TRIAGES.map((option, i) => {
+              const chosen = paper.triage === option.value
+              return (
+                <Button
+                  key={option.value}
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={chosen}
+                  className={cn('aria-pressed:bg-secondary aria-pressed:font-medium', i > 0 && '-ml-px', i === 0 ? 'rounded-r-none' : i === TRIAGES.length - 1 ? 'rounded-l-none' : 'rounded-none')}
+                  disabled={setReading.isPending}
+                  onClick={() => set({ triage: chosen ? null : option.value })}
+                >
+                  {chosen && <Check aria-hidden />}
+                  {option.label}
+                </Button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       {paper.reading_pass >= n ? (
         <div className="flex items-center gap-2 text-sm">
           <span>Pass {n} done ✓</span>
@@ -39,24 +66,6 @@ export function PassFooter({ paper, pass, onWriteNote, onOpenNote }: Props) {
         <Button size="sm" className="self-start" disabled={setReading.isPending} onClick={() => set({ reading_pass: n })}>
           Mark pass {n} done
         </Button>
-      )}
-      {n === 1 && (
-        <div role="group" aria-label="Decision" className="flex items-center gap-1 text-sm">
-          <span className="mr-1 text-muted-foreground">Read it further?</span>
-          {TRIAGES.map((option) => (
-            <Button
-              key={option.value}
-              variant="ghost"
-              size="sm"
-              aria-pressed={paper.triage === option.value}
-              className="aria-pressed:bg-primary/10 aria-pressed:text-primary"
-              disabled={setReading.isPending}
-              onClick={() => set({ triage: paper.triage === option.value ? null : option.value })}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
       )}
       {setReading.isError && <ErrorAlert message={setReading.error.message} />}
       <MoreFold label="History" onOpen={() => setHistoryOpen(true)}>

@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { LinkDraftLine, Paper, TypedLink } from '@/entities'
 import { Button } from '@/components/ui/button'
@@ -70,7 +71,8 @@ export function LinksSection({ paperId, paper }: Props) {
               ))}
             </select>
           </label>
-          <Button size="sm" disabled={run.status === 'running' || paper?.status !== 'ready' || !other} onClick={() => void run.start()}>
+          <Button size="sm" variant="outline" disabled={run.status === 'running' || paper?.status !== 'ready' || !other} onClick={() => void run.start()}>
+            <Sparkles aria-hidden />
             Compare
           </Button>
         </div>

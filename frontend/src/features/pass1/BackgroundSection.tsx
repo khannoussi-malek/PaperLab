@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import type { Paper, PlanMark } from '@/entities'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -36,7 +37,8 @@ export function BackgroundSection({ paperId, paper, onShowReferences }: Props) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm text-muted-foreground">Concepts this paper takes for granted</span>
-        <Button size="sm" disabled={run.status === 'running' || !canMark(paper)} onClick={() => void run.start()}>
+        <Button size="sm" variant="outline" disabled={run.status === 'running' || !canMark(paper)} onClick={() => void run.start()}>
+          <Sparkles aria-hidden />
           {items.length > 0 ? 'List again' : 'List background'}
         </Button>
       </div>

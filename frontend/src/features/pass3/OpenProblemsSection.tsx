@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useRef } from 'react'
 import type { Paper, ProblemLine } from '@/entities'
 import { Button } from '@/components/ui/button'
@@ -44,7 +45,8 @@ export function OpenProblemsSection({ paperId, paper }: Props) {
     <section aria-labelledby="open-problems-heading" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <h3 id="open-problems-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Open problems</h3>
-        <Button size="sm" disabled={run.status === 'running' || paper?.status !== 'ready'} onClick={() => void run.start()}>
+        <Button size="sm" variant="outline" disabled={run.status === 'running' || paper?.status !== 'ready'} onClick={() => void run.start()}>
+          <Sparkles aria-hidden />
           {current ? 'Draft again' : 'Draft open problems'}
         </Button>
       </div>
