@@ -92,7 +92,7 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
         Show marks on the PDF
         <Switch aria-label="Show marks on the PDF" checked={layerOn} onCheckedChange={setLayerOn} />
       </label>
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+      <div className="grid w-fit grid-cols-2 gap-x-6 gap-y-1 text-xs text-muted-foreground">
         {MARK_SET.map((entry) => (
           <span key={entry.key} className="flex items-center gap-1">
             <span aria-hidden className="inline-block h-0.5 w-4" style={{ background: markColor(entry.key) }} />

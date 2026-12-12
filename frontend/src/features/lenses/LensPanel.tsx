@@ -38,7 +38,7 @@ export function LensPanel({ paperId, reader, hasPdf }: Props) {
   const gate = briefGate(guided, lens.chunk_ids, reader.sections, new Set(reads.data ?? []))
   return (
     <Shell>
-      <h2 className="font-heading text-lg font-semibold">{lens.label}</h2>
+      <h3 className="text-sm font-medium text-muted-foreground">{lens.label}</h3>
       {notice && <p className="lens-notice text-sm text-muted-foreground">{notice.text}</p>}
       {lens.id !== 'full' && notice?.kind !== 'empty' && (
         gate.folded && !showAnyway ? (

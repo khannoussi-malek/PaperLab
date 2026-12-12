@@ -35,7 +35,8 @@ describe('LensPanel', () => {
 
   it('with a PDF lists the sections and jumps to the clicked one', () => {
     const jump = panel(true)
-    expect(screen.getByRole('heading', { name: 'Full paper' })).toBeInTheDocument()
+    // a sub-heading under the fold's "Section by section" (h2), so it is smaller than it
+    expect(screen.getByRole('heading', { name: 'Full paper', level: 3 }).className).toContain('text-sm')
     fireEvent.click(screen.getByText('2 Method'))
     expect(jump).toHaveBeenCalledWith('c2')
   })

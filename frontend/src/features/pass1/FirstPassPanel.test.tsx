@@ -65,6 +65,11 @@ describe('FirstPassPanel', () => {
     expect(run.querySelector('svg.lucide-sparkles')).not.toBeNull()
   })
 
+  it('lays the four mark colours out two by two', () => {
+    renderPanel()
+    expect(screen.getByText('Assumption').parentElement!.className).toContain('grid-cols-2')
+  })
+
   it('says why there is nothing to mark yet', () => {
     renderPanel({ has_pdf: false, status: 'ready' } as Paper, [])
     expect(screen.getByText("Marks need the paper's full text.")).toBeTruthy()
