@@ -79,4 +79,13 @@ describe('SourceBadges', () => {
     render(<SourceBadges paper={paper({ has_pdf: true, evidence_access: 'full_text' })} />)
     expect(screen.queryByText('No PDF yet')).toBeNull()
   })
+
+  it('a paper with no PDF and only metadata shows "No PDF yet" alone; an abstract still says so', () => {
+    const { unmount } = render(<SourceBadges paper={paper({ has_pdf: false, evidence_access: 'metadata' })} />)
+    expect(screen.getByText('No PDF yet')).toBeInTheDocument()
+    expect(screen.queryByText('Metadata only')).toBeNull()
+    unmount()
+    render(<SourceBadges paper={paper({ has_pdf: false, evidence_access: 'abstract' })} />)
+    expect(screen.getByText('Abstract only')).toBeInTheDocument()
+  })
 })

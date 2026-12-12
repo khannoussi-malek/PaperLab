@@ -91,7 +91,10 @@ test('Check an idea opens the novelty check in a dialog', () => {
   expect(screen.queryByLabelText('Paste an idea or an abstract')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Check an idea' }))
   const dialog = screen.getByRole('dialog', { name: 'Check an idea' })
-  expect(within(dialog).getByLabelText('Paste an idea or an abstract')).toBeInTheDocument()
+  const box = within(dialog).getByLabelText('Paste an idea or an abstract')
+  expect(box).toHaveClass('min-h-40')
+  // Said once, as the box's label: the dialog's subtitle doesn't repeat it.
+  expect(within(dialog).getAllByText(/Paste an idea or an abstract/)).toHaveLength(1)
 })
 
 test('one Add papers button stands for every way in', () => {

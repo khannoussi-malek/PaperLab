@@ -47,3 +47,10 @@ it('leaving triage ends that scope session', () => {
   act(() => result.current[1]('deck'))
   expect(sessionStorage.getItem('paperlab-triage-session:library')).toBeNull()
 })
+
+it('Sort papers stands apart from the List / Deck toggle, with its own icon', () => {
+  render(<ViewSwitch view="list" onChange={vi.fn()} papers={[paper('a', null)]} />)
+  const sort = screen.getByRole('button', { name: 'Sort papers (1)' })
+  expect(within(screen.getByRole('group', { name: 'Show papers as' })).queryByRole('button', { name: /Sort/ })).toBeNull()
+  expect(sort.querySelector('svg.lucide-list-checks')).not.toBeNull()
+})

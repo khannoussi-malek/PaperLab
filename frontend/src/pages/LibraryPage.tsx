@@ -47,7 +47,7 @@ export function LibraryPage() {
             <DialogContent className={cn(glass, 'bg-glass-strong ring-glass-border sm:max-w-2xl')}>
               <DialogHeader>
                 <DialogTitle>Check an idea</DialogTitle>
-                <DialogDescription>Has this been done? Paste an idea or an abstract to find the closest papers in your library.</DialogDescription>
+                <DialogDescription>Has this been done? Find the closest papers in your library.</DialogDescription>
               </DialogHeader>
               <NoveltyPanel />
             </DialogContent>

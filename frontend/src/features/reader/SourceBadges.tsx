@@ -57,7 +57,10 @@ export function SourceBadges({ paper }: { paper: Paper }) {
       {published && <PublishedChip paper={paper} />}
       {!published && type && <Badge variant="secondary" className="source-type font-normal">{type}</Badge>}
       {!published && review && <Badge variant="outline" className="peer-review font-normal">{review}</Badge>}
-      <Badge variant="outline" className="evidence-access font-normal">{EVIDENCE[paper.evidence_access]}</Badge>
+      {/* "No PDF yet" already says there is only metadata; an abstract is still worth saying. */}
+      {!(paper.has_pdf === false && paper.evidence_access === 'metadata') && (
+        <Badge variant="outline" className="evidence-access font-normal">{EVIDENCE[paper.evidence_access]}</Badge>
+      )}
     </>
   )
 }
