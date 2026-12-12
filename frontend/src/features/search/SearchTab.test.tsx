@@ -72,7 +72,7 @@ test('shows a status indicator once a run has started, and reports the new run i
   fireEvent.click(screen.getByRole('button', { name: 'Start' }))
 
   await waitFor(() => expect(api.getSearchRun).toHaveBeenCalledWith('ws-1', 'run-1'))
-  await waitFor(() => expect(screen.getByText(/7 new in last batch/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/Searching · 7 new in last batch/)).toBeInTheDocument())
 })
 
 test('a runId already set (as if restored from the URL on reload) shows the run at once, with no Start click', async () => {
@@ -134,7 +134,7 @@ test('a 409 from Stop (the run already finished naturally) is swallowed, not sho
 
   // The mutation resolves (via a re-fetch of the run) instead of erroring, so the UI catches up to "exhausted"
   // and no alert ever appears.
-  await waitFor(() => expect(screen.getByText(/exhausted/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/Finished ·/)).toBeInTheDocument())
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -185,7 +185,7 @@ const statsRun = (stats_json: unknown) =>
 test('malformed failure stats do not crash the tab or render a line', async () => {
   vi.mocked(api.getSearchRun).mockResolvedValue(statsRun({ failed_sources: 'arxiv', per_source_error: 'x' }))
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-4" onRunIdChange={vi.fn()} />)
-  await waitFor(() => expect(screen.getByText(/exhausted/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/Finished ·/)).toBeInTheDocument())
   expect(screen.queryByText(/didn't answer/)).toBeNull()
 })
 
@@ -209,7 +209,7 @@ test('a paused run says so in plain words and offers Continue, which calls the A
 test('no Continue button when the run cannot continue', async () => {
   vi.mocked(api.getSearchRun).mockResolvedValue({ ...pausedPanelRun, can_continue: false, paused_sources: [] } as never)
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-5" onRunIdChange={vi.fn()} />)
-  await waitFor(() => expect(screen.getByText(/exhausted/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/Finished ·/)).toBeInTheDocument())
   expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull()
 })
 

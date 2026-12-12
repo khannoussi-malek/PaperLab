@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import type { SearchRun } from '@/entities'
 import { SourceResults } from '@/features/search/SourceResults'
@@ -34,7 +34,7 @@ test('a complete run says every source finished', () => {
 
 test('a warning shows while the run is still running', () => {
   render(<SourceResults run={run({ outcome: 'running', warnings: [{ source: 'semantic_scholar', message: 'Semantic Scholar refuses most searches without an API key.' }] })} />)
-  expect(screen.getByRole('status').textContent).toContain('without an API key')
+  expect(screen.getByRole('alert').textContent).toContain('without an API key')
 })
 
 test('a run with nothing to report shows nothing', () => {
@@ -56,7 +56,7 @@ test('the per-source list folds away; partial and warnings stay outside the fold
   expect(details.open).toBe(false)
   expect(details.querySelector('summary')!.textContent).toBe('Each source · 1 source')
   expect(details.contains(screen.getByText(/Partial search/))).toBe(false)
-  expect(details.contains(screen.getByRole('status'))).toBe(false)
+  expect(details.contains(screen.getByRole('alert'))).toBe(false)
 })
 
 test('a source that did not finish is named in the fold line, and the fold opens by itself', () => {
@@ -74,4 +74,13 @@ test('a source that did not finish is named in the fold line, and the fold opens
   const details = screen.getByRole('list').closest('details')!
   expect(details.querySelector('summary')!.textContent).toBe('Each source · 2 sources · Semantic Scholar gave up')
   expect(details.open).toBe(true)
+})
+
+test('a missing-key warning is an alert with a link to Paper sources, not a typed path', () => {
+  const message = 'Semantic Scholar refuses most searches without an API key, so expect no results from it. A free key fixes this: Settings → Paper sources.'
+  render(<SourceResults run={run({ outcome: 'complete', warnings: [{ source: 'semantic_scholar', message }] })} />)
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('Semantic Scholar refuses most searches without an API key, so expect no results from it. A free key fixes this.')
+  expect(alert).not.toHaveTextContent('Settings →')
+  expect(within(alert).getByRole('link', { name: 'Open Paper sources' })).toHaveAttribute('href', '#/settings/sources')
 })

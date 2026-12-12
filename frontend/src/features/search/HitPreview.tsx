@@ -68,6 +68,42 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
     }
   }
 
+  // Deciding is the step's job, so in the side panel it comes right under the title (R and M work on the list too).
+  const decision = (
+    <div className={cn('flex flex-col gap-2', wide && 'mt-2 border-t border-glass-border pt-3')}>
+      <div className="flex gap-2">
+        <Button type="button" size="sm" aria-pressed={hit.stage1_status === 'relevant'} variant={hit.stage1_status === 'relevant' ? 'default' : 'outline'} onClick={() => onReview(hit.id, { stage1_status: 'relevant' })}>
+          Relevant
+        </Button>
+        <Button type="button" size="sm" aria-pressed={hit.stage1_status === 'maybe'} variant={hit.stage1_status === 'maybe' ? 'default' : 'outline'} onClick={() => onReview(hit.id, { stage1_status: 'maybe' })}>
+          Maybe
+        </Button>
+      </div>
+      <div className="flex items-center gap-2">
+        <label htmlFor="hit-preview-reason" className="sr-only">
+          Exclusion reason
+        </label>
+        <select
+          id="hit-preview-reason"
+          value={reason}
+          onChange={(event) => setReason(event.target.value as ExcludeReason | '')}
+          aria-label="Exclusion reason"
+          className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-2 text-sm"
+        >
+          <option value="">Select a reason…</option>
+          {EXCLUDE_REASONS.map((r) => (
+            <option key={r} value={r}>
+              {reasonLabel(r)}
+            </option>
+          ))}
+        </select>
+        <Button type="button" size="sm" aria-pressed={hit.stage1_status === 'not_relevant'} variant={hit.stage1_status === 'not_relevant' ? 'destructive' : 'outline'} disabled={!reason} onClick={markNotRelevant}>
+          Not relevant
+        </Button>
+      </div>
+    </div>
+  )
+
   return (
     <aside
       aria-label="Result preview"
@@ -78,6 +114,8 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
       className={cn('hit-preview flex flex-col gap-2', wide ? 'wrap-anywhere' : cn('h-full overflow-x-hidden overflow-y-auto rounded-xl p-4 ring-1 ring-glass-border', glass))}
     >
       {!wide && <h2 className="font-heading text-lg leading-snug font-semibold wrap-anywhere">{title}</h2>}
+      {!wide && decision}
+      {!wide && <p className="text-xs text-muted-foreground">On the list: R relevant · M maybe · ↑↓ next</p>}
       {workspaceId && <WhyTrail workspaceId={workspaceId} hitId={hit.id} />}
       {workspaceId && !inTree && !wide && <HitSnowball key={hit.id} workspaceId={workspaceId} hitId={hit.id} />}
       {byline && <p className="text-sm text-muted-foreground">{byline}</p>}
@@ -104,38 +142,7 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
       )}
       {!wide && <SuggestionWhy hit={hit} />}
 
-      <div className="mt-2 flex flex-col gap-2 border-t border-glass-border pt-3">
-        <div className="flex gap-2">
-          <Button type="button" size="sm" aria-pressed={hit.stage1_status === 'relevant'} variant={hit.stage1_status === 'relevant' ? 'default' : 'outline'} onClick={() => onReview(hit.id, { stage1_status: 'relevant' })}>
-            Relevant
-          </Button>
-          <Button type="button" size="sm" aria-pressed={hit.stage1_status === 'maybe'} variant={hit.stage1_status === 'maybe' ? 'default' : 'outline'} onClick={() => onReview(hit.id, { stage1_status: 'maybe' })}>
-            Maybe
-          </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="hit-preview-reason" className="sr-only">
-            Exclusion reason
-          </label>
-          <select
-            id="hit-preview-reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value as ExcludeReason | '')}
-            aria-label="Exclusion reason"
-            className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-2 text-sm"
-          >
-            <option value="">Select a reason…</option>
-            {EXCLUDE_REASONS.map((r) => (
-              <option key={r} value={r}>
-                {reasonLabel(r)}
-              </option>
-            ))}
-          </select>
-          <Button type="button" size="sm" aria-pressed={hit.stage1_status === 'not_relevant'} variant={hit.stage1_status === 'not_relevant' ? 'destructive' : 'outline'} disabled={!reason} onClick={markNotRelevant}>
-            Not relevant
-          </Button>
-        </div>
-      </div>
+      {wide && decision}
 
       {needsAcquisition && (
         <div className="mt-2 flex flex-col gap-2 border-t border-glass-border pt-3">
