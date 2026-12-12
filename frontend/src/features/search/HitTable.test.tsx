@@ -638,7 +638,7 @@ test('shows the live raw found count from the run, separate from the deduped "in
 
   // the list's own count first, then where the bigger number comes from, so the two never read as rivals
   expect(screen.getByRole('button', { name: 'results' }).parentElement).toHaveTextContent(
-    '1 results (after filters) · 127 found across sources, before duplicates merge',
+    '1 results (after filters) · 127 found before duplicates merged',
   )
   expect(screen.getByRole('button', { name: 'How this differs from PRISMA' })).toBeInTheDocument()
 })
@@ -647,7 +647,7 @@ test('with no run yet, only the "in pool" count shows — no "found so far" clai
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  expect(screen.queryByText(/found across sources/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/found before duplicates/)).not.toBeInTheDocument()
 })
 
 test('a failed import shows an error message', async () => {

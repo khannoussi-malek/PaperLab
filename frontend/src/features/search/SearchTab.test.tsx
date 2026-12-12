@@ -249,6 +249,9 @@ test('the active run is named above the results', async () => {
   const line = await screen.findByText(/Active run: sleep and memory/)
   expect(line).toHaveTextContent(/run on Sep 24, 2026/)
   await waitFor(() => expect(line).toHaveTextContent('12 new results'))
+  // One line for the run: its state leads the same line, so no second status row stacks above the results.
+  expect(line).toHaveTextContent(/^Finished · Active run: sleep and memory/)
+  expect(screen.queryByText(/new in last batch/)).toBeNull() // only while it searches
 })
 
 test('with no active run it says results come from every run', () => {

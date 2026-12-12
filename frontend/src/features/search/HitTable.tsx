@@ -37,7 +37,7 @@ import { HIT_PREVIEW, PANE_PADDING_PX, sortVisibleRows } from '@/features/search
  * this wipes every not-yet-imported hit back to empty (confirmed first — it's destructive) when the accumulated
  * history no longer matters; already-imported papers are untouched. `run` is read for two things: whether the worker has
  * found more since the pool was last loaded (the run's own live status is shown elsewhere, SearchTab, unaffected
- * by any of this), and the live "N found across sources" count — the raw, pre-dedup total every source has turned up
+ * by any of this), and the live "N found before duplicates merged" count — the raw, pre-dedup total every source has turned up
  * (`totalRawFound`), distinct from "in pool," which is the de-duplicated count of what's actually been loaded. */
 
 const DECISION_KEYS: Record<string, 'relevant' | 'maybe'> = { r: 'relevant', m: 'maybe' }
