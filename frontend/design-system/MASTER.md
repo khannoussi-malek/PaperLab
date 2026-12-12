@@ -100,7 +100,8 @@ The app chrome is frosted glass over a faint blue/violet glow on the page backgr
     - primary is tinted glass: solid `primary` (for contrast), a 15% white sheen that fades out above the label, a lit
       top edge (`--button-rim`) and a soft primary glow;
     - outline is clear glass (`bg-glass`) and secondary is strong glass, both with a `glass-border` hairline and the
-      lit edge;
+      lit edge; disabled, they drop the glass (no fill, no lit edge, no lens) and keep the half opacity, so a button
+      that can't run never looks like one that can;
     - ghost stays bare and turns to strong glass on hover; destructive keeps its tint and gets the lit edge;
     - a press scales the button to 97% instead of nudging it 1 px, and only when motion is allowed;
     - no `backdrop-filter` on buttons: there are hundreds per page, and they sit on flat panels where a blur shows

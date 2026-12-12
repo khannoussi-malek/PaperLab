@@ -37,7 +37,25 @@ afterEach(() => {
   document.documentElement.removeAttribute('style')
 })
 
+function Toggle({ disabled }: { disabled: boolean }) {
+  return (
+    <button type="button" data-slot="button" data-variant="outline" disabled={disabled}>
+      Draft from my marks
+    </button>
+  )
+}
+
 describe('LiquidGlassProvider', () => {
+  it('leaves a disabled button out of the glass, and bends it once it is enabled', async () => {
+    chromium()
+    const { rerender } = render(<LiquidGlassProvider><Toggle disabled /></LiquidGlassProvider>)
+    const button = screen.getByRole('button', { name: 'Draft from my marks' })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(button).not.toHaveAttribute('data-lg')
+    rerender(<LiquidGlassProvider><Toggle disabled={false} /></LiquidGlassProvider>)
+    await waitFor(() => expect(button).toHaveAttribute('data-lg'))
+  })
+
   it('applies the frost, saturation and opacity live, as CSS variables on the page', () => {
     render(<LiquidGlassProvider><Probe /></LiquidGlassProvider>)
     const root = document.documentElement.style

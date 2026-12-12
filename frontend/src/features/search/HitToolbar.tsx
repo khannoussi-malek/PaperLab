@@ -97,6 +97,7 @@ export function HitToolbar({
         size="sm"
         variant="outline"
         disabled={clearPending}
+        title="Clears results not yet imported, from every run"
         onClick={() => {
           if (window.confirm('Clear every result not yet imported? Papers already in your corpus stay untouched.')) {
             onClearOld()

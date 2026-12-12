@@ -23,7 +23,8 @@ const AREA_SELECTORS: Record<GlassArea, string> = {
     '.citation-card',
   ].join(','),
   chrome: '[data-glass-area="chrome"]',
-  buttons: '[data-slot="button"][data-variant="outline"],[data-slot="button"][data-variant="secondary"]',
+  // A disabled button is left plain (button.tsx), so it reads as off next to the glass ones that work.
+  buttons: '[data-slot="button"][data-variant="outline"]:not(:disabled),[data-slot="button"][data-variant="secondary"]:not(:disabled)',
   reader: '[data-glass-area="reader"]',
 }
 
@@ -157,8 +158,8 @@ function useLenses(selector: string, edge: number): Lens[] {
       }
       if (sweep) schedule()
     })
-    // data-variant: a button that turns outline (or stops being one) joins or leaves the glass.
-    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-variant'] })
+    // data-variant and disabled: a button that turns outline or gets enabled (or the reverse) joins or leaves the glass.
+    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-variant', 'disabled'] })
     resyncRef.current = schedule
     schedule()
     return () => {
