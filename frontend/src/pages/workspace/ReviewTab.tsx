@@ -67,7 +67,7 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
 }
 
 /** Step 1 shows the results, or the snowball tree: where each paper came from. */
-function StepOne({ tree, onTabChange, treeCount, results, treeView }: { tree: boolean; onTabChange: (tab: WorkspaceTab) => void; treeCount?: number; results: ReactNode; treeView: ReactNode }) {
+function StepOne({ tree, onTabChange, treeCount, results, treeView }: { tree: boolean; onTabChange: (tab: WorkspaceTab) => void; treeCount?: number | string; results: ReactNode; treeView: ReactNode }) {
   return (
     <Tabs value={tree ? 'tree' : 'search'} onValueChange={(value) => onTabChange(value as WorkspaceTab)} className="min-h-0 flex-1 gap-2">
       <TabsList aria-label="Step 1 view" className="h-7 self-start text-xs">

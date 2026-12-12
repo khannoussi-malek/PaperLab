@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
 import { sileo } from 'sileo'
 import type { ProvenanceOut, ProvNode } from '@/entities'
 import { useWorkspacePapers } from '@/services/queries'
@@ -104,7 +105,7 @@ export function NavigatorView({ workspaceId, data }: { workspaceId: string; data
                   {library.slice(0, 20).map((p) => (
                     <li key={p.id} className="flex items-center gap-2 px-2 py-1 text-sm">
                       <span className="min-w-0 flex-1 truncate">{p.title}{p.year ? ` · ${p.year}` : ''}</span>
-                      <Button type="button" size="xs" variant="ghost" aria-label={`Step in to ${p.title}`} onClick={() => go([{ id: 'root:hand', via: 'hand' }, { id: `paper:${p.id}`, via: 'hand' }])}>Step in ›</Button>
+                      <Button type="button" size="xs" variant="outline" aria-label={`Step in to ${p.title}`} onClick={() => go([{ id: 'root:hand', via: 'hand' }, { id: `paper:${p.id}`, via: 'hand' }])}>Step in ›</Button>
                     </li>
                   ))}
                 </ul>
@@ -112,7 +113,7 @@ export function NavigatorView({ workspaceId, data }: { workspaceId: string; data
             )}
             {data.roots.map((r) => (
               <section key={r.id} className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium">{`🔍 ${r.label}`}</h3>
+                <h3 className="flex items-center gap-1 text-sm font-medium"><Search aria-hidden className="size-3.5" />{r.label}</h3>
                 <NextPapers {...lists} parentId={r.id} />
               </section>
             ))}

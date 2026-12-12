@@ -41,6 +41,18 @@ export type MarkGroup = { key: string; title: string; cut: boolean; marks: Paper
 
 const sectionTitle = (section: Pick<Section, 'title'>): string => section.title ?? 'Before the first heading'
 
+/** Where a mark starts on the page: its first rect's top, then its left (PDF points, y grows downward). */
+const startOf = (mark: PaperMark): [number, number, number] => {
+  const [x0 = 0, y0 = 0] = (mark.bbox as number[][])[0] ?? []
+  return [mark.page, y0, x0]
+}
+/** Reading order within a section, so the list never depends on the order the model returned them. */
+const byPosition = (a: PaperMark, b: PaperMark) => {
+  const [pa, ya, xa] = startOf(a)
+  const [pb, yb, xb] = startOf(b)
+  return pa - pb || ya - yb || xa - xb
+}
+
 /** Marks grouped by section, in the paper's reading order; back matter is never marked. A mark with no known section goes last. */
 export function groupBySection(marks: PaperMark[], sections: Section[], cuts: { chunk_id: string; cut: boolean }[]): MarkGroup[] {
   const cutOf = (key: string) => cuts.find((c) => c.chunk_id === key)?.cut ?? false
@@ -49,10 +61,10 @@ export function groupBySection(marks: PaperMark[], sections: Section[], cuts: { 
     key: s.first_chunk_id,
     title: sectionTitle(s),
     cut: cutOf(s.first_chunk_id),
-    marks: marks.filter((m) => m.section_chunk_id === s.first_chunk_id),
+    marks: marks.filter((m) => m.section_chunk_id === s.first_chunk_id).sort(byPosition),
   }))
   const knownIds = new Set(known.map((s) => s.first_chunk_id))
-  const orphans = marks.filter((m) => !knownIds.has(m.section_chunk_id))
+  const orphans = marks.filter((m) => !knownIds.has(m.section_chunk_id)).sort(byPosition)
   return orphans.length > 0 ? [...groups, { key: 'other', title: 'Other sections', cut: false, marks: orphans }] : groups
 }
 

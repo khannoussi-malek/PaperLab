@@ -37,8 +37,10 @@ import { HIT_PREVIEW, PANE_PADDING_PX, sortVisibleRows } from '@/features/search
  * this wipes every not-yet-imported hit back to empty (confirmed first — it's destructive) when the accumulated
  * history no longer matters; already-imported papers are untouched. `run` is read for two things: whether the worker has
  * found more since the pool was last loaded (the run's own live status is shown elsewhere, SearchTab, unaffected
- * by any of this), and the live "N found so far" count — the raw, pre-dedup total every source has turned up
+ * by any of this), and the live "N found across sources" count — the raw, pre-dedup total every source has turned up
  * (`totalRawFound`), distinct from "in pool," which is the de-duplicated count of what's actually been loaded. */
+
+const DECISION_KEYS: Record<string, 'relevant' | 'maybe'> = { r: 'relevant', m: 'maybe' }
 export function HitTable({
   workspaceId,
   run,
@@ -234,7 +236,16 @@ export function HitTable({
           ref={parentRef}
           aria-label="Result list"
           tabIndex={0}
-          onKeyDown={onListKeyDown}
+          onKeyDown={(event) => {
+            // R and M decide the previewed result from the keyboard; Not relevant needs a reason, so it stays a click.
+            // Keys from a row's portaled menu bubble here through React; they belong to the menu.
+            if (!event.currentTarget.contains(event.target as Node)) return
+            const status = event.metaKey || event.ctrlKey || event.altKey ? undefined : DECISION_KEYS[event.key.toLowerCase()]
+            if (status && previewed) {
+              event.preventDefault()
+              if (!event.repeat) onReview(previewed.id, { stage1_status: status })
+            } else onListKeyDown(event)
+          }}
           className="min-h-0 overflow-auto outline-none"
         >
           {listState}

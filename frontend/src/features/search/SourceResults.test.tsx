@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import type { SearchRun } from '@/entities'
 import { SourceResults } from '@/features/search/SourceResults'
@@ -74,4 +74,13 @@ test('a source that did not finish is named in the fold line, and the fold opens
   const details = screen.getByRole('list').closest('details')!
   expect(details.querySelector('summary')!.textContent).toBe('Each source · 2 sources · Semantic Scholar gave up')
   expect(details.open).toBe(true)
+})
+
+test('a missing-key warning is an alert with a link to Paper sources, not a typed path', () => {
+  const message = 'Semantic Scholar refuses most searches without an API key, so expect no results from it. A free key fixes this: Settings → Paper sources.'
+  render(<SourceResults run={run({ outcome: 'complete', warnings: [{ source: 'semantic_scholar', message }] })} />)
+  const alert = screen.getByRole('status')
+  expect(alert).toHaveTextContent('Semantic Scholar refuses most searches without an API key, so expect no results from it. A free key fixes this.')
+  expect(alert).not.toHaveTextContent('Settings →')
+  expect(within(alert).getByRole('link', { name: 'Open Paper sources' })).toHaveAttribute('href', '#/settings/sources')
 })

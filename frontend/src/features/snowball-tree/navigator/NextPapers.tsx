@@ -27,6 +27,8 @@ export function grabLine(node: ProvNode, data: ProvenanceOut, state: GrabState |
   return '⤓ Grab next papers'
 }
 
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 function Row({ node, kind, workspaceId, data, onStep, grab, grabs, parentId }: { node: ProvNode; kind: string } & Props) {
   const target = branchTarget(node)
   const isHit = target !== null && 'hit_id' in target
@@ -41,20 +43,18 @@ function Row({ node, kind, workspaceId, data, onStep, grab, grabs, parentId }: {
       </div>
       {node.reason && <p className="line-clamp-1 text-xs text-muted-foreground">{node.reason}</p>}
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {!isHit ? <span>no fit score</span> : fit != null ? <span className="rounded-full bg-muted px-2 py-0.5">{`fits ${fit}/5`}</span> : (
-          <>
-            <span className="rounded-full bg-muted px-2 py-0.5">not read yet</span>
-            <SummariseNow workspaceId={workspaceId} hitId={node.id} describedBy={titleId} />
-          </>
-        )}
-        <span className="text-muted-foreground">{decisionWord(node.decision)}</span>
+        {!isHit ? <span>No fit score</span> : <span className="rounded-full bg-muted px-2 py-0.5">{fit != null ? `Fits ${fit}/5` : 'Not read yet'}</span>}
+        <span className="text-muted-foreground">{sentenceCase(decisionWord(node.decision))}</span>
         <span className="flex-1" />
-        {target && (
-          <Button type="button" size="xs" variant="ghost" aria-describedby={titleId} disabled={state?.status === 'pending'} onClick={() => grab(node.id, target)}>
-            {grabLine(node, data, state)}
-          </Button>
-        )}
-        <Button type="button" size="xs" aria-describedby={titleId} onClick={() => onStep(parentId, node.id, kind)}>Step in ›</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isHit && fit == null && <SummariseNow workspaceId={workspaceId} hitId={node.id} describedBy={titleId} />}
+          {target && (
+            <Button type="button" size="xs" variant="ghost" aria-describedby={titleId} disabled={state?.status === 'pending'} onClick={() => grab(node.id, target)}>
+              {grabLine(node, data, state)}
+            </Button>
+          )}
+          <Button type="button" size="xs" variant="outline" aria-describedby={titleId} onClick={() => onStep(parentId, node.id, kind)}>Step in ›</Button>
+        </div>
       </div>
       {state?.status === 'error' && <p role="alert" className="text-xs text-destructive">{state.text}</p>}
     </li>

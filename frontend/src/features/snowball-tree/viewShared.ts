@@ -24,6 +24,6 @@ export function branchTarget(n: ProvNode): BranchTarget | null {
 export const SVG_TONE: Record<DecisionKey | 'root', string> = {
   relevant: 'fill-included/20 stroke-included',
   not_relevant: 'fill-destructive/20 stroke-destructive',
-  none: 'fill-muted stroke-border',
+  none: 'fill-muted stroke-muted-foreground/40',
   root: 'fill-card stroke-foreground',
 }

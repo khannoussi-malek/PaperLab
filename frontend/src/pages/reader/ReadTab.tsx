@@ -26,7 +26,9 @@ export function ReadTab({ tab, onTabChange, readingPass, pass1, quiz, pass3 }: P
   const body: Record<Step, ReactNode> = { pass1, quiz, pass3 }
   return (
     <Tabs value={shown} onValueChange={(value) => onTabChange(value as Step)} className="min-h-0 flex-1 gap-0">
-      <TabsList aria-label="Passes" className="mx-4 mt-3 w-auto">
+      {/* An edge under the passes: the pass below scrolls out of sight under a line, not straight into the tabs. */}
+      <div className="border-b border-glass-border px-4 pt-3 pb-3">
+      <TabsList aria-label="Passes" className="w-auto">
         {STEPS.map((step) => {
           const done = readingPass >= step.pass
           return (
@@ -37,6 +39,7 @@ export function ReadTab({ tab, onTabChange, readingPass, pass1, quiz, pass3 }: P
           )
         })}
       </TabsList>
+      </div>
       {STEPS.map((step) => (
         <TabsContent key={step.tab} value={step.tab} forceMount hidden={shown !== step.tab} className="flex min-h-0 flex-1 flex-col text-base">
           {body[step.tab]}

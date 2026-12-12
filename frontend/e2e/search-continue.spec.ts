@@ -16,6 +16,6 @@ test('Continue on a stopped run restarts it', async ({ page, request, workspaceI
   const cont = page.getByRole('button', { name: 'Continue: fetch the next results from 1 source' })
   await expect(cont).toBeVisible()
   await cont.click()
-  await expect(page.getByText(/^(running|exhausted) ·/)).toBeVisible()
+  await expect(page.getByText(/^(Searching|Finished) ·/)).toBeVisible()
   await expect(cont).toBeHidden()
 })

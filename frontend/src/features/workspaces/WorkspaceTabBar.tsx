@@ -6,7 +6,7 @@ import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Term } from '@/components/Term'
 import { TOP_TABS, tabAriaLabel, type TabMeta, type TopTab } from './workspaceTabs'
 
-export type Counts = Partial<Record<TabMeta['value'], number>>
+export type Counts = Partial<Record<TabMeta['value'], number | string>>
 
 /** The step line, with "PRISMA" explained wherever it appears. */
 export function StepLine({ text }: { text: string }) {

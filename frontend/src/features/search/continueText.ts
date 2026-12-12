@@ -20,3 +20,15 @@ const REFUSALS: Record<string, string> = {
 
 /** A refused Continue in plain words; an unknown message stays as it came. */
 export const continueRefusal = (message: string) => REFUSALS[message] ?? message
+
+const STATUS_WORDS: Record<string, string> = {
+  running: 'Searching',
+  stopping: 'Stopping',
+  stopped: 'Stopped',
+  exhausted: 'Finished',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+}
+
+/** A run's state in plain words ("Finished", not the internal "exhausted"); an unknown one stays raw. */
+export const runStatusText = (status: string): string => STATUS_WORDS[status] ?? status

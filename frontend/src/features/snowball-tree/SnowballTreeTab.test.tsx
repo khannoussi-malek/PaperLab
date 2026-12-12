@@ -69,6 +69,17 @@ test('colours follow the decision via data attributes', () => {
   expect(screen.getByRole('button', { name: 'Lonely seed, level 0, not screened' }).getAttribute('data-decision')).toBe('none')
 })
 
+test('a check marks included papers and a cross excluded ones, so colour is not the only cue', () => {
+  setup()
+  const icons = (name: string) => [...screen.getByRole('button', { name }).querySelectorAll('svg')].map((s) => s.getAttribute('class'))
+  expect(icons('Seed paper, level 0, included').join()).toContain('lucide-check')
+  expect(icons('Excluded one, level 1, excluded').join()).toContain('lucide-x')
+  expect(icons('Lonely seed, level 0, not screened').join()).not.toMatch(/lucide-(check|x)\b/)
+  const legend = screen.getByLabelText('Legend')
+  expect(legend.querySelector('svg.lucide-check')).toBeTruthy()
+  expect(legend.querySelector('svg.lucide-x')).toBeTruthy()
+})
+
 test('zero-found seed renders with its error', () => {
   setup()
   expect(screen.getByText('0 found')).toBeTruthy()

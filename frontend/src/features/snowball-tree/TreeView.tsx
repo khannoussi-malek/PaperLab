@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check, X } from 'lucide-react'
 import type { LevelStats, ProvenanceOut, ProvNode } from '@/entities'
 import { friendlySnowballError } from '@/entities/snowballText'
 import { cn } from '@/lib/utils'
@@ -28,7 +28,12 @@ const EMPTY = new Set<string>()
 export const TONE: Record<string, string> = {
   relevant: 'border-included bg-included/10',
   not_relevant: 'border-destructive bg-destructive/10',
-  none: 'border-border bg-muted',
+  none: 'border-muted-foreground/40 bg-muted',
+}
+/** Included and excluded also carry an icon, so the colour is never the only cue. */
+const MARK: Record<string, React.ReactNode> = {
+  relevant: <Check aria-hidden className="size-3 shrink-0 text-included" />,
+  not_relevant: <X aria-hidden className="size-3 shrink-0 text-destructive" />,
 }
 const curve = (x1: number, y1: number, x2: number, y2: number) => {
   const mid = (x1 + x2) / 2
@@ -70,6 +75,7 @@ function BoxButton({ box, selected, busy, onSelect }: { box: Box; selected: bool
       )}
     >
       <span className={cn('flex gap-1', root ? 'items-center' : 'items-start')}>
+        {MARK[decision]}
         <span className={cn('min-w-0 flex-1 font-medium', root ? 'truncate' : node?.zero_found_error != null ? 'line-clamp-1 break-words' : 'line-clamp-2 break-words')} title={titleOf(box)}>{titleOf(box)}</span>
         {node?.branch && <BranchMark branch={node.branch} />}
         {busy && <span className="shrink-0 text-[10px] text-muted-foreground">Snowballing…</span>}
@@ -163,8 +169,8 @@ const Canvas = memo(function Canvas({ layout, levels, parents, selected, snowbal
   )
 })
 
-function Swatch({ tone, label }: { tone: string; label: string }) {
-  return <span className="flex items-center gap-1"><span aria-hidden className={cn('inline-block h-3 w-5 rounded-sm border', tone)} />{label}</span>
+function Swatch({ decision, label }: { decision: string; label: string }) {
+  return <span className="flex items-center gap-1"><span aria-hidden className={cn('inline-flex h-3.5 w-5 items-center justify-center rounded-sm border', TONE[decision])}>{MARK[decision]}</span>{label}</span>
 }
 function Line({ dashed, label }: { dashed?: boolean; label: string }) {
   return (
@@ -180,9 +186,9 @@ export function Legend() {
     <div aria-label="Legend" role="group" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <Line label="it cites" />
       <Line dashed label="cited by" />
-      <Swatch tone={TONE.relevant} label="included" />
-      <Swatch tone={TONE.not_relevant} label="excluded" />
-      <Swatch tone={TONE.none} label="not screened" />
+      <Swatch decision="relevant" label="included" />
+      <Swatch decision="not_relevant" label="excluded" />
+      <Swatch decision="none" label="not screened" />
     </div>
   )
 }

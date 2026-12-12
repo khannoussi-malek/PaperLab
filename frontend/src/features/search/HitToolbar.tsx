@@ -65,7 +65,6 @@ export function HitToolbar({
         />
       </label>
       <span className="text-muted-foreground">
-        {rawFound !== undefined && `${rawFound} found so far · `}
         {listLoading ? (
           'Loading results…' // not "0 results": a big ranked pool takes seconds
         ) : (
@@ -73,7 +72,9 @@ export function HitToolbar({
             {filter ? `${visibleCount} of ${totalCount}` : totalCount} <Term term="results">results</Term>{' '}
             (after filters)
           </>
-        )}{' '}
+        )}
+        {/* The raw total every source turned up: bigger, because one paper found by three sources counts three times. */}
+        {rawFound !== undefined && ` · ${rawFound} found across sources, before duplicates merge`}{' '}
         <Term term="identified">How this differs from PRISMA</Term>
       </span>
       <Button

@@ -41,10 +41,22 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 test('the starting point lists the searches with their first papers', () => {
   setup()
-  expect(screen.getByText('🔍 graph search')).toBeTruthy()
+  const heading = screen.getByRole('heading', { name: 'graph search' })
+  expect(heading.querySelector('svg.lucide-search')).toBeTruthy() // an icon, not an emoji
   expect(row('Paper A')).toBeTruthy()
   expect(row('Paper D')).toBeTruthy()
   expect(screen.queryByRole('navigation', { name: 'Snowball path' })).toBeNull()
+})
+
+test('a row: sentence-case chips, Summarise now with the actions, and an outline Step in', () => {
+  setup()
+  const b = within(row('Paper D'))
+  expect(b.getByText('Not read yet')).toBeTruthy()
+  expect(b.getByText('Not screened')).toBeTruthy()
+  expect(b.getByRole('button', { name: 'Step in ›' }).dataset.variant).toBe('outline')
+  const actions = b.getByRole('button', { name: 'Step in ›' }).parentElement!
+  expect(within(actions).getByRole('button', { name: 'Summarise now' })).toBeTruthy()
+  expect(within(actions).queryByText('Not read yet')).toBeNull()
 })
 
 test('Start from a paper lists matches from the tree and the library, and picking one opens its card', async () => {
@@ -315,7 +327,7 @@ test('Summarise now with no model set up points to Settings', async () => {
 test('the current crumb is aria-current=page and row buttons are described by the row title', () => {
   setup(prov(), 'root:r1,A')
   expect(crumbs().getByRole('button', { name: 'Paper A' }).getAttribute('aria-current')).toBe('page')
-  expect(crumbs().getByRole('button', { name: '🔍 graph search' }).getAttribute('aria-current')).toBeNull()
+  expect(crumbs().getByRole('button', { name: 'graph search' }).getAttribute('aria-current')).toBeNull()
   const step = within(row('Paper B')).getByRole('button', { name: 'Step in ›' })
   expect(document.getElementById(step.getAttribute('aria-describedby')!)?.textContent).toBe('Paper B')
 })

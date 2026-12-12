@@ -9,7 +9,7 @@ import { SavedSearches } from '@/features/search/SavedSearches'
 import { RunsList } from '@/features/search/RunsList'
 import { RunSummary } from '@/features/search/RunSummary'
 import { Button } from '@/components/ui/button'
-import { continueLabel, continueRefusal, pausedText } from '@/features/search/continueText'
+import { continueLabel, continueRefusal, pausedText, runStatusText } from '@/features/search/continueText'
 import { ScreeningAssist } from '@/features/search/ScreeningAssist'
 import { SourceResults } from '@/features/search/SourceResults'
 
@@ -64,7 +64,7 @@ export function SearchTab({
             fallback={null}
             className="size-8"
           />
-          {pausedText(run.data) ?? run.data.status} · {(run.data.stats_json?.last_batch_new_hits as number | undefined) ?? 0} new in last
+          {pausedText(run.data) ?? runStatusText(run.data.status)} · {(run.data.stats_json?.last_batch_new_hits as number | undefined) ?? 0} new in last
           batch
           {run.data.stats_json?.cut_short === true && run.data.stopped_at && (
             <span className="ml-2">

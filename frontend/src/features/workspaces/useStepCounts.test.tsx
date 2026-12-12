@@ -6,11 +6,17 @@ import { useStepCounts } from './useStepCounts'
 
 const hit = (extra: object = {}) => ({ id: 'h', ...extra })
 
-function mock(byStatus: Record<string, object[]>, saved: object[] = []) {
-  vi.spyOn(queries, 'useSavedSearches').mockReturnValue({ data: saved } as any)
+function mock(byStatus: Record<string, object[]>) {
   vi.spyOn(queries, 'useSearchHits').mockImplementation(((_ws: string, _s?: string, status?: string) => ({
     data: { pages: [{ items: byStatus[status ?? ''] ?? [], next_cursor: null }] },
     hasNextPage: false,
+  })) as any)
+}
+
+function mockByDecision(byDecision: Record<string, object[]>, hasNextPage = false) {
+  vi.spyOn(queries, 'useSearchHits').mockImplementation(((_ws: string, decision?: string, status?: string) => ({
+    data: { pages: [{ items: status ? [] : (byDecision[decision ?? ''] ?? []), next_cursor: null }] },
+    hasNextPage: !status && hasNextPage,
   })) as any)
 }
 
@@ -22,12 +28,22 @@ test('papers saved without a PDF count as waiting for a PDF, never as pending ve
   expect(result.current).toEqual({ acquisition: 3, screening: 1 })
 })
 
-test('the Search tab counts what saved searches found since the reader last looked', () => {
-  mock({}, [{ new_hits: 2 }, { new_hits: 0 }, { new_hits: 3 }])
-  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBe(5)
+test('the Search tab counts the results still to screen', () => {
+  mockByDecision({ undecided: [hit(), hit(), hit()] })
+  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBe(3)
 })
 
-test('with nothing new the Search tab has no count', () => {
-  mock({}, [{ new_hits: 0 }])
+test('with nothing left to screen the Search tab has no count', () => {
+  mockByDecision({ undecided: [] })
   expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBeUndefined()
+})
+
+test('with more results to load the Search count says "at least"', () => {
+  mockByDecision({ undecided: [hit(), hit()] }, true)
+  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBe('2+')
+})
+
+test('a result decided since the list loaded no longer counts', () => {
+  mockByDecision({ undecided: [hit(), hit({ stage1_status: 'relevant' })] })
+  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBe(1)
 })

@@ -636,9 +636,9 @@ test('shows the live raw found count from the run, separate from the deduped "in
   renderWithClient(<HitTable workspaceId="ws-1" run={run as never} />)
   await pool().findByText('a paper about llms')
 
-  expect(screen.getByText(/127 found so far/)).toBeInTheDocument()
+  // the list's own count first, then where the bigger number comes from, so the two never read as rivals
   expect(screen.getByRole('button', { name: 'results' }).parentElement).toHaveTextContent(
-    '127 found so far · 1 results (after filters)',
+    '1 results (after filters) · 127 found across sources, before duplicates merge',
   )
   expect(screen.getByRole('button', { name: 'How this differs from PRISMA' })).toBeInTheDocument()
 })
@@ -647,7 +647,7 @@ test('with no run yet, only the "in pool" count shows — no "found so far" clai
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  expect(screen.queryByText(/found so far/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/found across sources/)).not.toBeInTheDocument()
 })
 
 test('a failed import shows an error message', async () => {
@@ -1042,4 +1042,21 @@ test('the ranked sort ranks only the inbox finds, trained on every decision', as
   renderWithClient(<HitTable workspaceId="ws-1" inbox={inbox} onLeaveInbox={() => {}} />)
   expect(await pool().findByText('a paper about llms')).toBeInTheDocument()
   expect(ranked).toHaveBeenCalledWith('ws-1', 200, { saved_search_id: 's1', found_after: '2026-10-02T00:00:00Z' })
+})
+
+test('on the result list, R marks the previewed result relevant and M marks it maybe', async () => {
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('a paper about llms')
+  const list = screen.getByLabelText('Result list')
+  fireEvent.keyDown(list, { key: 'r' })
+  await waitFor(() => expect(api.patchSearchHit).toHaveBeenCalledWith('ws-1', 'h1', { stage1_status: 'relevant' }))
+  fireEvent.keyDown(list, { key: 'm' })
+  await waitFor(() => expect(api.patchSearchHit).toHaveBeenCalledWith('ws-1', 'h1', { stage1_status: 'maybe' }))
+  fireEvent.keyDown(list, { key: 'r', metaKey: true }) // a shortcut of the browser's, not ours
+  fireEvent.keyDown(list, { key: 'm', repeat: true }) // a held key sends one decision, not one per repeat
+  // A row menu is portaled out of the list, but its keys still bubble through React: typing there must not decide.
+  fireEvent.pointerDown(within(list).getAllByRole('button', { name: 'Result actions' })[0], { button: 0, ctrlKey: false })
+  fireEvent.keyDown(await screen.findByRole('menu'), { key: 'r' })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(api.patchSearchHit).toHaveBeenCalledTimes(2)
 })

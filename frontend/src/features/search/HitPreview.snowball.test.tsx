@@ -59,3 +59,11 @@ test('screening buttons are neutral until chosen, then the current one is presse
   expect(screen.getByRole('button', { name: 'Relevant' }).getAttribute('aria-pressed')).toBe('true')
   expect(screen.getByRole('button', { name: 'Maybe' }).getAttribute('aria-pressed')).toBe('false')
 })
+
+test('deciding comes first: Relevant sits above Find citing & cited papers', () => {
+  mount()
+  const relevant = screen.getByRole('button', { name: 'Relevant' })
+  const snowball = screen.getByRole('button', { name: 'Find citing & cited papers' })
+  expect(relevant.compareDocumentPosition(snowball) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByText('On the list: R relevant · M maybe · ↑↓ next')).toBeInTheDocument()
+})

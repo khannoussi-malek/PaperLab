@@ -28,3 +28,8 @@ it('picking a pass changes the tab', () => {
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Third pass' }))
   expect(onTabChange).toHaveBeenCalledWith('pass3')
 })
+
+it('draws an edge under the passes, so the pass content scrolls out of sight under a line', () => {
+  renderTab('pass1')
+  expect(screen.getByRole('tablist', { name: 'Passes' }).parentElement!.className).toContain('border-b')
+})
