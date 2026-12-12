@@ -40,7 +40,7 @@ changing work areas. Don't replace the whole shell for every feature."*
 - **A view never draws its own chrome.** No page title bigger than `text-base`, no per-page theme toggle, no per-page
   navigation buttons, no `mx-auto max-w-*` centring the whole page. A page that did any of these read as a web page.
 - **Actions go in the toolbar**, quiet (`variant="ghost" size="sm"`) except the one primary action per view, which
-  stays `default` ("Upload PDFs", "New chart").
+  stays `default` ("Add papers", "New chart").
 - **A drill-down gets `back`**, not a link in its body: a chart backs out to Charts, a dataset to where it came from.
   The rail stays lit on the section it belongs to (`activeNav` in `@/components/nav`).
 - **Content is capped, not centred**: a view wraps its content in a `max-w-*` that suits it, left-aligned inside the
@@ -127,7 +127,7 @@ The app chrome is frosted glass over a faint blue/violet glow on the page backgr
       bends outwards, which samples past the surface where the backdrop is empty.
     - **Areas:**
       - floating: Radix menus, popovers, selects and dialogs by `data-slot`, plus `.citation-card` and
-        `.reading-popover`;
+        the reader's floating cards;
       - chrome: `data-glass-area="chrome"` on the shell toolbar and `NavRail`;
       - buttons: outline and secondary only (primary is solid);
       - reader: `data-glass-area="reader"` on the reader toolbar and right panel.
@@ -251,9 +251,13 @@ Fonts: body `Atkinson Hyperlegible Next Variable` (`font-sans`), headings `Crims
   <N> MB" / "Downloading the search model" / "Search source" / "Connection" / "Model" / "Switch search to <label>" /
   "Switch search to <label>?" / "Switch" / "Rebuilding search" / "Try again" / "Pull nomic-embed-text · 274 MB" /
   "Use another search source". Also `.reference-row`, `.references-summary`
-  and `.reference-list`. Also `.reading-chip`, `.reading-popover`, `li.paper-row[data-paper-id]`, and the names
-  "Reading" (the button, the library menu's submenu and the rail item), "Passes finished", "Decision", "None yet",
-  "Pass 1"–"Pass 3", "Keep", "Later", "Drop", "Not decided", "Open References".
+  and `.reference-list`. Also `.reading-chip`, `li.paper-row[data-paper-id]`, and the names
+  "Reading: …" (the reader toolbar's chip), "Reading" (the library menu's submenu and the list's filter), "Passes
+  finished", "Decision", "None yet", "Pass 1"–"Pass 3", "Keep", "Later", "Drop", "Not decided", "Open References".
+  Since the simplify passes (#298, #299): the reader's "Notes" / "Chat" / "Read" / "Related" tabs, the "More" menu
+  (Data, Evidence), the "Passes" and "Review steps" / "Step 1 view" tablists, the "Workspace" tablist
+  (Papers / Notes / Chat / Evidence / Write / "Systematic review"), the "Add papers" menu button, "Sort papers",
+  "Check an idea" and "Delete from library…".
   Also the names "Connect Claude" / "Open Connect Claude" / "Your system" (tabs "macOS" / "Windows" / "Windows + WSL" /
   "Linux") / "PaperLab folder" / "Copy" / "Copied" / "Check the server", and the regions "Claude Desktop" / "Claude
   Code" / "Check PaperLab's side".
@@ -485,8 +489,9 @@ Input with a custom dropdown; Dialog for modal content, High).
   workspace with this name already exists". Delete asks with `window.confirm`, like papers and notes, and says
   "Papers and notes stay in your library".
 - **Paper rows:** one row component everywhere (`PaperList`). Its `EllipsisVertical` "Paper actions" menu holds the
-  "Add to workspace…" submenu (`DropdownMenuCheckboxItem`s that stay open while ticking) and, on a workspace home,
-  "Remove from workspace".
+  "Add to workspace…" submenu (`DropdownMenuCheckboxItem`s that stay open while ticking), the Reading submenu, on a
+  workspace home "Remove from workspace", and last, after a separator, the destructive "Delete from library…" (asks with
+  `window.confirm` first). Rows have no trash icon of their own (#299). The right-click menu shows the same items.
 - **Paper search:** `PaperList` opens with a search bar (`PaperSearch`), so the library and every workspace's Papers tab
   get it. A shadcn `InputGroup` on glass (`h-10 rounded-xl border-glass-border`): a `Search` icon that turns `primary` while
   the field has focus, the `type="search"` field "Search papers" (placeholder "Search by title, author, year or venue";
@@ -498,10 +503,22 @@ Input with a custom dropdown; Dialog for modal content, High).
   an author's surname or a year." and an outline "Clear search". The preview
   hides until something matches.
 - **Workspace home:** the workspace name is the shell's title (and takes focus on arrival, so a keyboard user lands
-  somewhere after the page remounts); "N papers · M notes" is the status bar. Tabs are
-  shadcn `Tabs` kept in the hash (`?tab=notes|chat`, `location.replace`), all `forceMount`ed. Papers: "Add papers" is
-  the view's primary button, "Upload PDFs" is outline.
-- **Add papers:** a `Dialog` on strong glass with a `Command` checklist of library papers not yet in the workspace.
+  somewhere after the page remounts); "N papers · M notes" is the status bar. Six tabs (since #299), shadcn `Tabs`
+  kept in the hash, all `forceMount`ed: Papers · Notes · Chat · Evidence · Write · **Systematic review**. A review
+  step's URL value (`?tab=search|tree|acquisition|screening|reading|prisma`) opens Systematic review on that step, so
+  old links still work. Systematic review is a step bar ("Review steps": 1 Search & screen · 2 Get PDFs · 3 Full-text
+  review · 4 Reading list · 5 PRISMA report, counts as badges and in the names), the active step's one-line purpose,
+  then the step. The snowball tree is step 1's second view ("Step 1 view": Results / Snowball tree). The tab reopens
+  the step last shown on the page. Papers: the **Add papers ▾** menu is the view's one primary button.
+- **Add papers ▾ (since #299):** one `DropdownMenu` button (`AddPapersMenu`) for every way in. Each item has a muted
+  second line: Add from library (workspace only, off when read-only), Upload PDFs (off while an upload runs; the
+  trigger then reads "Uploading…"), Find by DOI or title, Import from Zotero. The dialogs and the file input sit outside
+  the menu, so they outlive it. The library uses the same menu without Add from library; beside it a ghost
+  **Check an idea** opens the novelty check ("Has this been done?") in a dialog.
+- **Search & screen folds:** Saved searches fold behind "Saved searches · 2 saved · 3 new" (or "none yet"), and a
+  run's per-source list behind "Each source · N sources", which names any source that gave up or is still failing and
+  then opens by itself. Warnings and "Partial search" stay outside the fold.
+- **Add from library:** a `Dialog` ("Add papers") on strong glass with a `Command` checklist of library papers not yet in the workspace.
   The item's check mark is `data-checked`; the footer's primary button counts the choice ("Add 2 papers").
 - **Tab bar as liquid glass** (owner, 2026-11-07: "a glass effect and an animation between tabs; slow it down and show
   the glass"). `WorkspaceTabBar` draws the bar as tinted glass with a lit edge. It has no blur of its own: a blurring
@@ -800,8 +817,8 @@ Pattern from ui-ux-pro-max (`search.py "search results list with add button in m
 result suggests what to try next (severity Medium). Its "autocomplete as you type" advice is declined on purpose: a
 search asks every paper source that is on, and OpenAlex costs money past a small daily allowance, so search runs on
 submit.
-- **Find papers:** an outline button (`Search`) beside Upload PDFs, in the library's toolbar and a workspace's Papers tab,
-  opens a shadcn `Dialog` (`sm:max-w-2xl`, glass like Add papers). One `Input` labelled "Title, DOI, arXiv ID or
+- **Find papers:** the Add papers menu's "Find by DOI or title" (in the library and a workspace's Papers tab) opens a
+  shadcn `Dialog` titled "Find papers" (`sm:max-w-2xl`, glass like Add papers). One `Input` labelled "Title, DOI, arXiv ID or
   OpenAlex ID" and a Search submit button, disabled and reading "Searching…" while a search runs. Results scroll inside
   the dialog (`max-h-[60vh]`). Sources that failed while others answered show above the results in a non-destructive
   glass `Alert` (`Info`, `role="status"`, `.search-notices`). An error that stops the search altogether is an
@@ -820,14 +837,12 @@ submit.
 
 Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Active State*, *Disabled States* (§10, References).
 
-- **The reader's control:** an outline `sm` **Reading** button in `ReaderToolbar`, right after the title, `BookOpenCheck`
-  plus a `Badge variant="secondary" reading-chip` when the paper has a level or a decision — so its accessible name is
-  "Reading" or "Reading Pass 2 · Later", the badge text after `aria-label`, never from content alone. It opens a
-  non-modal `Popover` (`reading-popover`, `w-96`, `bg-glass-strong`): two `RadioGroup`s side by side, **Passes
-  finished** and **Decision**, each saving on change; then the next pass's guide from `entities/passes.ts`
-  (steps, "Done when", the five Cs and the decision line at pass 1, an **Open References** button at passes 1–2); at
-  level 3, one line saying every pass is finished. A last, muted line: "Only you set this. PaperLab never marks a
-  pass for you." (D118). Escape returns focus to the button (Radix).
+- **The reader's control (since #298):** a ghost `sm` chip in `ReaderToolbar` named "Reading: <state>" ("Not started"
+  when nothing is set). It opens the side panel's **Read** tab on the next pass (`nextStep`). Each pass ends with a
+  footer (`PassFooter`): "Mark pass n done" (or "Pass n done ✓" + Undo), at pass 1 the **Decision** group (Keep /
+  Later / Drop, `aria-pressed`), a "History" fold, and the muted line "Only you set this. PaperLab never marks a
+  pass for you." (D118). The pass guide (steps, "Done when", the five Cs, **Open References**) sits in the pass's
+  "More for this pass" fold (`PassGuide`).
 - **The library:** every paper row gets the same chip (`reading-chip`, before the `.status` badge, `sr-only` "Reading:
   " ahead of the text) and a **Reading** submenu on its ⋮ menu and right-click menu (the same two radio groups as
   radio menu items, staying open on select). A `Select` beside the search bar (`sr-only` labelled "Reading") filters
@@ -840,8 +855,8 @@ Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Act
 - **The reading bridge (M30 §12):** the reader's `ReadingContextBanner` (`.reading-context-banner`, an `Alert`
   right under the toolbar) answers "why is this paper here" — every workspace a systematic search pulled it into
   (never just one), each workspace name linking to that workspace's Screening tab, with its stage-1 priority and
-  note when set. Nothing renders for the common case of a paper never searched for. A workspace's own **Reading**
-  tab (last, after PRISMA) is the mirror view: `.reading-queue`, one row per stage-2-included, already-imported
+  note when set. Nothing renders for the common case of a paper never searched for. A workspace's **Reading list**
+  (step 4 of Systematic review) is the mirror view: `.reading-queue`, one row per stage-2-included, already-imported
   paper of the active run (`?run=` in the URL, same convention as Search) — a title link to the reader, its
   priority, and a `.reading-chip` (the library's own `readingChip()`, reading "Not started" once nothing is set
   yet) so a survey's progress reads at a glance. A hit included in stage-2 but not yet imported never shows a row
@@ -849,7 +864,7 @@ Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Act
 
 ## References
 
-- **References:** the reader's fifth tab, after Similar. An `aside` labelled "References": a muted one-line
+- **References:** inside the reader's **Related** tab (Cited / Citing / Similar). An `aside` labelled "Related": a muted one-line
   explanation ("What this paper cites, and what has cited it since — ranked for your library."), a compact **Cited** /
   **Citing** switch (shadcn `Tabs`, default variant — already compact at `h-8`, no separate size needed), the
   summary line (`.references-summary`), then the rows. It asks Semantic Scholar (and OpenAlex, when on) only once the
@@ -1172,7 +1187,8 @@ unfocused content reading focus mode"; *Active State* (Medium) and *Smooth Scrol
 navigation counter"; *Disclaimer* (High) and *Feedback Loop* (Low) for "AI generated summary card label";
 "overflowing tabs narrow panel" returned nothing.
 
-- **Lens picker:** in `ReaderToolbar`, after Reading and before Capture table: a `sm` shadcn `Select` named "Lens",
+- **Lens picker:** in `ReaderToolbar`, after the Reading chip and before Capture table: a `w-48` `sm` shadcn `Select`
+  named "Show sections" (a "Show:" prefix before the value),
   listing the API's lenses in its order (Full paper, Key ideas, Critical check, How they did it, Related work). The
   reader always opens on Full paper; the pick isn't remembered.
 - **Steps:** when the lens isn't Full paper and has sections, ghost icon buttons "Previous lens section" /
@@ -1244,7 +1260,8 @@ The studio's fourth column, "Papers": the workspace's papers as a 3D deck of car
 
 The library and a workspace's Papers tab can show their papers as the studio's deck instead of the list.
 
-- **Switch:** a "Show papers as" group of toggle buttons, List, Deck and Triage (`aria-pressed`), above the papers. List is the
+- **Switch:** a "Show papers as" group of toggle buttons, List and Deck (`aria-pressed`), then an outline **Sort papers (N)**
+  button (`data-view-switch="triage"`, N = ready papers still undecided) that opens the triage desk. List is the
   default; the choice is remembered per page and browser (`paperlab-library-view`, `paperlab-workspace-papers-view`).
 - **Same papers, same order:** the deck shows exactly what the list shows (its search, sort and the workspace tag filter),
   so the list's toolbar is the only search. Switching back keeps the search text, sort, tags and selection.
@@ -1256,7 +1273,7 @@ The library and a workspace's Papers tab can show their papers as the studio's d
 
 ## Triage desk
 
-A third view beside List and Deck ("Show papers as": List, Deck, Triage; remembered under the same keys) for sorting a
+A third view, opened by **Sort papers (N)** beside List and Deck (never restored on reload), for sorting a
 stack of papers one card at a time. It takes the list's filtered papers; changing the list's search, filter or tags
 re-freezes the stack from the new list. The only reading state is `papers.triage` / `reading_pass`; the desk keeps just
 its frozen id list and the session's counters. Papers still being read in wait outside the stack ("N papers are still

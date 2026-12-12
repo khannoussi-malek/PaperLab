@@ -21,7 +21,6 @@ const AREA_SELECTORS: Record<GlassArea, string> = {
       (slot) => `[data-slot="${slot}-content"]`,
     ),
     '.citation-card',
-    '.reading-popover',
   ].join(','),
   chrome: '[data-glass-area="chrome"]',
   buttons: '[data-slot="button"][data-variant="outline"],[data-slot="button"][data-variant="secondary"]',
