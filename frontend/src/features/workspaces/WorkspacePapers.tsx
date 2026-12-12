@@ -45,17 +45,18 @@ export function WorkspacePapers({
   const selectedIds = (list ?? []).filter((p) => picked.has(p.id) && (visible?.includes(p.id) ?? true)).map((p) => p.id)
   const toggle = (id: string) => setPicked((prev) => new Set(prev.has(id) ? [...prev].filter((x) => x !== id) : [...prev, id]))
   const filterProps = { workspaceId, selected: tags, match, onChange: onTagsChange }
+  const addMenu = (
+    <AddPapersMenu
+      workspaceId={workspaceId}
+      isPending={upload.isPending}
+      onUpload={(files) => upload.mutate(files)}
+      onAddFromLibrary={() => setAdding(true)}
+      readOnly={readOnly}
+    />
+  )
   return (
     <div className="flex flex-col gap-4 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <AddPapersMenu
-          workspaceId={workspaceId}
-          isPending={upload.isPending}
-          onUpload={(files) => upload.mutate(files)}
-          onAddFromLibrary={() => setAdding(true)}
-          readOnly={readOnly}
-        />
-      </div>
+      {all?.length !== 0 && <div className="flex flex-wrap items-center gap-2">{addMenu}</div>}
 
       {upload.error && <ErrorAlert message={upload.error.message} />}
 
@@ -66,7 +67,8 @@ export function WorkspacePapers({
           <TabSkeleton label="Loading papers" failureCount={papers.failureCount} />
         )
       ) : all?.length === 0 ? (
-        <EmptyState title="No papers yet">Add them from your library, upload PDFs, or find one by DOI or title.</EmptyState>
+        // the tab's intro line already says how to add papers, so the card holds just the menu
+        <EmptyState title="No papers yet" action={addMenu} />
       ) : (
         <div className="flex items-start gap-6">
           <TagSidebar {...filterProps} />

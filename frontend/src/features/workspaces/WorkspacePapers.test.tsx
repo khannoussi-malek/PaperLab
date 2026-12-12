@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, test, vi } from 'vitest'
 import * as queries from '@/services/queries'
@@ -169,11 +169,13 @@ test('while loading it shows a skeleton, not the empty copy', () => {
   expect(screen.queryByText('No papers yet')).toBeNull()
 })
 
-test('an empty workspace says so and keeps the Add papers menu', () => {
+test('an empty workspace says so, with the Add papers menu inside the empty card', () => {
   setup([], 'any', [])
-  expect(screen.getByRole('heading', { name: 'No papers yet' })).toBeTruthy()
-  expect(screen.getByText('Add them from your library, upload PDFs, or find one by DOI or title.')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Add papers' })).toBeTruthy()
+  const card = screen.getByRole('heading', { name: 'No papers yet' }).parentElement!
+  expect(within(card).getByRole('button', { name: 'Add papers' })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: 'Add papers' })).toHaveLength(1)
+  // the tab's own intro line already says how to add papers; the card does not repeat it
+  expect(screen.queryByText('Add them from your library, upload PDFs, or find one by DOI or title.')).toBeNull()
 })
 
 test('Add papers offers the library first, and Find by DOI or title opens the find dialog', () => {
