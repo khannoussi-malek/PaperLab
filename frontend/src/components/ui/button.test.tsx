@@ -34,6 +34,7 @@ describe('Button as liquid glass', () => {
       const classes = classesOf(variant)
       expect(classes).toContain('disabled:bg-transparent')
       expect(classes).toContain('disabled:inset-shadow-none')
+      expect(classes).toContain('aria-disabled:bg-transparent') // a pending button that stays focusable
     }
   })
 

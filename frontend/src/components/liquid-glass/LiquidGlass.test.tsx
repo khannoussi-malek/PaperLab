@@ -37,23 +37,26 @@ afterEach(() => {
   document.documentElement.removeAttribute('style')
 })
 
-function Toggle({ disabled }: { disabled: boolean }) {
+function Toggle({ disabled, ariaDisabled = false }: { disabled: boolean; ariaDisabled?: boolean }) {
   return (
-    <button type="button" data-slot="button" data-variant="outline" disabled={disabled}>
+    <button type="button" data-slot="button" data-variant="outline" disabled={disabled} aria-disabled={ariaDisabled || undefined}>
       Draft from my marks
     </button>
   )
 }
 
 describe('LiquidGlassProvider', () => {
-  it('leaves a disabled button out of the glass, and bends it once it is enabled', async () => {
+  it('takes a button out of the glass while it is disabled or aria-disabled, and back in once enabled', async () => {
     chromium()
-    const { rerender } = render(<LiquidGlassProvider><Toggle disabled /></LiquidGlassProvider>)
+    const { rerender } = render(<LiquidGlassProvider><Toggle disabled={false} /></LiquidGlassProvider>)
     const button = screen.getByRole('button', { name: 'Draft from my marks' })
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(button).not.toHaveAttribute('data-lg')
+    await waitFor(() => expect(button).toHaveAttribute('data-lg')) // the provider is running
+    rerender(<LiquidGlassProvider><Toggle disabled /></LiquidGlassProvider>)
+    await waitFor(() => expect(button).not.toHaveAttribute('data-lg'))
     rerender(<LiquidGlassProvider><Toggle disabled={false} /></LiquidGlassProvider>)
     await waitFor(() => expect(button).toHaveAttribute('data-lg'))
+    rerender(<LiquidGlassProvider><Toggle disabled={false} ariaDisabled /></LiquidGlassProvider>)
+    await waitFor(() => expect(button).not.toHaveAttribute('data-lg'))
   })
 
   it('applies the frost, saturation and opacity live, as CSS variables on the page', () => {

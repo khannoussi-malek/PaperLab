@@ -14,9 +14,9 @@ const buttonVariants = cva(
         default:
           "bg-primary bg-linear-to-b from-white/15 via-transparent to-transparent text-primary-foreground inset-shadow-[0_1px_0_var(--button-rim)] shadow-sm shadow-primary/25 hover:bg-primary/85",
         outline:
-          "border-glass-border bg-glass inset-shadow-[0_1px_0_var(--glass-rim)] hover:bg-glass-strong hover:text-foreground aria-expanded:bg-glass-strong aria-expanded:text-foreground disabled:bg-transparent disabled:inset-shadow-none",
+          "border-glass-border bg-glass inset-shadow-[0_1px_0_var(--glass-rim)] hover:bg-glass-strong hover:text-foreground aria-expanded:bg-glass-strong aria-expanded:text-foreground disabled:bg-transparent disabled:inset-shadow-none aria-disabled:bg-transparent aria-disabled:inset-shadow-none",
         secondary:
-          "border-glass-border bg-glass-strong text-secondary-foreground inset-shadow-[0_1px_0_var(--glass-rim)] hover:bg-[color-mix(in_oklch,var(--glass-strong),var(--foreground)_5%)] aria-expanded:bg-glass-strong aria-expanded:text-secondary-foreground disabled:bg-transparent disabled:inset-shadow-none",
+          "border-glass-border bg-glass-strong text-secondary-foreground inset-shadow-[0_1px_0_var(--glass-rim)] hover:bg-[color-mix(in_oklch,var(--glass-strong),var(--foreground)_5%)] aria-expanded:bg-glass-strong aria-expanded:text-secondary-foreground disabled:bg-transparent disabled:inset-shadow-none aria-disabled:bg-transparent aria-disabled:inset-shadow-none",
         ghost:
           "hover:bg-glass-strong hover:text-foreground hover:inset-shadow-[0_1px_0_var(--glass-rim)] aria-expanded:bg-glass-strong aria-expanded:text-foreground",
         destructive:
