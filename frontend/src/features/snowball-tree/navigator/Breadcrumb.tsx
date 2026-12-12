@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { Fragment } from 'react'
 import type { ProvenanceOut } from '@/entities'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -8,10 +9,15 @@ const SEPARATOR: Partial<Record<NavEntry['via'], string>> = { cites: 'it cites',
 function labelOf(id: string, data: ProvenanceOut): string {
   if (id === 'root:hand') return 'Added by hand'
   const root = data.roots.find((r) => r.id === id)
-  if (root) return `🔍 ${root.label}`
-  if (id.startsWith('root:')) return `🔍 ${id.slice(5)}`
+  if (root) return root.label
+  if (id.startsWith('root:')) return id.slice(5)
   return data.nodes.find((n) => n.id === id)?.title ?? 'a paper'
 }
+
+/** A crumb's text, with the Search icon in front of a search. */
+const Label = ({ id, data }: { id: string; data: ProvenanceOut }) => (
+  <>{id.startsWith('root:') && id !== 'root:hand' && <Search aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />}{labelOf(id, data)}</>
+)
 
 type Props = { path: NavEntry[]; data: ProvenanceOut; onGo: (index: number) => void }
 
@@ -22,7 +28,7 @@ export function Breadcrumb({ path, data, onGo }: Props) {
   const hiddenTo = path.length - 2
   const entryButton = (index: number) => (
     <button type="button" onClick={() => onGo(index)} className={`min-w-0 truncate rounded px-1 hover:bg-muted ${index === path.length - 1 ? 'shrink' : 'shrink-[4]'}`} title={labelOf(path[index].id, data)} aria-current={index === path.length - 1 ? 'page' : undefined}>
-      {labelOf(path[index].id, data)}
+      <Label id={path[index].id} data={data} />
     </button>
   )
   return (
@@ -42,7 +48,7 @@ export function Breadcrumb({ path, data, onGo }: Props) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   {path.slice(hiddenFrom, hiddenTo).map((e, k) => (
-                    <DropdownMenuItem key={hiddenFrom + k} onSelect={() => onGo(hiddenFrom + k)}>{labelOf(e.id, data)}</DropdownMenuItem>
+                    <DropdownMenuItem key={hiddenFrom + k} onSelect={() => onGo(hiddenFrom + k)}><Label id={e.id} data={data} /></DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
