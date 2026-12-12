@@ -52,7 +52,7 @@ export function AddPapersMenu({ onUpload, isPending, workspaceId, onAddFromLibra
           {onAddFromLibrary && (
             <Item icon={<Library aria-hidden />} label="Add from library" line={readOnly ? READ_ONLY_TEXT : 'Papers you already have'} disabled={readOnly} onSelect={onAddFromLibrary} />
           )}
-          <Item icon={<Upload aria-hidden />} label="Upload PDFs" line="From your computer" onSelect={() => fileInput.current?.click()} />
+          <Item icon={<Upload aria-hidden />} label="Upload PDFs" line="From your computer" disabled={isPending} onSelect={() => fileInput.current?.click()} />
           <Item icon={<Search aria-hidden />} label="Find by DOI or title" line="Look a paper up online" onSelect={() => setDialog('find')} />
           <Item icon={<FileUp aria-hidden />} label="Import from Zotero" line=".bib, .ris, CSL-JSON, or the zip with PDFs" onSelect={() => setDialog('zotero')} />
         </DropdownMenuContent>

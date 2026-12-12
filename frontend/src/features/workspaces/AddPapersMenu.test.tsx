@@ -71,3 +71,10 @@ test('while uploading the button says so', () => {
   setup({ isPending: true })
   expect(screen.getByRole('button', { name: 'Add papers' })).toHaveTextContent('Uploading…')
 })
+
+test('while uploading, Upload PDFs is off but the other ways in still work', () => {
+  setup({ isPending: true })
+  openMenu()
+  expect(screen.getByRole('menuitem', { name: /^Upload PDFs/ })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('menuitem', { name: /^Find by DOI or title/ })).not.toHaveAttribute('aria-disabled')
+})

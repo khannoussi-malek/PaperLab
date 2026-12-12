@@ -16,7 +16,6 @@ const localTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dat
 
 type Editing = SavedSearch | 'new' | null
 
-/** The workspace's saved (scheduled) searches, under the Start bar. */
 /** "2 saved · 3 new", or "none yet". */
 function foldLine(rows: readonly SavedSearch[]): string {
   if (rows.length === 0) return 'none yet'
@@ -24,6 +23,7 @@ function foldLine(rows: readonly SavedSearch[]): string {
   return [`${rows.length} saved`, fresh ? `${fresh} new` : null].filter(Boolean).join(' · ')
 }
 
+/** The workspace's saved (scheduled) searches, under the Start bar, folded behind one line. */
 export function SavedSearches({
   workspaceId,
   currentQuery,
