@@ -90,7 +90,8 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
           value={reason}
           onChange={(event) => setReason(event.target.value as ExcludeReason | '')}
           onKeyDown={(event) => {
-            // N on the list lands here; Enter with a reason decides and hands the keyboard back to the list.
+            // N on the list lands here; Enter with a reason decides, Escape backs out, and either hands the keyboard back.
+            if (event.key === 'Escape') return onReasonDone?.() // back to the list without deciding
             if (event.key !== 'Enter' || !reason) return
             event.preventDefault()
             markNotRelevant()

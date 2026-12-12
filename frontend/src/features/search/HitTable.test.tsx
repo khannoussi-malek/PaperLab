@@ -1057,6 +1057,11 @@ test('on the result list, N opens the reason picker; Enter there marks it not re
   await waitFor(() => expect(api.patchSearchHit).toHaveBeenCalledWith('ws-1', 'h1', { stage1_status: 'not_relevant', stage1_exclude_reason: 'wrong_topic' }))
   expect(api.patchSearchHit).toHaveBeenCalledTimes(1)
   expect(document.activeElement).toBe(list)
+  // Escape backs out of the picker without deciding.
+  fireEvent.keyDown(list, { key: 'n' })
+  fireEvent.keyDown(screen.getByLabelText('Exclusion reason'), { key: 'Escape' })
+  expect(document.activeElement).toBe(list)
+  expect(api.patchSearchHit).toHaveBeenCalledTimes(1)
 })
 
 test('on the result list, R marks the previewed result relevant and M marks it maybe', async () => {
