@@ -1044,6 +1044,21 @@ test('the ranked sort ranks only the inbox finds, trained on every decision', as
   expect(ranked).toHaveBeenCalledWith('ws-1', 200, { saved_search_id: 's1', found_after: '2026-10-02T00:00:00Z' })
 })
 
+test('on the result list, N opens the reason picker; Enter there marks it not relevant and returns to the list', async () => {
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('a paper about llms')
+  const list = screen.getByLabelText('Result list')
+  fireEvent.keyDown(list, { key: 'n' })
+  const reason = screen.getByLabelText('Exclusion reason')
+  expect(document.activeElement).toBe(reason)
+  fireEvent.keyDown(reason, { key: 'Enter' }) // no reason yet: nothing to send
+  fireEvent.change(reason, { target: { value: 'wrong_topic' } })
+  fireEvent.keyDown(reason, { key: 'Enter' })
+  await waitFor(() => expect(api.patchSearchHit).toHaveBeenCalledWith('ws-1', 'h1', { stage1_status: 'not_relevant', stage1_exclude_reason: 'wrong_topic' }))
+  expect(api.patchSearchHit).toHaveBeenCalledTimes(1)
+  expect(document.activeElement).toBe(list)
+})
+
 test('on the result list, R marks the previewed result relevant and M marks it maybe', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')

@@ -237,10 +237,16 @@ export function HitTable({
           aria-label="Result list"
           tabIndex={0}
           onKeyDown={(event) => {
-            // R and M decide the previewed result from the keyboard; Not relevant needs a reason, so it stays a click.
+            // R and M decide the previewed result from the keyboard; N opens the reason picker for Not relevant.
             // Keys from a row's portaled menu bubble here through React; they belong to the menu.
             if (!event.currentTarget.contains(event.target as Node)) return
-            const status = event.metaKey || event.ctrlKey || event.altKey ? undefined : DECISION_KEYS[event.key.toLowerCase()]
+            const plain = !(event.metaKey || event.ctrlKey || event.altKey)
+            if (plain && previewed && event.key.toLowerCase() === 'n') {
+              event.preventDefault() // Not relevant needs a reason: N goes to the picker, Enter there decides
+              document.getElementById('hit-preview-reason')?.focus()
+              return
+            }
+            const status = plain ? DECISION_KEYS[event.key.toLowerCase()] : undefined
             if (status && previewed) {
               event.preventDefault()
               if (!event.repeat) onReview(previewed.id, { stage1_status: status })
@@ -289,6 +295,7 @@ export function HitTable({
               hit={previewed}
               workspaceId={workspaceId}
               onReview={onReview}
+              onReasonDone={() => parentRef.current?.focus()}
               onAddPdf={(hitId) => importHits.mutate([hitId])}
               addPdfPending={importHits.isPending}
               onUpload={(hitId, file) => uploadHitPdf.mutate({ hitId, file })}

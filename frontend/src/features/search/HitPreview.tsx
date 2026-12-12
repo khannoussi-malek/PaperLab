@@ -24,6 +24,8 @@ type Props = {
   /** Wide only: rendered between the facts and the abstract (the AI fit). */
   extra?: ReactNode
   onReview: (hitId: string, body: HitReviewUpdate) => void
+  /** After Enter in the reason picker marks a result not relevant: the search list takes the focus back. */
+  onReasonDone?: () => void
   onAddPdf: (hitId: string) => void
   addPdfPending: boolean
   onUpload: (hitId: string, file: File) => void
@@ -41,7 +43,7 @@ type Props = {
  * PDF acquisition is deliberately per-hit, not bulk: adding a PDF is what starts ingestion (chunking, embedding)
  * for that paper, and there is no "import everything in this filter" action anywhere in this feature — the user
  * decides, one paper at a time, when that cost is worth paying. */
-export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, onAddPdf, addPdfPending, onUpload, uploadPending }: Props) {
+export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, onReasonDone, onAddPdf, addPdfPending, onUpload, uploadPending }: Props) {
   const title = hit.title || hit.normalized_title
   const byline = [hit.authors?.join(', ') || null, hit.year, hit.venue].filter(Boolean).join(' · ')
   const [reason, setReason] = useState<ExcludeReason | ''>('')
@@ -87,6 +89,13 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
           id="hit-preview-reason"
           value={reason}
           onChange={(event) => setReason(event.target.value as ExcludeReason | '')}
+          onKeyDown={(event) => {
+            // N on the list lands here; Enter with a reason decides and hands the keyboard back to the list.
+            if (event.key !== 'Enter' || !reason) return
+            event.preventDefault()
+            markNotRelevant()
+            onReasonDone?.()
+          }}
           aria-label="Exclusion reason"
           className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-2 text-sm"
         >
@@ -115,7 +124,7 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
     >
       {!wide && <h2 className="font-heading text-lg leading-snug font-semibold wrap-anywhere">{title}</h2>}
       {!wide && decision}
-      {!wide && <p className="text-xs text-muted-foreground">On the list: R relevant · M maybe · ↑↓ next</p>}
+      {!wide && <p className="text-xs text-muted-foreground">On the list: R relevant · M maybe · N not relevant (pick a reason, Enter) · ↑↓ next</p>}
       {workspaceId && <WhyTrail workspaceId={workspaceId} hitId={hit.id} />}
       {workspaceId && !inTree && !wide && <HitSnowball key={hit.id} workspaceId={workspaceId} hitId={hit.id} />}
       {byline && <p className="text-sm text-muted-foreground">{byline}</p>}
