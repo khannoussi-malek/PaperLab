@@ -36,3 +36,9 @@ test('clicking an option reports it', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Radial' }))
   expect(onChange).toHaveBeenCalledWith('radial')
 })
+
+test('the chosen view has a neutral fill, not the primary action colour', () => {
+  render(<ViewSwitch value="map" onChange={() => {}} />)
+  expect(screen.getByRole('button', { name: 'Map' }).getAttribute('data-variant')).toBe('secondary')
+  expect(screen.getByRole('button', { name: 'Tree' }).getAttribute('data-variant')).toBe('ghost')
+})

@@ -66,7 +66,7 @@ test('six tabs along the top; the five review steps sit in the Systematic review
   page()
   expect(namesIn('Workspace')).toEqual(['Papers', 'Notes', 'Chat', 'Evidence', 'Write', 'Systematic review'])
   expect(namesIn('Review steps')).toEqual(['Search & screen', 'Get PDFs', 'Full-text review', 'Reading list', 'PRISMA report'])
-  expect(screen.getByRole('tab', { name: /^Search & screen, step 1 of 5/ }).textContent).toContain('1 · Search & screen')
+  expect(screen.getByRole('tab', { name: /^Search & screen, step 1 of 5/ }).querySelector('[data-step-number]')?.textContent).toBe('1')
 })
 
 test('the snowball tree is a view of step 1, with its count', () => {

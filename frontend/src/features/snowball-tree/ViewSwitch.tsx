@@ -26,9 +26,10 @@ export function useStoredView(workspaceId: string) {
 
 export function ViewSwitch({ value, onChange }: { value: ViewKind; onChange: (v: ViewKind) => void }) {
   return (
-    <div role="group" aria-label="View" className="flex gap-1">
+    <div role="group" aria-label="View" className="flex w-fit gap-0.5 rounded-md border p-0.5">
       {VIEWS.map(([k, label]) => (
-        <Button key={k} type="button" size="sm" variant={value === k ? 'default' : 'outline'} aria-pressed={value === k} onClick={() => onChange(k)}>
+        // a neutral fill for the chosen view: primary is kept for actions
+        <Button key={k} type="button" size="sm" className="h-7" variant={value === k ? 'secondary' : 'ghost'} aria-pressed={value === k} onClick={() => onChange(k)}>
           {label}
         </Button>
       ))}

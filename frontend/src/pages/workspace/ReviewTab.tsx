@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { StepLine, type Counts } from '@/features/workspaces/WorkspaceTabBar'
-import { REVIEW_STEPS, WORKSPACE_TABS, tabAriaLabel, type ReviewStep } from '@/features/workspaces/workspaceTabs'
+import { REVIEW_STEPS, WORKSPACE_TABS, countText, tabAriaLabel, type ReviewStep } from '@/features/workspaces/workspaceTabs'
 import type { WorkspaceTab } from '@/router/route'
 
 const TREE = WORKSPACE_TABS.find((tab) => tab.value === 'tree')!
@@ -35,13 +36,17 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
   }, [shown])
   return (
     <Tabs value={shown} onValueChange={(value) => onTabChange(value as ReviewStep)} className="min-h-0 flex-1 gap-2">
-      <TabsList ref={bar} aria-label="Review steps" className="h-auto max-w-full justify-start overflow-x-auto">
+      {/* A stepper, not a second row of tabs: a numbered circle, the name, and the count in words. */}
+      <TabsList ref={bar} variant="line" aria-label="Review steps" className="h-auto max-w-full justify-start gap-1 overflow-x-auto">
         {REVIEW_STEPS.map((meta) => {
-          const count = counts[meta.value]
+          const count = countText(meta, counts[meta.value])
           return (
-            <TabsTrigger key={meta.value} value={meta.value} aria-label={tabAriaLabel(meta, count)} className="min-h-11 shrink-0 md:min-h-0">
-              {`${meta.step} · ${meta.label}`}
-              {count ? <Badge variant="secondary" aria-hidden>{count.toLocaleString('en')}</Badge> : null}
+            <TabsTrigger key={meta.value} value={meta.value} aria-label={tabAriaLabel(meta, counts[meta.value])} className="group/step min-h-11 shrink-0 gap-2 px-2 md:min-h-9">
+              <span data-step-number aria-hidden className={cn('grid size-5 place-items-center rounded-full border text-xs tabular-nums', 'group-data-[state=active]/step:border-primary group-data-[state=active]/step:bg-primary group-data-[state=active]/step:text-primary-foreground')}>
+                {meta.step}
+              </span>
+              {meta.label}
+              {count ? <span aria-hidden className="text-xs font-normal text-muted-foreground">{count}</span> : null}
             </TabsTrigger>
           )
         })}
@@ -65,7 +70,7 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
 function StepOne({ tree, onTabChange, treeCount, results, treeView }: { tree: boolean; onTabChange: (tab: WorkspaceTab) => void; treeCount?: number; results: ReactNode; treeView: ReactNode }) {
   return (
     <Tabs value={tree ? 'tree' : 'search'} onValueChange={(value) => onTabChange(value as WorkspaceTab)} className="min-h-0 flex-1 gap-2">
-      <TabsList aria-label="Step 1 view" className="h-8 self-start">
+      <TabsList aria-label="Step 1 view" className="h-7 self-start text-xs">
         <TabsTrigger value="search">Results</TabsTrigger>
         <TabsTrigger value="tree" aria-label={tabAriaLabel(TREE, treeCount)}>
           Snowball tree
