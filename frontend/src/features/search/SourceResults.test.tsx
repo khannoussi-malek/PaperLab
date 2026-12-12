@@ -28,7 +28,7 @@ test('a partial run says so and gives each source its state, counts and reason',
 
 test('a complete run says every source finished', () => {
   render(<SourceResults run={run({ outcome: 'complete', source_results: [{ source: 'arxiv', state: 'complete', raw_count: 3, new_hits: 3 }] })} />)
-  expect(screen.getByText('Every source finished.')).toBeTruthy()
+  expect(screen.getByText('Each source · 1 source, all finished')).toBeTruthy()
   expect(screen.queryByText(/Partial search/)).toBeNull()
 })
 

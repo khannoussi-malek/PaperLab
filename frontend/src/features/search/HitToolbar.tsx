@@ -52,7 +52,7 @@ export function HitToolbar({
         disabled={visibleCount === 0}
         className="shrink-0"
       />
-      <label className="flex flex-1 items-center gap-2">
+      <label className="flex min-w-48 flex-1 items-center gap-2">
         <span className="sr-only">Search results</span>
         <input
           type="text"
@@ -74,7 +74,7 @@ export function HitToolbar({
           </>
         )}
         {/* The raw total every source turned up: bigger, because one paper found by three sources counts three times. */}
-        {rawFound !== undefined && ` · ${rawFound} found across sources, before duplicates merge`}{' '}
+        {rawFound !== undefined && ` · ${rawFound} found before duplicates merged`}{' '}
         <Term term="identified">How this differs from PRISMA</Term>
       </span>
       <Button

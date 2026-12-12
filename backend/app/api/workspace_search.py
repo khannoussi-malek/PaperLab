@@ -111,7 +111,7 @@ async def get_run(workspace_id: uuid.UUID, run_id: uuid.UUID, session: SessionDe
 @router.get("/hits")
 async def list_hits(
     workspace_id: uuid.UUID, session: SessionDep, limit: Annotated[int, Query(gt=0)] = 50,
-    after: str | None = None, stage1_status: Stage1Status | None = None,
+    after: str | None = None, stage1_status: Stage1Status | Literal["undecided"] | None = None,
     acquisition_status: AcquisitionStatus | None = None, sort: Literal["ai"] | None = None,
     min_relevance: Annotated[int | None, Query(ge=1, le=5)] = None,
     saved_search_id: uuid.UUID | None = None, found_after: AwareDatetime | None = None,
