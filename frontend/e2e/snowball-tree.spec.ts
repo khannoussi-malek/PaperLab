@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, openWorkspaceView, test } from './fixtures'
 
 // Same polling helper as workspace-snowball-prisma.spec.ts (not exported there).
 async function waitForRunToFinish(request: APIRequestContext, workspaceId: string, runId: string) {
@@ -43,7 +43,7 @@ test('the snowball tree shows levels, runs the next hop, and explains a level-2 
   expect((await snowball.json()).skipped_seeds).toEqual([])
 
   // 2. The tree: the search paper at level 0, what it cites at level 1.
-  await page.getByRole('tab', { name: /^Snowball tree/ }).click()
+  await openWorkspaceView(page, 'Snowball tree')
   await page.getByRole('button', { name: 'Tree', exact: true }).click()
   await expect(page.getByRole('button', { name: new RegExp(`^${SEED}, level 0`) })).toBeVisible()
   const levelOne = page.getByRole('button', { name: new RegExp(`^${LEVEL_ONE}, level 1`) })

@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, FIXTURE_FILE, removePaperAndNotes, test } from './fixtures'
+import { expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, test } from './fixtures'
 
 // search_batch's per-source page size (workspace_search.py's PAGE_SIZE_BY_SOURCE) is far bigger than the 3-item
 // pagination fixture (discovery_fake.py's PAGE_PAPERS), so the run's very first batch already stores every hit
@@ -64,11 +64,10 @@ test('search, screen, import a hit, then upload its PDF manually', async ({ page
   ])
 
   // fixture 2 has no free PDF, so the import fails and it needs manual acquisition.
-  await page.getByRole('tab', { name: /^Get PDFs/ }).click()
-  // Every tab stays mounted (forceMount, for I1's runId preservation), inactive ones hidden by CSS alone, not
-  // the `hidden` attribute — the Search tab's own preview panel can render an upload control with the same
-  // label for this same hit, so scope to the one active tabpanel rather than a bare page-wide getByLabel.
-  const activeTab = page.locator('[role="tabpanel"][data-state="active"]')
+  await openWorkspaceView(page, 'Get PDFs')
+  // Every step stays mounted (for I1's runId preservation): the Search step's own preview panel can render an
+  // upload control with the same label for this same hit, so scope to the Get PDFs step's panel.
+  const activeTab = page.getByRole('tabpanel', { name: /^Get PDFs/ })
   const uploadInput = activeTab.getByLabel(`Upload PDF for ${title}`)
   await expect(uploadInput).toBeVisible()
 

@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, FIXTURE_FILE, removePaperAndNotes, test } from './fixtures'
+import { addPapersVia, expect, FIXTURE_FILE, removePaperAndNotes, test } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // The weekly re-check switch, and the Details dialog's provenance and history (PR 4). API runs with DISCOVERY_PROVIDER=fake.
@@ -42,7 +42,7 @@ test.afterEach(async ({ request }) => {
 /** Finds the Landing Page paper, Adds it (refused: no free PDF), then retries with Save without PDF. Returns its id. */
 async function saveLandingWithoutPdf(page: Page): Promise<string> {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Find papers' }).click()
+  await addPapersVia(page, 'Find by DOI or title')
   const dialog = page.getByRole('dialog', { name: 'Find papers' })
   await dialog.getByRole('textbox', { name: 'Title, DOI, arXiv ID or OpenAlex ID' }).fill('fixture')
   await dialog.getByRole('button', { name: 'Search' }).click()

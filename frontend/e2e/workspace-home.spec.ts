@@ -1,4 +1,4 @@
-import { FIXTURE_FILE, FIXTURE_TITLE, addNote, expect, removePaperAndNotes, test } from './fixtures'
+import { addNote, addPapersVia, expect, FIXTURE_FILE, FIXTURE_TITLE, removePaperAndNotes, test } from './fixtures'
 
 const EMPTY = 'No papers yet'
 
@@ -42,7 +42,7 @@ test("add two library papers to a workspace, see both papers' notes, and open on
   await expect(page.getByRole('tab', { name: /^Papers/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: EMPTY })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Add from library' }).click()
+  await addPapersVia(page, 'Add from library')
   const dialog = page.getByRole('dialog', { name: 'Add papers' })
   await dialog.getByRole('combobox', { name: 'Search papers' }).fill(FIXTURE_TITLE)
   // Both copies share a title, and aborted runs can leave more: pick by id.

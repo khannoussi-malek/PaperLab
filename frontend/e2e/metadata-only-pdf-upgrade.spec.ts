@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, FIXTURE_FILE, removePaperAndNotes, test } from './fixtures'
+import { addPapersVia, expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, test } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // A paper saved without a PDF gets its PDF later (PR 2): it keeps its id, tags, notes and workspaces, and a search hit
@@ -35,7 +35,7 @@ test.afterEach(async ({ request }) => {
 /** Finds the Landing Page paper, Adds it (refused: no free PDF), then retries with Save without PDF. Returns its id. */
 async function saveLandingWithoutPdf(page: Page): Promise<string> {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Find papers' }).click()
+  await addPapersVia(page, 'Find by DOI or title')
   const dialog = page.getByRole('dialog', { name: 'Find papers' })
   await dialog.getByRole('textbox', { name: 'Title, DOI, arXiv ID or OpenAlex ID' }).fill('fixture')
   await dialog.getByRole('button', { name: 'Search' }).click()
@@ -114,27 +114,27 @@ test('a hit whose paper has no PDF waits in step 2, is blocked in step 3 and not
   expect(added.status()).toBe(201)
 
   await page.reload()
-  await page.getByRole('tab', { name: /^Get PDFs/ }).click()
+  await openWorkspaceView(page, 'Get PDFs')
   const saved = page.getByRole('region', { name: 'Saved without a PDF' })
   await expect(saved.locator('p').filter({ hasText: new RegExp(`^${HIT_TITLE}$`, 'i') })).toBeVisible()
 
-  await page.getByRole('tab', { name: /^Full-text review/ }).click()
+  await openWorkspaceView(page, 'Full-text review')
   await expect(page.getByText('Needs the full text to assess')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Include' })).toHaveCount(0)
 
-  await page.getByRole('tab', { name: /^PRISMA report/ }).click()
+  await openWorkspaceView(page, 'PRISMA report')
   const notRetrieved = page.locator('.contents', { hasText: 'Not retrieved' })
   await expect(notRetrieved.locator('dd')).toHaveText('1')
 
   // Upload from step 2.
-  await page.getByRole('tab', { name: /^Get PDFs/ }).click()
+  await openWorkspaceView(page, 'Get PDFs')
   await saved.getByLabel(`Upload PDF for ${HIT_TITLE}`).setInputFiles(FIXTURE_FILE)
   await expect(saved.getByText(HIT_TITLE)).toHaveCount(0)
 
-  await page.getByRole('tab', { name: /^Full-text review/ }).click()
+  await openWorkspaceView(page, 'Full-text review')
   await expect(page.getByRole('button', { name: 'Include' })).toBeVisible()
   await expect(page.getByText('Needs the full text to assess')).toHaveCount(0)
 
-  await page.getByRole('tab', { name: /^PRISMA report/ }).click()
+  await openWorkspaceView(page, 'PRISMA report')
   await expect(notRetrieved.locator('dd')).toHaveText('0')
 })
