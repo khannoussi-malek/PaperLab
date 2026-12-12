@@ -32,7 +32,7 @@ export function SourceResults({ run }: { run: SearchRun }) {
   return (
     <section aria-label="What each source did" className="grid gap-1 border-b px-3 py-1.5 text-sm text-muted-foreground">
       {warnings.map((warning) => (
-        <Alert key={warning.source}>
+        <Alert key={warning.source} role="status">
           <AlertDescription className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 flex-1">{warning.message.replace(SETTINGS_PATH, '.')}</span>
             {warning.message.includes('Settings') && (

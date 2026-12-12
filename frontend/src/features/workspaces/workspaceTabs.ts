@@ -54,13 +54,13 @@ const COUNT_NOUN: Partial<Record<TabMeta['value'], string>> = {
 }
 
 /** "Get PDFs, step 2 of 5, 12 to fetch": the plain name first, then the step, then the count when there is one. */
-export function tabAriaLabel(meta: TabMeta, count?: number): string {
+export function tabAriaLabel(meta: TabMeta, count?: number | string): string {
   const counted = countText(meta, count)
   return [meta.label, ...(meta.step ? [`step ${meta.step} of 5`] : []), ...(counted ? [counted] : [])].join(', ')
 }
 
 /** "12 to fetch", or nothing when there is no count or no word for it. */
-export function countText(meta: TabMeta, count?: number): string | undefined {
+export function countText(meta: TabMeta, count?: number | string): string | undefined {
   const noun = COUNT_NOUN[meta.value]
   return count && noun ? `${count.toLocaleString('en')} ${noun}` : undefined
 }

@@ -38,7 +38,12 @@ test('with nothing left to screen the Search tab has no count', () => {
   expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBeUndefined()
 })
 
-test('the Search count waits until every result to screen is loaded', () => {
-  mockByDecision({ undecided: [hit()] }, true)
-  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBeUndefined()
+test('with more results to load the Search count says "at least"', () => {
+  mockByDecision({ undecided: [hit(), hit()] }, true)
+  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBe('2+')
+})
+
+test('a result decided since the list loaded no longer counts', () => {
+  mockByDecision({ undecided: [hit(), hit({ stage1_status: 'relevant' })] })
+  expect(renderHook(() => useStepCounts('ws-1')).result.current.search).toBe(1)
 })

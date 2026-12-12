@@ -1053,5 +1053,10 @@ test('on the result list, R marks the previewed result relevant and M marks it m
   fireEvent.keyDown(list, { key: 'm' })
   await waitFor(() => expect(api.patchSearchHit).toHaveBeenCalledWith('ws-1', 'h1', { stage1_status: 'maybe' }))
   fireEvent.keyDown(list, { key: 'r', metaKey: true }) // a shortcut of the browser's, not ours
+  fireEvent.keyDown(list, { key: 'm', repeat: true }) // a held key sends one decision, not one per repeat
+  // A row menu is portaled out of the list, but its keys still bubble through React: typing there must not decide.
+  fireEvent.pointerDown(within(list).getAllByRole('button', { name: 'Result actions' })[0], { button: 0, ctrlKey: false })
+  fireEvent.keyDown(await screen.findByRole('menu'), { key: 'r' })
+  await new Promise((resolve) => setTimeout(resolve, 0))
   expect(api.patchSearchHit).toHaveBeenCalledTimes(2)
 })

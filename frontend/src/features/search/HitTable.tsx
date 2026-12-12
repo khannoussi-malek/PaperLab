@@ -238,10 +238,12 @@ export function HitTable({
           tabIndex={0}
           onKeyDown={(event) => {
             // R and M decide the previewed result from the keyboard; Not relevant needs a reason, so it stays a click.
+            // Keys from a row's portaled menu bubble here through React; they belong to the menu.
+            if (!event.currentTarget.contains(event.target as Node)) return
             const status = event.metaKey || event.ctrlKey || event.altKey ? undefined : DECISION_KEYS[event.key.toLowerCase()]
             if (status && previewed) {
               event.preventDefault()
-              onReview(previewed.id, { stage1_status: status })
+              if (!event.repeat) onReview(previewed.id, { stage1_status: status })
             } else onListKeyDown(event)
           }}
           className="min-h-0 overflow-auto outline-none"
