@@ -45,7 +45,7 @@ export const REVIEW_STEPS: readonly TabMeta[] = WORKSPACE_TABS.filter((tab) => t
 export const topTab = (tab: WorkspaceTab): TopTab => (WORKSPACE_TABS.find((meta) => meta.value === tab)?.group === 'review' ? 'review' : (tab as TopTab))
 
 const COUNT_NOUN: Partial<Record<TabMeta['value'], string>> = {
-  search: 'new',
+  search: 'to screen',
   papers: 'papers',
   notes: 'notes',
   tree: 'to snowball',

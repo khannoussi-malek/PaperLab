@@ -12,7 +12,7 @@ test('the step bar is a stepper: a number, the name, and the count in words', ()
   const pdfs = screen.getByRole('tab', { name: 'Get PDFs, step 2 of 5, 12 to fetch' })
   expect(pdfs.querySelector('[data-step-number]')?.textContent).toBe('2')
   expect(pdfs.textContent).toBe('2Get PDFs12 to fetch')
-  expect(screen.getByRole('tab', { name: 'Search & screen, step 1 of 5, 3 new' }).textContent).toBe('1Search & screen3 new')
+  expect(screen.getByRole('tab', { name: 'Search & screen, step 1 of 5, 3 to screen' }).textContent).toBe('1Search & screen3 to screen')
   expect(screen.getByRole('tab', { name: 'PRISMA report, step 5 of 5' }).textContent).toBe('5PRISMA report')
 })
 
