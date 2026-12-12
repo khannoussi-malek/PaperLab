@@ -45,6 +45,10 @@ test('search, screen, import a hit, then upload its PDF manually', async ({ page
   // required workaround for missing invalidation, the way it used to be.
   await page.reload()
   await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  // Step 1 counts what is left to screen, from the real API (a mock can't catch a filter the server refuses).
+  const stepOne = page.getByRole('tab', { name: /^Search & screen/ })
+  await expect(stepOne).toHaveAccessibleName(/, \d+ to screen$/)
+  const toScreen = Number((await stepOne.getAttribute('aria-label'))!.match(/(\d+) to screen$/)![1])
 
   // "fixture 1" is deliberately avoided: discovery_fake.py's paginated arXiv feed derives entry 1's id as
   // "2609.00001", which collides with FREE_ARXIV_ID (the single-item Find Papers fixture's id). Whenever that
@@ -57,6 +61,7 @@ test('search, screen, import a hit, then upload its PDF manually', async ({ page
   // exact: true — Playwright's default substring match on "Relevant" also matches "Not relevant…".
   await page.getByRole('menuitem', { name: 'Relevant', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: 'Relevant', exact: true })).toHaveCount(0)
+  await expect(stepOne).toHaveAccessibleName(toScreen > 1 ? new RegExp(`, ${toScreen - 1} to screen$`) : /step 1 of 5$/)
 
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/search/hits/import') && r.request().method() === 'POST'),

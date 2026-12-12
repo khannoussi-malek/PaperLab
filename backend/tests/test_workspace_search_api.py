@@ -331,12 +331,21 @@ async def test_list_hits_filters_by_stage1_status(session, client):
         workspace_id=workspace.id, run_id=run.id, source_method="database_search",
         normalized_title="excluded one", stage1_status="not_relevant", first_seen_at=datetime.now(timezone.utc),
     ))
+    session.add(WorkspaceSearchHit(
+        workspace_id=workspace.id, run_id=run.id, source_method="database_search",
+        normalized_title="still to screen", first_seen_at=datetime.now(timezone.utc),
+    ))
     await session.commit()
 
     resp = await client.get(f"/api/workspaces/{workspace.id}/search/hits?stage1_status=relevant")
     items = resp.json()["items"]
     assert len(items) == 1
     assert items[0]["normalized_title"] == "relevant one"
+
+    # The step-1 count asks for what is still to screen.
+    resp = await client.get(f"/api/workspaces/{workspace.id}/search/hits?stage1_status=undecided")
+    assert resp.status_code == 200
+    assert [item["normalized_title"] for item in resp.json()["items"]] == ["still to screen"]
 
 
 async def test_list_hits_filters_by_acquisition_status(session, client):
