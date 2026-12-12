@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useRef } from 'react'
 import type { NuggetLine, Paper, PaperMark } from '@/entities'
 import { Button } from '@/components/ui/button'
@@ -63,7 +64,8 @@ export function NuggetsSection({ paperId, paper, onJump, onWrite }: Props) {
           <Button size="sm" variant="outline" onClick={onWrite}>Write a nugget</Button>
           {/* No button it couldn't run: under 3 kept marks the line below says how to get one. */}
           {(current || kept.length >= MIN_KEPT) && (
-            <Button size="sm" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
+            <Button size="sm" variant="outline" disabled={run.status === 'running' || !canMark(paper) || kept.length < MIN_KEPT} onClick={() => void run.start()}>
+              <Sparkles aria-hidden />
               {current ? 'Suggest again' : 'Suggest nuggets'}
             </Button>
           )}

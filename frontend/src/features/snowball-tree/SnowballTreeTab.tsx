@@ -81,7 +81,6 @@ export function SnowballTreeTab({ workspaceId }: { workspaceId: string }) {
   if (data.roots.length === 0 && view !== 'navigate') {
     return (
       <div className="flex flex-col gap-3">
-        <ViewSwitch value={view} onChange={setView} />
         <p className="text-sm text-muted-foreground">Nothing to draw yet. Run a search first.</p>
         <p className="text-sm text-muted-foreground">
           <Button type="button" size="sm" variant="outline" onClick={() => setView('navigate')}>Switch to Navigate</Button> to start from one of your papers.
@@ -93,12 +92,12 @@ export function SnowballTreeTab({ workspaceId }: { workspaceId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {view !== 'navigate' && <SnowballNext workspaceId={workspaceId} />}
-      <ViewSwitch value={view} onChange={(v) => {
+      {data.roots.length > 0 && <ViewSwitch value={view} onChange={(v) => {
         if (v === view) return // re-clicking the current view keeps a shared nav and the stored choice
         if (view === 'navigate') writeNav([])
         setHasNav(false)
         setView(v)
-      }} />
+      }} />}
       {view !== 'navigate' && <div className="flex flex-wrap items-center gap-3">
         <TreeFilters data={data} value={filters} onChange={changeFilters} runLabels={runLabels} />
         {view === 'tree' && stopped.size > 0 && (

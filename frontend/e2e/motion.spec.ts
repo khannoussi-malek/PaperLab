@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { FIXTURE_FILE, addOwnData, expect, openReader, removePaperAndNotes, selectText, test } from './fixtures'
+import { FIXTURE_FILE, addNote, addOwnData, expect, openReader, removePaperAndNotes, selectText, test } from './fixtures'
 
 /** `enter` is tw-animate-css's entrance keyframe; `none` means the element doesn't animate. */
 const animationOf = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).animationName)
@@ -183,7 +183,7 @@ test.describe('with motion allowed', () => {
 
     const [uploaded] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith('/api/papers') && r.request().method() === 'POST'),
-      page.locator('input[type="file"][accept="application/pdf"]').setInputFiles(FIXTURE_FILE),
+      page.getByRole('banner').locator('input[type="file"][accept="application/pdf"]').setInputFiles(FIXTURE_FILE),
     ])
     const { id } = await uploaded.json()
     try {
@@ -208,7 +208,8 @@ test.describe('with motion allowed', () => {
     ])
   })
 
-  test('filter chips shrink slightly while pressed', async ({ page, paperId }) => {
+  test('filter chips shrink slightly while pressed', async ({ page, request, paperId }) => {
+    await addNote(request, paperId, 1, 'A note, so the filters show') // the filters hide while there is no note
     await openReader(page, paperId)
     const chip = page.getByRole('group', { name: 'Show notes from' }).getByRole('button').first()
     const box = (await chip.boundingBox())!

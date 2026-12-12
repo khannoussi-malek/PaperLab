@@ -70,8 +70,8 @@ export function NotesPanel(props: Props) {
           </a>
         </p>
       )}
-      {/* Filters the list only: every highlight stays on the paper. */}
-      <div role="group" aria-label="Show notes from" className="flex flex-wrap items-center gap-2">
+      {/* Filters the list only: every highlight stays on the paper. Hidden until there is a note to filter. */}
+      {notes.length > 0 && <div role="group" aria-label="Show notes from" className="flex flex-wrap items-center gap-2">
         <FilterChip
           label="You"
           count={humanCount}
@@ -102,7 +102,7 @@ export function NotesPanel(props: Props) {
             <SelectItem value="plain">Plain notes</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </div>}
       {props.hasPdf !== false && !props.wholePaperDraft && (
         <div className="flex flex-col gap-1">
           {!draft && (

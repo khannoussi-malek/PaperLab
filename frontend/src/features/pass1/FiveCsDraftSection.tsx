@@ -1,3 +1,4 @@
+import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { DraftC, DraftLine, Paper, PaperMark } from "@/entities";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ export function FiveCsDraftSection({ paperId, paper, onJump }: Props) {
       <div className="flex items-center justify-end gap-3">
         <Button
           size="sm"
+          variant="outline"
           disabled={
             run.status === "running" ||
             !canMark(paper) ||
@@ -84,6 +86,7 @@ export function FiveCsDraftSection({ paperId, paper, onJump }: Props) {
           }
           onClick={() => void run.start()}
         >
+          <Sparkles aria-hidden />
           {current ? "Draft again" : "Draft from my marks"}
         </Button>
       </div>

@@ -1,3 +1,4 @@
+import { ListChecks } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { browserStorage } from '@/components/highlightColors'
@@ -55,7 +56,10 @@ export function ViewSwitch({ view, onChange, papers = [] }: { view: PaperView; o
           </Button>
         ))}
       </div>
+      {/* Set apart from List / Deck: sorting is a task, not a third way of showing the list. */}
+      <div aria-hidden className="mx-1 h-5 w-px bg-border" />
       <Button data-view-switch="triage" size="sm" variant={view === 'triage' ? 'secondary' : 'outline'} aria-pressed={view === 'triage'} onClick={() => onChange('triage')}>
+        <ListChecks aria-hidden />
         {undecided ? `Sort papers (${undecided})` : 'Sort papers'}
       </Button>
     </div>

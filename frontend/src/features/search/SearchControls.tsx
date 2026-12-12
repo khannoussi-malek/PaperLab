@@ -81,14 +81,14 @@ export function SearchControls({
         placeholder="e.g. large language model AND code review"
         disabled={isRunning}
       />
-      {([['From year', yearFrom, setYearFrom], ['To year', yearTo, setYearTo]] as const).map(([label, value, set]) => (
+      {([['From year', 'From', yearFrom, setYearFrom], ['To year', 'To', yearTo, setYearTo]] as const).map(([label, short, value, set]) => (
         <Input
           key={label}
           type="number"
           min={1900}
           max={2100}
           aria-label={label}
-          placeholder={label}
+          placeholder={short}
           className="w-28 tabular-nums"
           value={value}
           onChange={(e) => set(e.target.value)}

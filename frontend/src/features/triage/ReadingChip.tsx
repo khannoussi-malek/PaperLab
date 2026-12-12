@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 export function ReadingChip({ paper, onOpen }: { paper: Paper; onOpen: () => void }) {
   const text = readingChip(paper.reading_pass, paper.triage) ?? 'Not started'
   return (
-    <Button variant="ghost" size="sm" aria-label={`Reading: ${text}`} onClick={onOpen}>
+    // The word "Reading" shows too: "Not started" alone didn't say what hadn't started.
+    <Button variant="ghost" size="sm" onClick={onOpen}>
       <BookOpenCheck aria-hidden />
-      {text}
+      Reading: {text}
     </Button>
   )
 }

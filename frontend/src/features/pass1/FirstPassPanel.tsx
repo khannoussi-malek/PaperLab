@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MarkCategory, Paper, PaperMark, Section } from '@/entities'
 import { Button } from '@/components/ui/button'
@@ -82,7 +83,8 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
         <p className="text-sm text-muted-foreground">
           Marks · {toCheckCount(all)} to check · {all.filter((m) => m.state === 'kept').length} kept
         </p>
-        <Button size="sm" disabled={run.status === 'running' || !canMark(paper)} onClick={() => void run.start()}>
+        <Button size="sm" variant="outline" disabled={run.status === 'running' || !canMark(paper)} onClick={() => void run.start()}>
+          <Sparkles aria-hidden />
           {all.length > 0 ? 'Mark again' : 'Mark this paper'}
         </Button>
       </div>
@@ -90,7 +92,7 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
         Show marks on the PDF
         <Switch aria-label="Show marks on the PDF" checked={layerOn} onCheckedChange={setLayerOn} />
       </label>
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+      <div className="grid w-fit grid-cols-2 gap-x-6 gap-y-1 text-xs text-muted-foreground">
         {MARK_SET.map((entry) => (
           <span key={entry.key} className="flex items-center gap-1">
             <span aria-hidden className="inline-block h-0.5 w-4" style={{ background: markColor(entry.key) }} />

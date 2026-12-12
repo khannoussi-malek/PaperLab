@@ -106,3 +106,26 @@ it('the reading chip says where the reader is, and opens Read', () => {
   )
   expect(screen.getByRole('button', { name: 'Reading: Pass 1 · Keep' })).toBeInTheDocument()
 })
+
+it('pass 1 reads top to bottom: self check, then the decision, then Mark done last', async () => {
+  footer()
+  const write = await screen.findByRole('button', { name: 'Write it' })
+  const decision = screen.getByRole('group', { name: 'Decision' })
+  const done = screen.getByRole('button', { name: 'Mark pass 1 done' })
+  expect(write.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(decision.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(write).toHaveAttribute('data-variant', 'outline')
+})
+
+it('the decision looks like buttons, and the chosen one carries a check mark, not just a colour', () => {
+  footer({ triage: 'later' })
+  const buttons = screen.getAllByRole('button', { name: /^(Keep|Later|Drop)$/ })
+  expect(buttons.map((b) => b.getAttribute('data-variant'))).toEqual(['outline', 'outline', 'outline'])
+  expect(screen.getByRole('button', { name: 'Later' }).querySelector('svg')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Keep' }).querySelector('svg')).toBeNull()
+})
+
+it('the reading chip shows the word Reading to sighted readers too', () => {
+  wrap(<ReadingChip paper={paper} onOpen={() => {}} />)
+  expect(screen.getByRole('button', { name: 'Reading: Not started' })).toHaveTextContent('Reading: Not started')
+})

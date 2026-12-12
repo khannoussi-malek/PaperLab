@@ -117,3 +117,10 @@ test('Start is disabled while the first year is after the last year', () => {
   fireEvent.change(screen.getByLabelText('To year'), { target: { value: '2026' } })
   expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
 })
+
+test('the year boxes say From and To, which fit their width', () => {
+  mockPaperSources()
+  renderWithClient(<SearchControls onStart={vi.fn()} isRunning={false} />)
+  expect(screen.getByLabelText('From year').getAttribute('placeholder')).toBe('From')
+  expect(screen.getByLabelText('To year').getAttribute('placeholder')).toBe('To')
+})

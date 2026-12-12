@@ -95,9 +95,14 @@ export function useRailPill(activeKey: string) {
     rail.addEventListener('scroll', place, true)
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     resize?.observe(rail)
+    // The workspace list loads after the first paint, so the current row can appear (or move) later: place it then.
+    // Only rows and aria-current are watched, never the pill's own style, so placing does not trigger itself.
+    const rows = new MutationObserver(place)
+    rows.observe(rail, { childList: true, subtree: true, attributeFilter: ['aria-current'] })
     return () => {
       rail.removeEventListener('scroll', place, true)
       resize?.disconnect()
+      rows.disconnect()
     }
   }, [activeKey])
   return { railRef, pillRef }

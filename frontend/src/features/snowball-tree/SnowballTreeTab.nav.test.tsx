@@ -92,11 +92,13 @@ test('no runs and no papers: says nothing is here yet, with both links', async (
   expect(await screen.findByText(/Nothing here yet/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Papers tab' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Search & screen' })).toBeTruthy()
+  expect(screen.queryByRole('group', { name: 'View' })).toBeNull() // nothing to switch between yet
 })
 
 test('Tree view with no runs hints at Navigate and the button switches', async () => {
   localStorage.setItem('snowball-tree-view:w1', 'tree')
   setupEmpty([])
   fireEvent.click(await screen.findByRole('button', { name: 'Switch to Navigate' }))
+  expect(screen.queryByRole('group', { name: 'View' })).toBeNull()
   expect(await screen.findByText(/Nothing here yet/)).toBeTruthy()
 })

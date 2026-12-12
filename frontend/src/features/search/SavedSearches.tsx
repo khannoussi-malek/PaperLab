@@ -63,12 +63,12 @@ export function SavedSearches({
           <span className="font-normal text-muted-foreground">{' · '}{foldLine(rows)}</span>
         </summary>
         <div className="mt-2 grid gap-2">
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-2">
+            {rows.length === 0 && !list.isPending && (
+              <p className="mr-auto text-sm text-muted-foreground">None yet. Save a search to rerun it on a schedule.</p>
+            )}
             <Button variant="ghost" size="sm" disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => setEditing('new')}>Save this search…</Button>
           </div>
-          {rows.length === 0 && !list.isPending && (
-            <p className="text-sm text-muted-foreground">None yet. Save a search to rerun it on a schedule.</p>
-          )}
           {rows.map((s) => (
             <div key={s.id} className="grid gap-0.5 rounded-md border px-3 py-2">
               <div className="flex items-center gap-2">

@@ -28,6 +28,8 @@ export function NoveltyPanel() {
         <p className="text-sm text-muted-foreground">Searches your own library only.</p>
         <Textarea
           id={`${helpId}-idea`}
+          // About eight lines to start: the box takes up to 6000 characters (it sizes to its content after that).
+          className="min-h-40"
           value={text}
           maxLength={MAX_CHARS}
           aria-describedby={`${helpId}-count`}

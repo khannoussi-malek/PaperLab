@@ -58,6 +58,18 @@ beforeEach(() => {
 })
 
 describe('FirstPassPanel', () => {
+  it('runs the AI marking from an outlined button with a Sparkles icon, never a second primary', () => {
+    renderPanel()
+    const run = screen.getByRole('button', { name: /^Mark (again|this paper)$/ })
+    expect(run).toHaveAttribute('data-variant', 'outline')
+    expect(run.querySelector('svg.lucide-sparkles')).not.toBeNull()
+  })
+
+  it('lays the four mark colours out two by two', () => {
+    renderPanel()
+    expect(screen.getByText('Assumption').parentElement!.className).toContain('grid-cols-2')
+  })
+
   it('says why there is nothing to mark yet', () => {
     renderPanel({ has_pdf: false, status: 'ready' } as Paper, [])
     expect(screen.getByText("Marks need the paper's full text.")).toBeTruthy()

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chartsHref, graphHref } from '@/router/route'
 import { NavRail } from '@/layout/NavRail'
@@ -132,5 +132,16 @@ describe('the sidebar\'s glass pill', () => {
     render(<NavRail />)
     expect(pill().className).toContain('motion-safe:transition-opacity')
     expect(pill().className).not.toContain('transition-[transform')
+  })
+
+  it('finds the current workspace once the list arrives after the first paint', async () => {
+    window.location.hash = '#/workspaces/00000000-0000-4000-8000-000000000001'
+    render(<NavRail />)
+    expect(pill()).toHaveAttribute('data-hidden') // the workspace list has not loaded yet
+    const row = document.createElement('a')
+    row.setAttribute('aria-current', 'page')
+    document.querySelector('[data-rail-scroll]')!.append(row)
+    await waitFor(() => expect(pill()).not.toHaveAttribute('data-hidden'))
+    expect(pill().style.transform).toBe(`translate(8px, ${8 + linkIndex(row) * 36}px)`)
   })
 })

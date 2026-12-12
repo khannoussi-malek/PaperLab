@@ -204,3 +204,8 @@ test('on a paper without a PDF, Write it keeps text typed in the always-on compo
   rerender(<NotesPanel {...props} hasPdf={false} wholePaperDraft={{ kind: 'summary' }} />)
   expect(screen.getByRole('textbox', { name: 'New note' })).toHaveValue('Typed first')
 })
+
+test('the You / AI / kind filters wait until the paper has a note', () => {
+  render(<NotesPanel {...props} />)
+  expect(screen.queryByRole('group', { name: 'Show notes from' })).toBeNull()
+})

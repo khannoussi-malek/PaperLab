@@ -19,7 +19,7 @@ export function ExitTestRow({ paperId, pass, onWrite, onOpen }: Props) {
   return (
     <div className="mt-1.5 flex items-center justify-between gap-2 text-sm">
       <p>{text}</p>
-      <Button variant="ghost" size="sm" onClick={() => (action === 'write' || !note ? onWrite(pass.noteKind) : onOpen(note.id))}>
+      <Button variant="outline" size="sm" onClick={() => (action === 'write' || !note ? onWrite(pass.noteKind) : onOpen(note.id))}>
         {action === 'write' ? 'Write it' : 'Open'}
       </Button>
     </div>
