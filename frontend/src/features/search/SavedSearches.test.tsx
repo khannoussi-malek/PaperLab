@@ -167,7 +167,9 @@ test('Weekly shows a weekday select and creates a weekly search', async () => {
 
 test('saved searches say when there are none', () => {
   setup([])
-  expect(screen.getByText('None yet. Save a search to rerun it on a schedule.')).toBeTruthy()
+  const line = screen.getByText('None yet. Save a search to rerun it on a schedule.')
+  // one row: the empty line and the save button side by side
+  expect(line.parentElement).toBe(screen.getByRole('button', { name: 'Save this search…' }).parentElement)
 })
 
 test('with nothing new there is no new button', () => {
