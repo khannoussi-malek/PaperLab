@@ -20,3 +20,13 @@ test('Results and Snowball tree are a small switch under step 1', () => {
   render(<ReviewTab tab="search" onTabChange={() => {}} counts={{}} panels={panels} />)
   expect(screen.getByRole('tablist', { name: 'Step 1 view' }).className).toContain('h-7')
 })
+
+test('below lg only the active step shows its name; the others keep it as their name and tooltip', () => {
+  render(<ReviewTab tab="acquisition" onTabChange={() => {}} counts={{ search: 3 }} panels={panels} />)
+  const search = screen.getByRole('tab', { name: 'Search & screen, step 1 of 5, 3 to screen' })
+  expect(search.getAttribute('title')).toBe('Search & screen · 3 to screen')
+  // The name and count hide below lg unless the step is the active one.
+  const words = search.querySelector('[data-step-words]')!
+  expect(words.className).toMatch(/(^| )hidden /)
+  expect(words.className).toContain('max-lg:group-data-[state=active]/step:inline-flex')
+})

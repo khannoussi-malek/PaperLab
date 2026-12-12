@@ -41,12 +41,15 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
         {REVIEW_STEPS.map((meta) => {
           const count = countText(meta, counts[meta.value])
           return (
-            <TabsTrigger key={meta.value} value={meta.value} aria-label={tabAriaLabel(meta, counts[meta.value])} className="group/step min-h-11 shrink-0 gap-2 px-2 md:min-h-9">
+            <TabsTrigger key={meta.value} value={meta.value} aria-label={tabAriaLabel(meta, counts[meta.value])} title={[meta.label, count].filter(Boolean).join(' · ')} className="group/step min-h-11 shrink-0 gap-2 px-2 md:min-h-9">
               <span data-step-number aria-hidden className={cn('grid size-5 place-items-center rounded-full border text-xs tabular-nums', 'group-data-[state=active]/step:border-primary group-data-[state=active]/step:bg-primary group-data-[state=active]/step:text-primary-foreground')}>
                 {meta.step}
               </span>
-              {meta.label}
-              {count ? <span aria-hidden className="text-xs font-normal text-muted-foreground">{count}</span> : null}
+              {/* Below lg five names don't fit: the other steps are just their numbered circles. */}
+              <span data-step-words className="hidden items-baseline gap-2 lg:inline-flex max-lg:group-data-[state=active]/step:inline-flex">
+                {meta.label}
+                {count ? <span aria-hidden className="text-xs font-normal text-muted-foreground">{count}</span> : null}
+              </span>
             </TabsTrigger>
           )
         })}
