@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, openFold, test } from './fixtures'
 
 // The fake model rates by a stable hash of the title: fixture 1 include (4), 2 exclude (2), 3 unsure (3).
 async function searchAndWait(page: Page, request: APIRequestContext, workspaceId: string) {
@@ -24,6 +24,7 @@ function row(page: Page, title: string) {
 
 test('AI pre-screening scores hits, shows why, and Accept makes the decision', async ({ page, request, workspaceId }) => {
   await searchAndWait(page, request, workspaceId)
+  await openFold(page.locator('main'), 'Screening criteria')
   await page.getByLabel('Research question').fill('How is pagination tested?')
   await page.getByLabel('Include when…').fill('Studies of pagination')
   await page.getByRole('button', { name: 'Save criteria' }).click()

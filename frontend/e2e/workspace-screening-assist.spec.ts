@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, openFold, test } from './fixtures'
 
 async function searchAndWait(page: Page, request: APIRequestContext, workspaceId: string) {
   // arxiv only: the fake stack has no fixtures for bioRxiv/medRxiv, so a run over every source never exhausts.
@@ -49,6 +49,7 @@ test('criteria and the fake model give suggestion chips, and the reader still de
   page, request, workspaceId,
 }) => {
   await searchAndWait(page, request, workspaceId)
+  await openFold(page.locator('main'), 'Screening criteria')
   await page.getByLabel('Include when…').fill('Primary studies on pagination fixtures')
   await page.getByRole('button', { name: 'Save criteria' }).click()
   await page.getByRole('button', { name: 'Suggest for unscreened results' }).click()

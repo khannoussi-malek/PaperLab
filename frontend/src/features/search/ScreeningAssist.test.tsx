@@ -129,10 +129,12 @@ describe('ScreeningAssist', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Can't reach localhost:11434")
   })
 
-  it('keeps the panel open when nothing is saved and folds it, with the question in its summary, when criteria exist', async () => {
+  it('starts folded even with nothing saved, so the results stay in view; the hint opens it', async () => {
     stubFetch({ [`GET ${base}/screening`]: () => state({ inclusion_criteria: null, criteria: null }) })
     const first = renderWithClient(<ScreeningAssist workspaceId="w1" />)
     await screen.findByText('Screening criteria')
+    expect(document.querySelector('details')).toHaveProperty('open', false)
+    fireEvent.click(screen.getByRole('button', { name: 'Add a research question or inclusion criteria first.' }))
     expect(document.querySelector('details')).toHaveProperty('open', true)
     first.unmount()
     stubFetch({ [`GET ${base}/screening`]: () => state({ research_question: 'Does sleep help memory?' }) })
@@ -150,6 +152,7 @@ describe('ScreeningAssist', () => {
       [`PUT ${base}/screening`]: () => { saved = true; return state({ inclusion_criteria: 'RCTs' }) },
     })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
+    fireEvent.click(await screen.findByText('Screening criteria'))
     fireEvent.change(await screen.findByLabelText('Include when…'), { target: { value: 'RCTs' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save criteria' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest for unscreened results' })).toBeEnabled())
@@ -160,7 +163,7 @@ describe('ScreeningAssist', () => {
     stubFetch({ [`GET ${base}/screening`]: () => state({ inclusion_criteria: null, exclusion_criteria: 'animal studies', criteria: null }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
     expect(await screen.findByRole('button', { name: 'Suggest for unscreened results' })).toBeDisabled()
-    expect(screen.getByText('Add a research question or inclusion criteria first.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a research question or inclusion criteria first.' })).toBeInTheDocument()
   })
 
   it('the collapsed criteria say what is set', async () => {

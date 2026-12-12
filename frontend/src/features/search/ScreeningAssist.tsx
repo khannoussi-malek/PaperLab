@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { keys, useSaveScreening, useScreeningState, useStartSuggestions, useStopSuggestions } from '@/services/queries'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -32,8 +33,9 @@ export function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
   const [draft, setDraft] = useState<Partial<Fields> | null>(null)
   const status = state.data?.suggest_status
   const previous = useRef(status)
-  const [userOpen, setUserOpen] = useState<boolean | null>(null)
-  const initialOpen = useRef<boolean | null>(null)
+  // Folded at first, even with nothing saved: searching and screening is the step's job, so the results stay in view.
+  // The "add criteria first" hint opens it when an AI action needs it.
+  const [open, setOpen] = useState(false)
   useEffect(() => {
     if (previous.current && previous.current !== 'idle' && status === 'idle') {
       client.invalidateQueries({ queryKey: keys.searchHitsRoot(workspaceId) })
@@ -52,8 +54,6 @@ export function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
   const fields: Fields = { ...saved, ...draft }
   // The server refuses a run with only exclusion criteria.
   const hasCriteria = Boolean(saved.research_question || saved.inclusion_criteria)
-  // Open on first sight only when nothing is saved; saving must not fold the panel away under the owner.
-  initialOpen.current ??= !hasCriteria
   const running = status !== 'idle'
   const noModel = data.model_label === null
   const percent = data.suggest_total > 0 ? Math.round((data.suggest_done / data.suggest_total) * 100) : null
@@ -67,7 +67,7 @@ export function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
   return (
     // shrink-0 + its own scroll: the hit list below always keeps its share of a short window.
     <div className="flex max-h-[40vh] shrink-0 flex-col gap-2 overflow-y-auto border-b px-3 py-2 text-sm">
-      <details open={userOpen ?? initialOpen.current} onToggle={(event) => setUserOpen(event.currentTarget.open)}>
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary className="cursor-pointer truncate font-medium">
           Screening criteria
           <span className="font-normal text-muted-foreground">
@@ -134,7 +134,9 @@ export function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
       </details>
       <div className="flex flex-wrap items-center gap-2">
         {!running && (
-          <Button type="button" size="sm" disabled={noModel || !hasCriteria || start.isPending} onClick={onSuggest}>
+          // Outline, not primary: Start is the step's one primary action. Sparkles marks it as AI.
+          <Button type="button" size="sm" variant="outline" disabled={noModel || !hasCriteria || start.isPending} onClick={onSuggest}>
+            <Sparkles aria-hidden />
             Suggest for unscreened results
           </Button>
         )}
@@ -142,7 +144,9 @@ export function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
           <span className="text-xs text-muted-foreground">Set up a chat model in Settings to get suggestions.</span>
         )}
         {!noModel && !hasCriteria && !running && (
-          <span className="text-xs text-muted-foreground">Add a research question or inclusion criteria first.</span>
+          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setOpen(true)}>
+            Add a research question or inclusion criteria first.
+          </Button>
         )}
       </div>
       {data.capped && (
