@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { deleteFromRow, expect, test } from './fixtures'
 
 const TAKEN = 'A workspace with this name already exists'
 
@@ -126,7 +126,7 @@ test('deleting a paper refreshes its workspaces without a reload', async ({ page
   const refetch = page.waitForResponse(
     (response) => response.request().method() === 'GET' && response.url().endsWith('/api/workspaces'),
   )
-  await row.getByRole('button', { name: 'Delete' }).click()
+  await deleteFromRow(row)
   await refetch
 })
 

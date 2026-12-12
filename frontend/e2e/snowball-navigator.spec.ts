@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { ask, expect, test } from './fixtures'
+import { ask, expect, openWorkspaceView, test } from './fixtures'
 
 async function waitForRunToFinish(request: APIRequestContext, workspaceId: string, runId: string) {
   await expect
@@ -32,7 +32,7 @@ test('the snowball navigator walks from a seed to a citing paper and asks the AI
   await expect(page.getByRole('menuitem', { name: 'Relevant', exact: true })).toHaveCount(0)
 
   // 2. The Snowball tree tab opens in Navigate.
-  await page.getByRole('tab', { name: /^Snowball tree/ }).click()
+  await openWorkspaceView(page, 'Snowball tree')
   await expect(page.getByRole('button', { name: 'Navigate' })).toHaveAttribute('aria-pressed', 'true')
 
   // 3. Start from the seed: nothing is fetched yet.

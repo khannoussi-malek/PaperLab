@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiquidGlassProvider } from '@/components/liquid-glass/LiquidGlass'
 import { Tabs } from '@/components/ui/tabs'
-import type { WorkspaceTab } from '@/router/route'
+import type { TopTab } from './workspaceTabs'
 import { WorkspaceTabBar } from './WorkspaceTabBar'
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
@@ -27,7 +27,7 @@ afterEach(() => {
 })
 const chromium = () => vi.stubGlobal('navigator', { ...navigator, userAgentData: { brands: [{ brand: 'Chromium', version: '142' }] } })
 
-const bar = (active: WorkspaceTab) => (
+const bar = (active: TopTab) => (
   <LiquidGlassProvider>
     <Tabs value={active}>
       <WorkspaceTabBar active={active} counts={{}} />
@@ -82,13 +82,14 @@ describe('WorkspaceTabBar glass', () => {
   })
 })
 
-describe('WorkspaceTabBar counts', () => {
-  it('names the Snowball next count on the tree tab', () => {
+describe('WorkspaceTabBar tabs', () => {
+  it('shows six tabs, the last one holding the systematic review, and counts the papers', () => {
     render(
       <LiquidGlassProvider>
-        <Tabs value="tree"><WorkspaceTabBar active="tree" counts={{ tree: 3 }} /></Tabs>
+        <Tabs value="papers"><WorkspaceTabBar active="papers" counts={{ papers: 4 }} /></Tabs>
       </LiquidGlassProvider>,
     )
-    expect(screen.getByRole('tab', { name: 'Snowball tree, 3 to snowball' })).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Papers4', 'Notes', 'Chat', 'Evidence', 'Write', 'Systematic review'])
+    expect(screen.getByRole('tab', { name: 'Papers, 4 papers' })).toBeInTheDocument()
   })
 })

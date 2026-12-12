@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { expect, openReader, removePaperAndNotes, test, openView } from './fixtures'
+import { addPapersVia, expect, openReader, openView, removePaperAndNotes, test } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // The API runs with DISCOVERY_PROVIDER=fake (backend/app/providers/discovery_fake.py): with every source but OpenAlex
@@ -43,8 +43,8 @@ test.afterEach(async ({ request }) => {
 
 const rowOf = (scope: Locator, title: string) => scope.locator('.candidate-row').filter({ hasText: title })
 
-async function searchFromHere(page: Page, button = 'Find papers'): Promise<Locator> {
-  await page.getByRole('button', { name: button }).click()
+async function searchFromHere(page: Page): Promise<Locator> {
+  await addPapersVia(page, 'Find by DOI or title')
   const dialog = page.getByRole('dialog', { name: 'Find papers' })
   await dialog.getByRole('textbox', { name: QUERY_LABEL }).fill('fixture')
   await dialog.getByRole('button', { name: 'Search' }).click()
@@ -89,7 +89,7 @@ test('find a paper from the library, add its free PDF, and see it in the library
   await expect(libraryRow).toContainText(FREE)
 
   // Reopening keeps the row's "In library" state: the dialog keeps its query, so no second search is needed.
-  await page.getByRole('button', { name: 'Find papers' }).click()
+  await addPapersVia(page, 'Find by DOI or title')
   const reopened = page.getByRole('dialog', { name: 'Find papers' })
   await expect(rowOf(reopened, FREE).getByRole('link', { name: 'In library' })).toHaveAttribute(
     'href',
@@ -128,7 +128,7 @@ test('a paper whose PDF link is a web page says no free PDF was found', { tag },
 
 test('a paper found from a workspace joins that workspace', { tag }, async ({ page, request, workspaceId }) => {
   await page.goto(`/#/workspaces/${workspaceId}`)
-  const dialog = await searchFromHere(page, 'Find by DOI or title')
+  const dialog = await searchFromHere(page)
 
   const paperId = await addFrom(rowOf(dialog, FREE))
 
@@ -199,7 +199,7 @@ test('with every source that searches titles off, Find papers says to turn one o
     },
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Find papers' }).click()
+  await addPapersVia(page, 'Find by DOI or title')
   const dialog = page.getByRole('dialog', { name: 'Find papers' })
   await dialog.getByRole('textbox', { name: QUERY_LABEL }).fill('fixture')
   await dialog.getByRole('button', { name: 'Search' }).click()

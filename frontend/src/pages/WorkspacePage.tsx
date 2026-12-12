@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { ReviewTab } from './workspace/ReviewTab'
 import { useSnowballNext, useWorkspace } from '@/services/queries'
 import { AppShell, shellTitle } from '@/layout/AppShell'
 import { glass } from '@/components/glass'
@@ -23,6 +24,7 @@ import { WorkspacePapers } from '@/features/workspaces/WorkspacePapers'
 import { countsLine } from '@/features/workspaces/workspaceMeta'
 import { useStepCounts } from '@/features/workspaces/useStepCounts'
 import { WorkspaceTabBar } from '@/features/workspaces/WorkspaceTabBar'
+import { topTab, type TopTab } from '@/features/workspaces/workspaceTabs'
 import { MakeEditableBanner } from '@/features/workspaces/MakeEditable'
 import { ReadOnlyContext } from '@/features/workspaces/readOnlyContext'
 
@@ -30,7 +32,7 @@ import { ReadOnlyContext } from '@/features/workspaces/readOnlyContext'
 // like the reader's panels. `text-base` undoes TabsContent's `text-sm`.
 const panel = cn('min-h-0 flex-1 overflow-auto text-base data-[state=inactive]:hidden', fadeIn)
 
-/** A workspace's home: its name and counts over Papers, Notes and Chat tabs, inside the app shell. `runId` is the
+/** A workspace's home: its name and counts over six tabs (the last, Systematic review, holds the five steps), inside the app shell. `runId` is the
  * active search run, read from the URL (I1) so SearchTab survives a reload instead of resetting to no run. */
 type PageProps = { workspaceId: string; tab: WorkspaceTab; runId: string | null; tags: string[]; match: TagMatch }
 
@@ -44,6 +46,10 @@ export function WorkspacePage({ workspaceId, tab, runId, tags, match }: PageProp
   const onTagsChange = (next: string[], nextMatch: TagMatch) =>
     window.location.replace(workspaceHref(workspaceId, 'papers', runId, { tags: next, match: nextMatch }))
   const showTab = (next: WorkspaceTab) => window.location.assign(workspaceHref(workspaceId, next, runId))
+  // "Systematic review" reopens the step last shown on this page, else the first one.
+  const lastStep = useRef<WorkspaceTab>('search')
+  if (topTab(tab) === 'review') lastStep.current = tab
+  const showTop = (next: TopTab) => showTab(next === 'review' ? lastStep.current : next)
   // SearchTab reports a new run id here instead of holding it in local state, so the URL (and a reload) stays in
   // sync with whatever run is actually active.
   const setRunId = (next: string) => window.location.replace(workspaceHref(workspaceId, 'search', next))
@@ -96,8 +102,8 @@ export function WorkspacePage({ workspaceId, tab, runId, tags, match }: PageProp
       )}
       {workspace.data?.read_only && <MakeEditableBanner workspace={workspace.data} />}
       {workspace.data && (
-        <Tabs value={tab} onValueChange={(value) => showTab(value as WorkspaceTab)} className="min-h-0 min-w-0 flex-1 gap-4">
-          <WorkspaceTabBar active={tab} counts={{ ...stepCounts, tree: toSnowball, papers: workspace.data.paper_count, notes: workspace.data.note_count }} />
+        <Tabs value={topTab(tab)} onValueChange={(value) => showTop(value as TopTab)} className="min-h-0 min-w-0 flex-1 gap-4">
+          <WorkspaceTabBar active={topTab(tab)} counts={{ papers: workspace.data.paper_count, notes: workspace.data.note_count }} />
           <TabsContent value="papers" forceMount className={panel}>
             <WorkspacePapers workspaceId={workspaceId} tags={tags} match={match} onTagsChange={onTagsChange} />
           </TabsContent>
@@ -114,34 +120,23 @@ export function WorkspacePage({ workspaceId, tab, runId, tags, match }: PageProp
           <TabsContent value="write" forceMount className={panel}>
             <ManuscriptList workspaceId={workspaceId} />
           </TabsContent>
-          {/* SearchTab's HitTable virtualizes its own row list — it needs to measure a real, bounded viewport
-              to know which rows are actually visible. Without flex/overflow-hidden here (mirroring the chat
-              panel above), `panel`'s plain overflow-auto never actually clips anything: nothing constrains
-              HitTable's own scroll container to a real pixel height, so it grows to fit every loaded row, the
-              virtualizer renders all of them as real DOM nodes instead of just the visible ones, and "am I
-              scrolled to the bottom" is trivially always true.
-              The header stack can be taller than a short viewport, so SearchTab scrolls as a whole and HitTable keeps
-              a minimum height: the virtualizer always has a real viewport. */}
-          <TabsContent value="search" forceMount className={cn(panel, 'flex flex-col overflow-hidden')}>
-            <SearchTab workspaceId={workspaceId} runId={runId} onRunIdChange={setRunId} />
-          </TabsContent>
-          <TabsContent value="tree" className={cn(panel, 'flex flex-col overflow-hidden')}>
-            <SnowballTreeTab workspaceId={workspaceId} />
-          </TabsContent>
-          <TabsContent value="acquisition" forceMount className={panel}>
-            <ManualAcquisitionTab workspaceId={workspaceId} />
-          </TabsContent>
-          {/* ScreeningTab and PrismaTab both root a `flex min-h-0 flex-1 flex-col` layout of their own (like
-              WorkspaceChat/SearchTab above), so they need the same bounded viewport here, not `panel`'s plain
-              overflow-auto. */}
-          <TabsContent value="screening" forceMount className={cn(panel, 'flex flex-col overflow-hidden')}>
-            <ScreeningTab workspaceId={workspaceId} runId={runId} />
-          </TabsContent>
-          <TabsContent value="reading" forceMount className={panel}>
-            <ReadingQueueTab workspaceId={workspaceId} runId={runId} />
-          </TabsContent>
-          <TabsContent value="prisma" forceMount className={cn(panel, 'flex flex-col overflow-hidden')}>
-            <PrismaTab workspaceId={workspaceId} runId={runId} />
+          {/* SearchTab's HitTable virtualizes its own row list: it needs a real, bounded viewport to measure, so this
+              panel and every step panel inside it pass a bounded height down (flex/overflow-hidden) instead of
+              scrolling. Without that, HitTable grows to fit every row and renders all of them. */}
+          <TabsContent value="review" forceMount className={cn(panel, 'flex flex-col overflow-hidden')}>
+            <ReviewTab
+              tab={tab}
+              onTabChange={showTab}
+              counts={{ ...stepCounts, tree: toSnowball }}
+              panels={{
+                search: <SearchTab workspaceId={workspaceId} runId={runId} onRunIdChange={setRunId} />,
+                tree: <SnowballTreeTab workspaceId={workspaceId} />,
+                acquisition: <ManualAcquisitionTab workspaceId={workspaceId} />,
+                screening: <ScreeningTab workspaceId={workspaceId} runId={runId} />,
+                reading: <ReadingQueueTab workspaceId={workspaceId} runId={runId} />,
+                prisma: <PrismaTab workspaceId={workspaceId} runId={runId} />,
+              }}
+            />
           </TabsContent>
         </Tabs>
       )}

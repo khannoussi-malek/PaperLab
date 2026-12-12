@@ -9,11 +9,11 @@ import { PaperMenu } from './PaperMenu'
 const paper = { id: 'p1', title: 'Alpha', workspace_ids: [], reading_pass: 0, triage: null } as unknown as Paper
 afterEach(() => vi.restoreAllMocks())
 
-async function open(workspaceId?: string) {
+async function open(workspaceId?: string, onDelete = vi.fn()) {
   vi.spyOn(api, 'listWorkspaces').mockResolvedValue([])
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PaperMenu paper={paper} workspaceId={workspaceId} onMembershipChange={vi.fn()} onReadingChange={vi.fn()} />
+      <PaperMenu paper={paper} workspaceId={workspaceId} onMembershipChange={vi.fn()} onReadingChange={vi.fn()} onDelete={onDelete} />
     </QueryClientProvider>,
   )
   fireEvent.pointerDown(screen.getByRole('button', { name: 'Paper actions' }), { button: 0, ctrlKey: false })
@@ -45,4 +45,13 @@ it('Navigate from here opens the tree tab with navPaper', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Navigate from here' }))
   expect(window.location.hash).toContain('tab=tree')
   expect(window.location.hash).toContain('navPaper=p1')
+})
+
+it('ends with Delete from library, which hands the paper back', async () => {
+  const onDelete = vi.fn()
+  await open('w1', onDelete)
+  const items = screen.getAllByRole('menuitem')
+  expect(items.at(-1)?.textContent).toBe('Delete from library…')
+  fireEvent.click(items.at(-1)!)
+  expect(onDelete).toHaveBeenCalledWith(paper)
 })

@@ -402,3 +402,32 @@ export async function boxOffset(a: Locator, b: Locator): Promise<number> {
   if (!boxA || !boxB) return Number.POSITIVE_INFINITY
   return Math.max(Math.abs(boxA.x - boxB.x), Math.abs(boxA.y - boxB.y), Math.abs(boxA.width - boxB.width))
 }
+
+export type WorkspaceView =
+  | 'Papers' | 'Notes' | 'Chat' | 'Evidence' | 'Write'
+  | 'Search & screen' | 'Snowball tree' | 'Get PDFs' | 'Full-text review' | 'Reading list' | 'PRISMA report'
+const TOP_VIEWS: readonly WorkspaceView[] = ['Papers', 'Notes', 'Chat', 'Evidence', 'Write']
+const startsWith = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+
+/** Opens a workspace view: one of the five top tabs, or a review step (the snowball tree is a view of step 1). */
+export async function openWorkspaceView(page: Page, view: WorkspaceView) {
+  const top = page.getByRole('tablist', { name: 'Workspace' })
+  if (TOP_VIEWS.includes(view)) return top.getByRole('tab', { name: startsWith(view) }).click()
+  await top.getByRole('tab', { name: 'Systematic review' }).click()
+  const steps = page.getByRole('tablist', { name: 'Review steps' })
+  if (view !== 'Snowball tree') return steps.getByRole('tab', { name: startsWith(view) }).click()
+  await steps.getByRole('tab', { name: startsWith('Search & screen') }).click()
+  await page.getByRole('tablist', { name: 'Step 1 view' }).getByRole('tab', { name: startsWith('Snowball tree') }).click()
+}
+
+/** Picks one way in from the "Add papers" menu (the Library, or a workspace's Papers tab). */
+export async function addPapersVia(page: Page, item: 'Add from library' | 'Upload PDFs' | 'Find by DOI or title' | 'Import from Zotero') {
+  await page.getByRole('button', { name: 'Add papers' }).click()
+  await page.getByRole('menuitem', { name: startsWith(item) }).click()
+}
+
+/** Deletes the paper in `row` through its ⋮ menu (the caller accepts the confirm). */
+export async function deleteFromRow(row: Locator) {
+  await row.getByRole('button', { name: 'Paper actions' }).click()
+  await row.page().getByRole('menuitem', { name: 'Delete from library…' }).click()
+}

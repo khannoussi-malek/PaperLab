@@ -13,15 +13,20 @@ import { CandidateList } from './CandidateList'
 
 const QUERY_LABEL = 'Title, DOI, arXiv ID or OpenAlex ID'
 
-/** "Find papers" and its dialog: search outside the library, then add a paper that has a free PDF. */
+/** "Find papers" and its dialog: search outside the library, then add a paper that has a free PDF. Given `open`, it
+ * renders only the dialog, opened from elsewhere (the Add papers menu). */
 export function FindPapersButton({
   workspaceId,
   label = 'Find papers',
   hint,
+  open,
+  onOpenChange,
 }: {
   workspaceId?: string
   label?: string
   hint?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState<string | null>(null)
@@ -33,15 +38,17 @@ export function FindPapersButton({
   }
 
   return (
-    <Dialog>
-      <Hint hint={hint}>
-        <DialogTrigger asChild>
-          <Button variant="outline">
-            <Search aria-hidden />
-            {label}
-          </Button>
-        </DialogTrigger>
-      </Hint>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open === undefined && (
+        <Hint hint={hint}>
+          <DialogTrigger asChild>
+            <Button variant="outline">
+              <Search aria-hidden />
+              {label}
+            </Button>
+          </DialogTrigger>
+        </Hint>
+      )}
       <DialogContent className={cn(glass, 'bg-glass-strong ring-glass-border sm:max-w-2xl')}>
         <DialogHeader>
           <DialogTitle>Find papers</DialogTitle>

@@ -1,0 +1,83 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { StepLine, type Counts } from '@/features/workspaces/WorkspaceTabBar'
+import { REVIEW_STEPS, WORKSPACE_TABS, tabAriaLabel, type ReviewStep } from '@/features/workspaces/workspaceTabs'
+import type { WorkspaceTab } from '@/router/route'
+
+const TREE = WORKSPACE_TABS.find((tab) => tab.value === 'tree')!
+
+type Props = {
+  tab: WorkspaceTab
+  onTabChange: (tab: WorkspaceTab) => void
+  counts: Counts
+  /** One panel per step, plus the snowball tree, which is a second view of step 1. */
+  panels: Record<ReviewStep | 'tree', ReactNode>
+}
+
+// The search, screening and PRISMA panels each root a bounded `flex min-h-0 flex-1 flex-col` layout (HitTable
+// virtualizes inside it), so every panel here passes the bounded height down rather than scrolling itself.
+const bounded = 'flex min-h-0 flex-1 flex-col overflow-hidden text-base'
+const scrolls = 'min-h-0 flex-1 overflow-auto text-base'
+const FILLS: Record<ReviewStep, string> = { search: bounded, acquisition: scrolls, screening: bounded, reading: scrolls, prisma: bounded }
+
+/** The systematic review: a step bar over its five steps, one shown at a time. Every step stays mounted (as the
+ * tabs did before), so each keeps its state; the tree mounts only while shown, as before. */
+export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
+  const tree = tab === 'tree'
+  const shown: ReviewStep = tree ? 'search' : (REVIEW_STEPS.find((step) => step.value === tab)?.value as ReviewStep | undefined) ?? 'search'
+  const current = REVIEW_STEPS.find((step) => step.value === shown)!
+  const bar = useRef<HTMLDivElement>(null)
+  // On a narrow screen the bar scrolls sideways: bring the chosen step into view. Braces, so nothing is returned:
+  // Chrome's scrollIntoView gives back a promise, which React would take for a clean-up function and crash on.
+  useLayoutEffect(() => {
+    bar.current?.querySelector<HTMLElement>('[data-state="active"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [shown])
+  return (
+    <Tabs value={shown} onValueChange={(value) => onTabChange(value as ReviewStep)} className="min-h-0 flex-1 gap-2">
+      <TabsList ref={bar} aria-label="Review steps" className="h-auto max-w-full justify-start overflow-x-auto">
+        {REVIEW_STEPS.map((meta) => {
+          const count = counts[meta.value]
+          return (
+            <TabsTrigger key={meta.value} value={meta.value} aria-label={tabAriaLabel(meta, count)} className="min-h-11 shrink-0 md:min-h-0">
+              {`${meta.step} · ${meta.label}`}
+              {count ? <Badge variant="secondary" aria-hidden>{count.toLocaleString('en')}</Badge> : null}
+            </TabsTrigger>
+          )
+        })}
+      </TabsList>
+      <p className="text-sm text-muted-foreground max-w-prose">
+        <StepLine text={tree ? TREE.stepLine : current.stepLine} />
+      </p>
+      {REVIEW_STEPS.map(({ value }) => {
+        const step = value as ReviewStep
+        return (
+          <TabsContent key={step} value={step} forceMount hidden={shown !== step} className={FILLS[step]}>
+            {step === 'search' ? <StepOne tree={tree} onTabChange={onTabChange} treeCount={counts.tree} results={panels.search} treeView={panels.tree} /> : panels[step]}
+          </TabsContent>
+        )
+      })}
+    </Tabs>
+  )
+}
+
+/** Step 1 shows the results, or the snowball tree: where each paper came from. */
+function StepOne({ tree, onTabChange, treeCount, results, treeView }: { tree: boolean; onTabChange: (tab: WorkspaceTab) => void; treeCount?: number; results: ReactNode; treeView: ReactNode }) {
+  return (
+    <Tabs value={tree ? 'tree' : 'search'} onValueChange={(value) => onTabChange(value as WorkspaceTab)} className="min-h-0 flex-1 gap-2">
+      <TabsList aria-label="Step 1 view" className="h-8 self-start">
+        <TabsTrigger value="search">Results</TabsTrigger>
+        <TabsTrigger value="tree" aria-label={tabAriaLabel(TREE, treeCount)}>
+          Snowball tree
+          {treeCount ? <Badge variant="secondary" aria-hidden>{treeCount.toLocaleString('en')}</Badge> : null}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="search" forceMount hidden={tree} className={bounded}>
+        {results}
+      </TabsContent>
+      <TabsContent value="tree" className={bounded}>
+        {treeView}
+      </TabsContent>
+    </Tabs>
+  )
+}

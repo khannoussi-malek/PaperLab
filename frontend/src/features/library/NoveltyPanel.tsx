@@ -13,7 +13,8 @@ const MAX_CHARS = 6000
 /** Where a hit's passage sits: its page, or "abstract" when the match came from the abstract. */
 const where = (page: number | null, fromAbstract: boolean) => (fromAbstract ? 'abstract' : page === null ? null : `p. ${page}`)
 
-/** Asks whether an idea or abstract is already in the library. Mounted only while open, so it keeps no state between openings. */
+/** Asks whether an idea or abstract is already in the library. Sits in the Library's "Check an idea" dialog, mounted
+ * only while open, so it keeps no state between openings. */
 export function NoveltyPanel() {
   const [text, setText] = useState('')
   const novelty = useNovelty()
@@ -21,8 +22,7 @@ export function NoveltyPanel() {
   const result = novelty.data
 
   return (
-    <section aria-labelledby={`${helpId}-title`} className="flex flex-col gap-3">
-      <h2 id={`${helpId}-title`} className="text-base font-medium">Has this been done?</h2>
+    <div className="flex max-h-[70vh] min-h-0 flex-col gap-3 overflow-y-auto">
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${helpId}-idea`}>Paste an idea or an abstract</Label>
         <p className="text-sm text-muted-foreground">Searches your own library only.</p>
@@ -68,6 +68,6 @@ export function NoveltyPanel() {
           <p className="text-sm text-muted-foreground">{result.note}</p>
         </div>
       )}
-    </section>
+    </div>
   )
 }

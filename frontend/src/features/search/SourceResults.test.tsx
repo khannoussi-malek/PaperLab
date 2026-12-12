@@ -41,3 +41,37 @@ test('a run with nothing to report shows nothing', () => {
   const { container } = render(<SourceResults run={run({ outcome: 'complete' })} />)
   expect(container.innerHTML).toBe('')
 })
+
+test('the per-source list folds away; partial and warnings stay outside the fold', () => {
+  render(
+    <SourceResults
+      run={run({
+        outcome: 'partial',
+        warnings: [{ source: 'semantic_scholar', message: 'Semantic Scholar refuses most searches without an API key.' }],
+        source_results: [{ source: 'arxiv', state: 'complete', raw_count: 3, new_hits: 3 }],
+      })}
+    />,
+  )
+  const details = screen.getByRole('list').closest('details')!
+  expect(details.open).toBe(false)
+  expect(details.querySelector('summary')!.textContent).toBe('Each source · 1 source')
+  expect(details.contains(screen.getByText(/Partial search/))).toBe(false)
+  expect(details.contains(screen.getByRole('status'))).toBe(false)
+})
+
+test('a source that did not finish is named in the fold line, and the fold opens by itself', () => {
+  render(
+    <SourceResults
+      run={run({
+        outcome: 'partial',
+        source_results: [
+          { source: 'arxiv', state: 'complete', raw_count: 3, new_hits: 3 },
+          { source: 'semantic_scholar', state: 'gave_up', raw_count: 0, new_hits: 0, reason: 'HTTP 429' },
+        ],
+      })}
+    />,
+  )
+  const details = screen.getByRole('list').closest('details')!
+  expect(details.querySelector('summary')!.textContent).toBe('Each source · 2 sources · Semantic Scholar gave up')
+  expect(details.open).toBe(true)
+})

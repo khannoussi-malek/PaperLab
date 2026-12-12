@@ -16,7 +16,14 @@ const localTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dat
 
 type Editing = SavedSearch | 'new' | null
 
-/** The workspace's saved (scheduled) searches, under the Start bar. */
+/** "2 saved · 3 new", or "none yet". */
+function foldLine(rows: readonly SavedSearch[]): string {
+  if (rows.length === 0) return 'none yet'
+  const fresh = rows.reduce((sum, s) => sum + s.new_hits, 0)
+  return [`${rows.length} saved`, fresh ? `${fresh} new` : null].filter(Boolean).join(' · ')
+}
+
+/** The workspace's saved (scheduled) searches, under the Start bar, folded behind one line. */
 export function SavedSearches({
   workspaceId,
   currentQuery,
@@ -44,51 +51,59 @@ export function SavedSearches({
 
   return (
     <section aria-label="Saved searches" className="grid gap-2 border-b px-3 py-2 text-sm">
-      <div className="flex items-center justify-between">
-        <h2 className="font-medium">Saved searches</h2>
-        <Button variant="ghost" size="sm" disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => setEditing('new')}>Save this search…</Button>
-      </div>
       {actionError && (
         <Alert variant="destructive">
           <AlertDescription>{actionError}</AlertDescription>
         </Alert>
       )}
-      {rows.length === 0 && !list.isPending && (
-        <p className="text-sm text-muted-foreground">None yet. Save a search to rerun it on a schedule.</p>
-      )}
-      {rows.map((s) => (
-        <div key={s.id} className="grid gap-0.5 rounded-md border px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-medium">{s.query}</span>
-            {s.new_hits > 0 && (
-              <Button variant="secondary" size="sm" aria-label={`${s.new_hits} new from ${s.query}`}
-                onClick={() => { onShowNew({ savedSearchId: s.id, query: s.query, since: s.seen_at }); markSeen.mutate(s.id) }}>
-                {s.new_hits} new
-              </Button>
-            )}
-            <Switch size="sm" checked={s.enabled} aria-label={`Enabled: ${s.query}`}
-              onCheckedChange={(enabled) => update.mutate({ id: s.id, body: { enabled } })} />
-            <Button variant="ghost" size="sm" aria-label={`Run now: ${s.query}`} disabled={readOnly || runNow.isPending} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => runNow.mutate(s.id, { onSuccess: (r) => onRunStarted(r.id) })}>
-              Run now
-            </Button>
-            <Button variant="ghost" size="sm" aria-label={`Edit: ${s.query}`} disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => setEditing(s)}>Edit</Button>
-            <Button variant="ghost" size="sm" aria-label={`Delete: ${s.query}`} disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => { setDeleting(s); setLastDeleting(s) }}>Delete</Button>
+      {/* Folded: searching is the step's main job. The line still says how many there are and what's new. */}
+      <details>
+        <summary className="cursor-pointer font-medium">
+          <span>Saved searches</span>
+          <span className="font-normal text-muted-foreground">{' · '}{foldLine(rows)}</span>
+        </summary>
+        <div className="mt-2 grid gap-2">
+          <div className="flex justify-end">
+            <Button variant="ghost" size="sm" disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => setEditing('new')}>Save this search…</Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            {[
-              describeSchedule(s),
-              s.sources.length ? `${s.sources.length} sources` : 'all sources',
-              describeYears(s.year_from, s.year_to),
-            ].filter(Boolean).join(' · ')}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Last run: {s.last_run_at ? `${relative(s.last_run_at)}${s.last_run_status ? ` (${s.last_run_status})` : ''}` : 'never'}
-            {' · '}
-            <span>{s.enabled && s.next_run_at ? `Next run: ${localTime(s.next_run_at)}` : 'Paused'}</span>
-          </p>
-          {s.last_error && <p className="text-xs text-muted-foreground">{s.last_error}</p>}
+          {rows.length === 0 && !list.isPending && (
+            <p className="text-sm text-muted-foreground">None yet. Save a search to rerun it on a schedule.</p>
+          )}
+          {rows.map((s) => (
+            <div key={s.id} className="grid gap-0.5 rounded-md border px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-medium">{s.query}</span>
+                {s.new_hits > 0 && (
+                  <Button variant="secondary" size="sm" aria-label={`${s.new_hits} new from ${s.query}`}
+                    onClick={() => { onShowNew({ savedSearchId: s.id, query: s.query, since: s.seen_at }); markSeen.mutate(s.id) }}>
+                    {s.new_hits} new
+                  </Button>
+                )}
+                <Switch size="sm" checked={s.enabled} aria-label={`Enabled: ${s.query}`}
+                  onCheckedChange={(enabled) => update.mutate({ id: s.id, body: { enabled } })} />
+                <Button variant="ghost" size="sm" aria-label={`Run now: ${s.query}`} disabled={readOnly || runNow.isPending} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => runNow.mutate(s.id, { onSuccess: (r) => onRunStarted(r.id) })}>
+                  Run now
+                </Button>
+                <Button variant="ghost" size="sm" aria-label={`Edit: ${s.query}`} disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => setEditing(s)}>Edit</Button>
+                <Button variant="ghost" size="sm" aria-label={`Delete: ${s.query}`} disabled={readOnly} title={readOnly ? READ_ONLY_TEXT : undefined} onClick={() => { setDeleting(s); setLastDeleting(s) }}>Delete</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {[
+                  describeSchedule(s),
+                  s.sources.length ? `${s.sources.length} sources` : 'all sources',
+                  describeYears(s.year_from, s.year_to),
+                ].filter(Boolean).join(' · ')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Last run: {s.last_run_at ? `${relative(s.last_run_at)}${s.last_run_status ? ` (${s.last_run_status})` : ''}` : 'never'}
+                {' · '}
+                <span>{s.enabled && s.next_run_at ? `Next run: ${localTime(s.next_run_at)}` : 'Paused'}</span>
+              </p>
+              {s.last_error && <p className="text-xs text-muted-foreground">{s.last_error}</p>}
+            </div>
+          ))}
         </div>
-      ))}
+      </details>
 
       {editing && (
         <SavedSearchDialog

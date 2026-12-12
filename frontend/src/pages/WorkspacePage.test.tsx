@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { workspaceHref } from '@/router/route'
+import { workspaceHref, type WorkspaceTab } from '@/router/route'
 import { WorkspacePage } from '@/pages/WorkspacePage'
 
 const counts = vi.hoisted(() => ({ paper_count: 1, note_count: 0 }))
@@ -57,23 +57,28 @@ test('a tag change keeps the active search run in the URL', () => {
   expect(replace.mock.calls[0][0]).toContain(`run=${run}`)
 })
 
-const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label') ?? tab.textContent)
-const page = (tab: 'papers' | 'acquisition' | 'reading' = 'papers', runId: string | null = null) =>
+const namesIn = (list: string) =>
+  within(screen.getByRole('tablist', { name: list })).getAllByRole('tab').map((tab) => (tab.getAttribute('aria-label') ?? tab.textContent ?? '').split(',')[0])
+const page = (tab: WorkspaceTab = 'papers', runId: string | null = null) =>
   render(<WorkspacePage workspaceId="w1" tab={tab} runId={runId} tags={[]} match="any" />)
 
-test('the tabs read as two labelled groups in the new order', () => {
+test('six tabs along the top; the five review steps sit in the Systematic review tab', () => {
   page()
-  expect(screen.getByText('Your papers')).toBeTruthy()
-  expect(screen.getByText('Systematic review')).toBeTruthy()
-  expect(tabNames().map((name) => name.split(',')[0])).toEqual([
-    'Papers', 'Notes', 'Chat', 'Evidence', 'Write', 'Search & screen', 'Snowball tree', 'Get PDFs', 'Full-text review', 'Reading list', 'PRISMA report',
-  ])
+  expect(namesIn('Workspace')).toEqual(['Papers', 'Notes', 'Chat', 'Evidence', 'Write', 'Systematic review'])
+  expect(namesIn('Review steps')).toEqual(['Search & screen', 'Get PDFs', 'Full-text review', 'Reading list', 'PRISMA report'])
   expect(screen.getByRole('tab', { name: /^Search & screen, step 1 of 5/ }).textContent).toContain('1 · Search & screen')
+})
+
+test('the snowball tree is a view of step 1, with its count', () => {
+  page('tree')
+  expect(screen.getByRole('tab', { name: 'Systematic review' }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('tab', { name: /^Search & screen/ }).getAttribute('aria-selected')).toBe('true')
+  expect(namesIn('Step 1 view')).toEqual(['Results', 'Snowball tree'])
+  expect(screen.getByRole('tab', { name: 'Snowball tree, 3 to snowball' }).getAttribute('aria-selected')).toBe('true')
 })
 
 test('step tabs are named for their step', () => {
   page()
-  expect(screen.getByRole('tab', { name: 'Snowball tree, 3 to snowball' })).toBeTruthy()
   expect(screen.getByRole('tab', { name: /^Get PDFs, step 2 of 5/ })).toBeTruthy()
 })
 
@@ -84,9 +89,31 @@ test('a badge shows its count and hides at zero', () => {
   expect(screen.getByRole('tab', { name: 'Notes' })).toBeTruthy()
 })
 
-test('the step line describes the active tab', () => {
+test('the step line describes the active step', () => {
   page('acquisition')
   expect(screen.getByText('Step 2 of 5. Relevant papers with no free PDF found. Get each one yourself and upload it.')).toBeTruthy()
+})
+
+test('Systematic review opens Search & screen first, then the step last shown', () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign, replace: vi.fn() })
+  const view = page('papers')
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Systematic review' }))
+  expect(assign).toHaveBeenLastCalledWith(workspaceHref('w1', 'search', null))
+  view.rerender(<WorkspacePage workspaceId="w1" tab="prisma" runId={null} tags={[]} match="any" />)
+  view.rerender(<WorkspacePage workspaceId="w1" tab="notes" runId={null} tags={[]} match="any" />)
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Systematic review' }))
+  expect(assign).toHaveBeenLastCalledWith(workspaceHref('w1', 'prisma', null))
+})
+
+test('a step and the tree view are each a history entry of their own', () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...window.location, assign, replace: vi.fn() })
+  page('search')
+  fireEvent.mouseDown(screen.getByRole('tab', { name: /^Full-text review/ }))
+  expect(assign).toHaveBeenLastCalledWith(workspaceHref('w1', 'screening', null))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: /^Snowball tree/ }))
+  expect(assign).toHaveBeenLastCalledWith(workspaceHref('w1', 'tree', null))
 })
 
 test('a tab switch adds a history entry; a tag change replaces', () => {
@@ -147,5 +174,14 @@ test('the active tab scrolls into view on change', () => {
   scroll.mockClear()
   view.rerender(<WorkspacePage workspaceId="w1" tab="reading" runId={null} tags={[]} match="any" />)
   expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
-  expect((scroll.mock.contexts[0] as HTMLElement).getAttribute('aria-label')).toMatch(/^Reading list/)
+  expect(scroll.mock.contexts.map((tab) => (tab as HTMLElement).getAttribute('aria-label'))).toContainEqual(expect.stringMatching(/^Reading list/))
+})
+
+test('a browser whose scrollIntoView returns a promise (Chrome) does not break the page on leaving it', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  Element.prototype.scrollIntoView = (() => Promise.resolve()) as unknown as Element['scrollIntoView']
+  const view = page('prisma')
+  expect(() => view.rerender(<WorkspacePage workspaceId="w1" tab="search" runId={null} tags={[]} match="any" />)).not.toThrow()
+  expect(error.mock.calls.filter(([message]) => String(message).includes('must not return anything besides a function'))).toEqual([])
+  error.mockRestore()
 })

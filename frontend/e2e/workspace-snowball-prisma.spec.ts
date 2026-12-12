@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, FIXTURE_FILE, removePaperAndNotes, test } from './fixtures'
+import { expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, test } from './fixtures'
 
 // Same helper as workspace-search.spec.ts's own (not exported there, so duplicated here rather than reaching into
 // a sibling spec file) — polls the run's own status via the API instead of sleeping.
@@ -91,7 +91,7 @@ test('snowball from an imported paper, screen it stage-2, see it in the PRISMA e
   const targetAlreadyPooled = hitsBefore.items.some((hit) => hit.title === SNOWBALL_TARGET)
 
   // 2/3. Screening tab: click Snowball on the seed paper's row, wait for the response.
-  await page.getByRole('tab', { name: /^Full-text review/ }).click()
+  await openWorkspaceView(page, 'Full-text review')
   const [snowballResponse] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/search/snowball') && r.request().method() === 'POST'),
     // Scoped: the force-mounted Search tab's hit preview has a button of the same name (HitSnowball), and right
@@ -121,7 +121,7 @@ test('snowball from an imported paper, screen it stage-2, see it in the PRISMA e
 
   // 6. PRISMA tab: the eligibility mutation invalidates its query (Task 10's cache invalidation), so the funnel
   //    should update with no reload — reloading here would hide a real invalidation bug instead of catching it.
-  await page.getByRole('tab', { name: /^PRISMA report/ }).click()
+  await openWorkspaceView(page, 'PRISMA report')
   const includedRow = page.locator('.contents', { hasText: 'Included' })
   await expect(includedRow.locator('dd')).toHaveText(/[1-9]\d*/)
 

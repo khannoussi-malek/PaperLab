@@ -1,18 +1,30 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import type { Paper } from '@/entities'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ViewSwitch, usePaperView } from './ViewSwitch'
 
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear() })
 
-it('renders List, Deck and Triage with aria-pressed on the current one', () => {
+const paper = (id: string, triage: string | null, status = 'ready') => ({ id, triage, status, chunk_count: 1 }) as unknown as Paper
+
+it('toggles List and Deck, and offers sorting as its own button with the undecided count', () => {
   const onChange = vi.fn()
-  render(<ViewSwitch view="triage" onChange={onChange} />)
-  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['List', 'Deck', 'Triage'])
-  expect(screen.getByRole('button', { name: 'Triage' })).toHaveAttribute('aria-pressed', 'true')
+  render(<ViewSwitch view="triage" onChange={onChange} papers={[paper('a', null), paper('b', 'keep'), paper('c', null)]} />)
+  expect(within(screen.getByRole('group', { name: 'Show papers as' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['List', 'Deck'])
+  const sort = screen.getByRole('button', { name: 'Sort papers (2)' })
+  expect(sort).toHaveAttribute('aria-pressed', 'true')
+  expect(sort).toHaveAttribute('data-view-switch', 'triage')
   expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(screen.getByRole('button', { name: 'Deck' }))
   expect(onChange).toHaveBeenCalledWith('deck')
+  fireEvent.click(sort)
+  expect(onChange).toHaveBeenCalledWith('triage')
+})
+
+it('shows no count when nothing is left to sort', () => {
+  render(<ViewSwitch view="list" onChange={vi.fn()} papers={[paper('b', 'keep')]} />)
+  expect(screen.getByRole('button', { name: 'Sort papers' })).toBeTruthy()
 })
 
 it('never restores triage: a stored triage, junk, null or a throwing store reopen on the list; deck is restored', () => {

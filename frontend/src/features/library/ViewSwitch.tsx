@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { browserStorage } from '@/components/highlightColors'
+import type { Paper } from '@/entities'
+import { isReady } from '@/features/triage/queue'
 import { closeSession } from '@/features/triage/sessionId'
 
 export type PaperView = 'list' | 'deck' | 'triage'
-const VIEWS: readonly PaperView[] = ['list', 'deck', 'triage']
-const LABELS: Record<PaperView, string> = { list: 'List', deck: 'Deck', triage: 'Triage' }
+const LOOKS = [
+  { view: 'list', label: 'List' },
+  { view: 'deck', label: 'Deck' },
+] as const
 
 /** Triage is a deliberate visit, never a reopened state: only these two come back from storage. */
 const RESTORED: readonly PaperView[] = ['list', 'deck']
@@ -39,14 +43,21 @@ export function usePaperView(key: string, triageScope?: string): [PaperView, (vi
   return [view, choose, exitTriage]
 }
 
-export function ViewSwitch({ view, onChange }: { view: PaperView; onChange: (view: PaperView) => void }) {
+/** List / Deck as a toggle, then "Sort papers (N)" on its own: the triage desk, N the papers still undecided there. */
+export function ViewSwitch({ view, onChange, papers = [] }: { view: PaperView; onChange: (view: PaperView) => void; papers?: readonly Paper[] }) {
+  const undecided = papers.filter((p) => p.triage === null && isReady(p)).length
   return (
-    <div role="group" aria-label="Show papers as" className="flex gap-1">
-      {VIEWS.map((v) => (
-        <Button key={v} data-view-switch={v} size="sm" variant={view === v ? 'secondary' : 'ghost'} aria-pressed={view === v} onClick={() => onChange(v)}>
-          {LABELS[v]}
-        </Button>
-      ))}
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Show papers as" className="flex gap-1">
+        {LOOKS.map(({ view: v, label }) => (
+          <Button key={v} data-view-switch={v} size="sm" variant={view === v ? 'secondary' : 'ghost'} aria-pressed={view === v} onClick={() => onChange(v)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      <Button data-view-switch="triage" size="sm" variant={view === 'triage' ? 'secondary' : 'outline'} aria-pressed={view === 'triage'} onClick={() => onChange('triage')}>
+        {undecided ? `Sort papers (${undecided})` : 'Sort papers'}
+      </Button>
     </div>
   )
 }

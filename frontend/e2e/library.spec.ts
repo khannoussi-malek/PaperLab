@@ -1,12 +1,5 @@
 import type { Page } from '@playwright/test'
-import {
-  FIXTURE_FILE,
-  FIXTURE_TITLE,
-  expect,
-  removePaperAndNotes,
-  test,
-  uploadAndWaitUntilReady,
-} from './fixtures'
+import { deleteFromRow, expect, FIXTURE_FILE, FIXTURE_TITLE, removePaperAndNotes, test, uploadAndWaitUntilReady } from './fixtures'
 
 const paperRow = (page: Page, id: string) =>
   page.locator('.paper-row').filter({ has: page.locator(`a[href="#/papers/${id}"]`) })
@@ -60,7 +53,8 @@ test('upload a PDF through the UI, watch it become ready, then delete it', async
   await page.goto('/')
   const [uploaded] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/papers') && r.request().method() === 'POST'),
-    page.locator('input[type="file"][accept="application/pdf"]').setInputFiles(FIXTURE_FILE),
+    // The Add papers menu's file input lives in the header; a paper without a PDF has its own in its row.
+    page.getByRole('banner').locator('input[type="file"]').setInputFiles(FIXTURE_FILE),
   ])
   const { id } = await uploaded.json()
 
@@ -71,7 +65,7 @@ test('upload a PDF through the UI, watch it become ready, then delete it', async
     await expect(row.getByRole('link')).toHaveText(FIXTURE_TITLE)
 
     page.once('dialog', (dialog) => dialog.accept())
-    await row.getByRole('button', { name: 'Delete' }).click()
+    await deleteFromRow(row)
     await expect(row).toHaveCount(0)
     expect((await request.get(`/api/papers/${id}`)).status()).toBe(404)
   } finally {
@@ -82,7 +76,8 @@ test('upload a PDF through the UI, watch it become ready, then delete it', async
 test('a non-PDF upload shows the error and creates no paper', async ({ page, request }) => {
   await page.goto('/')
   await page
-    .locator('input[type="file"][accept="application/pdf"]')
+    .getByRole('banner')
+    .locator('input[type="file"]')
     .setInputFiles({ name: 'not-a-paper.txt', mimeType: 'text/plain', buffer: Buffer.from('plain text') })
 
   await expect(page.getByRole('alert')).toContainText('is not a PDF')
@@ -100,11 +95,12 @@ test('a failed first load can be retried', async ({ page }) => {
   await expect(page.getByText('Loading…')).not.toBeVisible()
 })
 
-test('the upload action is a keyboard-reachable button', async ({ page }) => {
+test('Add papers opens from the keyboard, and Upload PDFs is in it', async ({ page }) => {
   await page.goto('/')
-  const upload = page.getByRole('button', { name: 'Upload PDFs' })
-  await upload.focus()
-  await expect(upload).toBeFocused()
+  const add = page.getByRole('button', { name: 'Add papers' })
+  await add.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: /^Upload PDFs/ })).toBeFocused()
 })
 
 test('the search box narrows the list to matching papers, and Esc brings them all back', async ({ page, paperId }) => {

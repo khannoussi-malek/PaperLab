@@ -1,4 +1,4 @@
-import { BookOpenCheck, Compass, EllipsisVertical, FolderMinus, FolderPlus, Snowflake } from 'lucide-react'
+import { BookOpenCheck, Compass, EllipsisVertical, FolderMinus, FolderPlus, Snowflake, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { sileo } from 'sileo'
 import type { Paper, ReadingIn } from '@/entities'
@@ -72,9 +72,11 @@ type Props = {
   workspaceId?: string
   onMembershipChange: (workspaceId: string, member: boolean) => void
   onReadingChange: (changes: ReadingIn) => void
+  /** Deletes the paper from the library (the caller asks first). Last in the menu, set apart from "Remove from workspace". */
+  onDelete: (paper: Paper) => void
 }
 
-function MenuItems({ parts: M, paper, workspaceId, onMembershipChange, onReadingChange }: Props & { parts: typeof dropdownParts | typeof contextParts }) {
+function MenuItems({ parts: M, paper, workspaceId, onMembershipChange, onReadingChange, onDelete }: Props & { parts: typeof dropdownParts | typeof contextParts }) {
   const workspaces = useWorkspaces()
   const snowball = useSnowball(workspaceId ?? '')
   const findCiting = () =>
@@ -158,6 +160,11 @@ function MenuItems({ parts: M, paper, workspaceId, onMembershipChange, onReading
           Remove from workspace
         </M.Item>
       )}
+      <M.Separator />
+      <M.Item variant="destructive" onSelect={() => onDelete(paper)}>
+        <Trash2 aria-hidden />
+        Delete from library…
+      </M.Item>
     </>
   )
 }

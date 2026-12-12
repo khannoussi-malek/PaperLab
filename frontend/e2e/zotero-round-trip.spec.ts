@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { expect, removePaperAndNotes, test } from './fixtures'
+import { addPapersVia, expect, removePaperAndNotes, test } from './fixtures'
 
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/zotero/${name}`, import.meta.url))
 const TITLE_PREFIX = 'PaperLab Zotero E2E'
@@ -18,7 +18,7 @@ test('Zotero round trip: import a zip and a .bib, import again, then export for 
   await page.goto(`/#/workspaces/${workspaceId}`)
   const dialog = page.getByRole('dialog', { name: 'Import from Zotero' })
   const open = async (file: string) => {
-    await page.getByRole('button', { name: 'Import from Zotero' }).click()
+    await addPapersVia(page, 'Import from Zotero')
     await dialog.getByLabel('References file').setInputFiles(fixture(file))
     await expect(dialog.getByRole('radio', { name: 'This workspace' })).toBeChecked()
     await dialog.getByRole('switch', { name: 'Fetch free PDFs for entries without one' }).click() // off: no network

@@ -1,9 +1,10 @@
-import { expect, test } from './fixtures'
+import { expect, openFold, test } from './fixtures'
 
 test('save a search on a schedule, pause it, run it now, then delete it', async ({ page, request, workspaceId }) => {
   const query = 'e2e saved query'
   await page.goto(`/#/workspaces/${workspaceId}?tab=search`)
   const saved = page.getByRole('region', { name: 'Saved searches' })
+  await openFold(saved, 'Saved searches')
 
   await saved.getByRole('button', { name: 'Save this search…' }).click()
   const dialog = page.getByRole('dialog')

@@ -1,4 +1,4 @@
-import { BookOpenCheck, FileText, LoaderCircle, Trash2 } from 'lucide-react'
+import { BookOpenCheck, FileText, LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Paper, ReadingIn } from '@/entities'
 import { useDeletePaper, useSetReading, useWorkspaceMembership } from '@/services/queries'
@@ -6,7 +6,6 @@ import { glass } from '@/components/glass'
 import { fadeIn } from '@/components/motion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -57,7 +56,7 @@ function PaperRow({ paper, previewed, enterDelayMs, workspaceId, tags, activeTag
   const onMembership = (id: string, member: boolean) => onMembershipChange(paper, id, member)
   const onReading = (changes: ReadingIn) => onReadingChange(paper, changes)
   return (
-    <PaperContextMenu paper={paper} workspaceId={workspaceId} onMembershipChange={onMembership} onReadingChange={onReading}>
+    <PaperContextMenu paper={paper} workspaceId={workspaceId} onMembershipChange={onMembership} onReadingChange={onReading} onDelete={onDelete}>
       <li
         data-paper-id={paper.id}
         className={cn(
@@ -126,18 +125,7 @@ function PaperRow({ paper, previewed, enterDelayMs, workspaceId, tags, activeTag
           {isIngesting(paper) && !quietStatus(paper) && <LoaderCircle aria-hidden className="motion-safe:animate-spin" />}
           {paper.status}
         </Badge>
-        <PaperMenu paper={paper} workspaceId={workspaceId} onMembershipChange={onMembership} onReadingChange={onReading} />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Delete"
-          title="Delete"
-          // Quiet until the row is in play: a red icon on every row would shout over the titles.
-          className="relative z-10 text-muted-foreground group-focus-within:text-destructive group-hover:text-destructive hover:bg-destructive/10"
-          onClick={() => onDelete(paper)}
-        >
-          <Trash2 aria-hidden />
-        </Button>
+        <PaperMenu paper={paper} workspaceId={workspaceId} onMembershipChange={onMembership} onReadingChange={onReading} onDelete={onDelete} />
       </li>
     </PaperContextMenu>
   )

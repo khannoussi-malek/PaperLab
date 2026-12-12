@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, removePaperAndNotes, test } from './fixtures'
+import { addPapersVia, deleteFromRow, expect, removePaperAndNotes, test } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // Papers saved without a PDF. The API runs with DISCOVERY_PROVIDER=fake (backend/app/providers/discovery_fake.py):
@@ -36,7 +36,7 @@ test.afterEach(async ({ request }) => {
 /** Finds the Landing Page paper, Adds it (refused: no free PDF), then retries with Save without PDF. Returns its id. */
 async function saveLandingWithoutPdf(page: Page): Promise<string> {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Find papers' }).click()
+  await addPapersVia(page, 'Find by DOI or title')
   const dialog = page.getByRole('dialog', { name: 'Find papers' })
   await dialog.getByRole('textbox', { name: 'Title, DOI, arXiv ID or OpenAlex ID' }).fill('fixture')
   await dialog.getByRole('button', { name: 'Search' }).click()
@@ -85,7 +85,7 @@ test('a .bib imported with fetching off and save-without-PDF on saves the entry 
   workspaceId,
 }) => {
   await page.goto(`/#/workspaces/${workspaceId}`)
-  await page.getByRole('button', { name: 'Import from Zotero' }).click()
+  await addPapersVia(page, 'Import from Zotero')
   const dialog = page.getByRole('dialog', { name: 'Import from Zotero' })
   await dialog.getByLabel('References file').setInputFiles(BIB)
   await expect(dialog.getByRole('radio', { name: 'This workspace' })).toBeChecked()
@@ -113,7 +113,7 @@ test('deleting a paper saved without a PDF removes it for good', { tag }, async 
   page.once('dialog', (dialog) => dialog.accept())
   const [deleted] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith(`/api/papers/${id}`) && r.request().method() === 'DELETE'),
-    row.getByRole('button', { name: 'Delete' }).click(),
+    deleteFromRow(row),
   ])
   expect(deleted.status()).toBe(204)
   await expect(row).toHaveCount(0)

@@ -4,7 +4,9 @@ import { expect } from './fixtures'
 
 export const desk = (page: Page): Locator => page.locator('[aria-roledescription="triage desk"]')
 export const switchTo = (page: Page, name: 'List' | 'Deck' | 'Triage') =>
-  page.getByRole('group', { name: 'Show papers as' }).getByRole('button', { name }).click()
+  name === 'Triage'
+    ? page.getByRole('button', { name: /^Sort papers/ }).click()
+    : page.getByRole('group', { name: 'Show papers as' }).getByRole('button', { name }).click()
 export const rowOf = (page: Page, id: string) => page.locator(`li.paper-row[data-paper-id="${id}"]`)
 export const pdfColumn = (page: Page) => page.locator('section[aria-label="PDF"]')
 
@@ -39,7 +41,7 @@ export async function retitle(request: APIRequestContext, ids: string[], label =
 export async function openDesk(page: Page, unique: string, expectedCount: number) {
   await page.goto('/#/')
   await page.getByRole('searchbox', { name: 'Search papers' }).fill(unique)
-  const triage = page.getByRole('group', { name: 'Show papers as' }).getByRole('button', { name: 'Triage' })
+  const triage = page.getByRole('button', { name: /^Sort papers/ })
   if ((await triage.getAttribute('aria-pressed')) !== 'true') await triage.click()
   await expect(desk(page)).toBeVisible()
   await desk(page).focus()
