@@ -50,6 +50,7 @@ test('create a workspace, tick it on a paper, rename it, then delete it and keep
   await expect(tick).toHaveAttribute('aria-checked', 'true')
   expect(await workspaceIdsOf(page, paperId)).toEqual([workspace.id])
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0) // fading out, it takes focus back and would close the next menu
 
   await openWorkspaceMenu(page, workspaceName)
   await page.getByRole('menuitem', { name: 'Rename' }).click()

@@ -18,10 +18,13 @@ export function TabSkeleton({ rows = 3, label, failureCount }: { rows?: number; 
   )
 }
 
+/** The empty tab's card, for a tab whose action must keep its place when the card goes. */
+export const emptyCard = 'flex flex-col items-start gap-2 rounded-xl border border-dashed border-glass-border px-6 py-10'
+
 /** What an empty tab shows: a title, one sentence and the next step. */
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-glass-border px-6 py-10">
+    <div className={emptyCard}>
       <h2 className="text-base font-medium">{title}</h2>
       {children && <p className="max-w-prose text-sm text-muted-foreground">{children}</p>}
       {action}

@@ -1,5 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 import { ask, expect, openWorkspaceView, test } from './fixtures'
+import { MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 async function waitForRunToFinish(request: APIRequestContext, workspaceId: string, runId: string) {
   await expect
@@ -13,7 +14,15 @@ async function waitForRunToFinish(request: APIRequestContext, workspaceId: strin
 const SEED = 'PaperLab Closed Access Fixture'
 const SECOND = 'PaperLab Second Hop Fixture'
 
-test('the snowball navigator walks from a seed to a citing paper and asks the AI about it', async ({ page, request, workspaceId, llmConnection }) => {
+// The seed comes only from the fake dblp, which is off by default. The owner's switches go back after the test.
+let owners: SourceSettings
+test.beforeEach(async ({ request }) => {
+  owners = await readSourceSettings(request)
+  await setSourceSettings(request, { enabled: { dblp: true } })
+})
+test.afterEach(({ request }) => setSourceSettings(request, owners))
+
+test('the snowball navigator walks from a seed to a citing paper and asks the AI about it', { tag: MOVES_PAPER_SOURCES }, async ({ page, request, workspaceId, llmConnection }) => {
   void llmConnection // the AI chat needs a model; the fixture adds one and removes it after the test
 
   // 1. Search, then mark the seed relevant.
@@ -25,7 +34,7 @@ test('the snowball navigator walks from a seed to a citing paper and asks the AI
   ])
   await waitForRunToFinish(request, workspaceId, (await startResponse.json()).id)
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await expect(page.getByText(/[1-9]\d* results? \(after filters\)/)).toBeVisible()
   const row = page.locator('[data-slot="context-menu-trigger"]', { hasText: SEED }).first()
   await row.getByRole('button', { name: 'Result actions' }).click()
   await page.getByRole('menuitem', { name: 'Relevant', exact: true }).click()

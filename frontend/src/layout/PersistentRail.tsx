@@ -26,7 +26,13 @@ export function PersistentRail() {
   return createPortal(<NavRail />, railHost())
 }
 
-/** Where a shell shows the sidebar: the persistent node moves in on mount and out on unmount. */
+// What the keyboard was on when the sidebar left the last page: the browser drops focus from a node that moves.
+let focused: HTMLElement | null = null
+
+// Moving isn't leaving: without this, an empty "New workspace" field takes the browser's blur for a cancel and closes.
+const ignore = (event: Event) => event.stopPropagation()
+
+/** Where a shell shows the sidebar: the persistent node moves in on mount and out on unmount, its focus with it. */
 export function RailSlot() {
   const slot = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -34,8 +40,14 @@ export function RailSlot() {
     if (!here) return
     const node = railHost()
     here.appendChild(node)
+    if (document.activeElement === document.body) focused?.focus({ preventScroll: true })
     return () => {
+      const active = document.activeElement
+      focused = active instanceof HTMLElement && node.contains(active) ? active : null
+      queueMicrotask(() => (focused = null)) // the next page's slot mounts in this same commit, or there is none
+      node.addEventListener('focusout', ignore, true)
       if (node.parentNode === here) here.removeChild(node)
+      node.removeEventListener('focusout', ignore, true)
     }
   }, [])
   return <div ref={slot} className="flex min-h-0 flex-1 flex-col" />

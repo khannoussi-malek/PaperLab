@@ -1,5 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 import { expect, openWorkspaceView, test } from './fixtures'
+import { MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // Same polling helper as workspace-snowball-prisma.spec.ts (not exported there).
 async function waitForRunToFinish(request: APIRequestContext, workspaceId: string, runId: string) {
@@ -12,11 +13,19 @@ async function waitForRunToFinish(request: APIRequestContext, workspaceId: strin
 
 // Fake titles (backend/app/providers/discovery_fake.py): other sources return the three PAPERS; the fake
 // Semantic Scholar gives any seed all three PAPERS as references, and the closed paper two citing works (the free paper and Second Hop).
-const SEED = 'PaperLab Closed Access Fixture' // a search hit (level 0): the other sources' fakes return the three PAPERS
+const SEED = 'PaperLab Closed Access Fixture' // a search hit (level 0): only the fake dblp returns it
 const LEVEL_ONE = 'PaperLab Second Hop Fixture' // cites the seed: reached by "cited by"
 const LEVEL_TWO = 'PaperLab Third Hop Fixture' // cited by the level-1 paper: reached by "it cites"
 
-test('the snowball tree shows levels, runs the next hop, and explains a level-2 paper', async ({ page, request, workspaceId }) => {
+// The seed comes only from the fake dblp, which is off by default. The owner's switches go back after the test.
+let owners: SourceSettings
+test.beforeEach(async ({ request }) => {
+  owners = await readSourceSettings(request)
+  await setSourceSettings(request, { enabled: { dblp: true } })
+})
+test.afterEach(({ request }) => setSourceSettings(request, owners))
+
+test('the snowball tree shows levels, runs the next hop, and explains a level-2 paper', { tag: MOVES_PAPER_SOURCES }, async ({ page, request, workspaceId }) => {
   // 1. Search, mark the seed relevant in the UI, snowball it through the API (the tree is what is under test).
   await page.goto(`/#/workspaces/${workspaceId}?tab=search`)
   await page.getByLabel('Search query').fill('paperlab pagination fixture')
@@ -26,7 +35,7 @@ test('the snowball tree shows levels, runs the next hop, and explains a level-2 
   ])
   await waitForRunToFinish(request, workspaceId, (await startResponse.json()).id)
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await expect(page.getByText(/[1-9]\d* results? \(after filters\)/)).toBeVisible()
 
   const row = page.locator('[data-slot="context-menu-trigger"]', { hasText: SEED }).first()
   await row.getByRole('button', { name: 'Result actions' }).click()

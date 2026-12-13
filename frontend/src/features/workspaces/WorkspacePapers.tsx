@@ -11,7 +11,7 @@ import { ExportSelectedMenu } from './ExportSelectedMenu'
 import { TagFilterMenu } from './TagFilterMenu'
 import { TagPicker } from './TagPicker'
 import { useReadOnlyWorkspace } from './readOnlyContext'
-import { EmptyState, TabSkeleton } from './TabStates'
+import { emptyCard, TabSkeleton } from './TabStates'
 import { TagSidebar } from './TagSidebar'
 import { filterByTags, toggled } from './tagFilter'
 
@@ -45,18 +45,20 @@ export function WorkspacePapers({
   const selectedIds = (list ?? []).filter((p) => picked.has(p.id) && (visible?.includes(p.id) ?? true)).map((p) => p.id)
   const toggle = (id: string) => setPicked((prev) => new Set(prev.has(id) ? [...prev].filter((x) => x !== id) : [...prev, id]))
   const filterProps = { workspaceId, selected: tags, match, onChange: onTagsChange }
-  const addMenu = (
-    <AddPapersMenu
-      workspaceId={workspaceId}
-      isPending={upload.isPending}
-      onUpload={(files) => upload.mutate(files)}
-      onAddFromLibrary={() => setAdding(true)}
-      readOnly={readOnly}
-    />
-  )
   return (
     <div className="flex flex-col gap-4 py-2">
-      {all?.length !== 0 && <div className="flex flex-wrap items-center gap-2">{addMenu}</div>}
+      {/* An empty card around the menu, then its toolbar: one element, so a window the menu opened stays open when the
+          first paper arrives. The tab's intro line already says how to add papers. */}
+      <div className={all?.length === 0 ? emptyCard : 'flex flex-wrap items-center gap-2'}>
+        {all?.length === 0 && <h2 className="text-base font-medium">No papers yet</h2>}
+        <AddPapersMenu
+          workspaceId={workspaceId}
+          isPending={upload.isPending}
+          onUpload={(files) => upload.mutate(files)}
+          onAddFromLibrary={() => setAdding(true)}
+          readOnly={readOnly}
+        />
+      </div>
 
       {upload.error && <ErrorAlert message={upload.error.message} />}
 
@@ -66,10 +68,7 @@ export function WorkspacePapers({
         ) : (
           <TabSkeleton label="Loading papers" failureCount={papers.failureCount} />
         )
-      ) : all?.length === 0 ? (
-        // the tab's intro line already says how to add papers, so the card holds just the menu
-        <EmptyState title="No papers yet" action={addMenu} />
-      ) : (
+      ) : all?.length === 0 ? null : (
         <div className="flex items-start gap-6">
           <TagSidebar {...filterProps} />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
