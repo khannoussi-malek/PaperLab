@@ -23,6 +23,8 @@ const paper = (id: string, title: string) => ({
 const papers = [paper('p1', 'Alpha trial'), paper('p2', 'Beta cohort'), paper('p3', 'Gamma study')]
 const map = { p1: ['rct', 'cohort'], p2: ['cohort'], p3: [] as string[] }
 
+let papersArrive: (next: Paper[]) => void
+
 function setup(tags: string[], match: 'any' | 'all' = 'any', data: Paper[] | null = papers) {
   vi.spyOn(queries, 'useWorkspacePapers').mockReturnValue({ data: data ?? undefined } as any)
   vi.spyOn(queries, 'useTags').mockReturnValue({ data: [tagSummary('rct', 1), tagSummary('cohort', 2)] } as any)
@@ -33,11 +35,16 @@ function setup(tags: string[], match: 'any' | 'all' = 'any', data: Paper[] | nul
   vi.spyOn(queries, 'useDeleteTag').mockReturnValue({ mutate: vi.fn(), reset: vi.fn() } as any)
   const onTagsChange = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <WorkspacePapers workspaceId="w1" tags={tags} match={match} onTagsChange={onTagsChange} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const { rerender } = render(tree())
+  papersArrive = (next) => {
+    vi.spyOn(queries, 'useWorkspacePapers').mockReturnValue({ data: next } as any)
+    rerender(tree())
+  }
   return onTagsChange
 }
 
@@ -176,6 +183,15 @@ test('an empty workspace says so, with the Add papers menu inside the empty card
   expect(screen.getAllByRole('button', { name: 'Add papers' })).toHaveLength(1)
   // the tab's own intro line already says how to add papers; the card does not repeat it
   expect(screen.queryByText('Add them from your library, upload PDFs, or find one by DOI or title.')).toBeNull()
+})
+
+test('the find window stays open when the first paper lands in an empty workspace', () => {
+  setup([], 'any', [])
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Add papers' }), { button: 0, ctrlKey: false })
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Find by DOI or title/ }))
+  papersArrive(papers)
+  expect(screen.queryByText('No papers yet')).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Find papers' })).toBeInTheDocument()
 })
 
 test('Add papers offers the library first, and Find by DOI or title opens the find dialog', () => {

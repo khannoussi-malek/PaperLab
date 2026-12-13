@@ -18,13 +18,26 @@ export function TabSkeleton({ rows = 3, label, failureCount }: { rows?: number; 
   )
 }
 
+const emptyCard = 'flex flex-col items-start gap-2 rounded-xl border border-dashed border-glass-border px-6 py-10'
+
 /** What an empty tab shows: a title, one sentence and the next step. */
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-glass-border px-6 py-10">
+    <div className={emptyCard}>
       <h2 className="text-base font-medium">{title}</h2>
       {children && <p className="max-w-prose text-sm text-muted-foreground">{children}</p>}
       {action}
+    </div>
+  )
+}
+
+/** An action that is an empty tab's next step and, once there is something, its toolbar. It keeps its place in the tree,
+ * so a dialog it opened stays open when the first item arrives. */
+export function EmptyStateOrToolbar({ empty, title, children }: { empty: boolean; title: string; children: ReactNode }) {
+  return (
+    <div className={empty ? emptyCard : 'flex flex-wrap items-center gap-2'}>
+      {empty && <h2 className="text-base font-medium">{title}</h2>}
+      {children}
     </div>
   )
 }
