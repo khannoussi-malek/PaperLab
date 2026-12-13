@@ -21,7 +21,7 @@ const DROP_FAILED = "The link couldn't be dropped. Try again."
 const OTHER_PAPER = 'The other paper'
 const LOAD_FAILED = "Your papers to compare with couldn't be loaded. Try again later."
 
-/** "Links": the AI compares this paper with another of the reader's; each typed link is kept or dropped after its quotes. */
+/** "Compare with your papers": the AI compares this paper with another of the reader's; each typed link is kept or dropped after its quotes. */
 export function LinksSection({ paperId, paper }: Props) {
   const candidates = useLinkCandidates(paperId)
   const draft = useLinksDraft(paperId)
@@ -56,7 +56,7 @@ export function LinksSection({ paperId, paper }: Props) {
 
   return (
     <section aria-labelledby="links-heading" className="flex flex-col gap-2">
-      <h3 id="links-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Links</h3>
+      <h3 id="links-heading" ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Compare with your papers</h3>
       <p className="text-sm text-muted-foreground">{HELP}</p>
       {candidates.isError && <p role="alert" className="text-sm text-destructive">{LOAD_FAILED}</p>}
       {candidates.data && options.length === 0 ? (
@@ -64,7 +64,7 @@ export function LinksSection({ paperId, paper }: Props) {
       ) : (
         <div className="flex items-end gap-2">
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-            Compare with
+            Other paper
             <select className="rounded border bg-background px-2 py-1" value={other} onChange={(event) => setPicked(event.target.value)}>
               {options.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}{c.linked ? ' · linked' : ''}</option>

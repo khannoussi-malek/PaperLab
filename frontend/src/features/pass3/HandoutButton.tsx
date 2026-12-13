@@ -8,10 +8,10 @@ export function HandoutButton({ paperId }: { paperId: string }) {
   const notes = useNotes(paperId).data ?? []
   const typed = useTypedLinks(paperId).data ?? []
   if (!hasHandout(notes, typed.length)) {
-    return <Button size="sm" variant="outline" disabled title="Keep a nugget, a link or an open problem first">Handout</Button>
+    return <p className="text-sm text-muted-foreground">Keep a nugget, a link or an open problem to get a one-page handout.</p>
   }
   return (
-    <Button size="sm" variant="outline" asChild>
+    <Button size="sm" variant="outline" className="self-start" asChild>
       <a href={`/api/papers/${paperId}/handout.md`} download>Handout</a>
     </Button>
   )

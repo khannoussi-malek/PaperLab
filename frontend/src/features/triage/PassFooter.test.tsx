@@ -71,6 +71,12 @@ it('shows the pass’s self check and passes the kind to write', async () => {
   expect(onWriteNote).toHaveBeenCalledWith('five_cs')
 })
 
+it('pass 3 starts with its self check, so its end has none', async () => {
+  footer({}, PASSES[2])
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Mark pass 3 done' })).toBeEnabled())
+  expect(screen.queryByText(/Your reconstruction/)).toBeNull()
+})
+
 it('fetches the history only once its fold opens, and refetches after a decision', async () => {
   const stored: TriageEvent[] = []
   const events = vi.spyOn(api, 'triageEvents').mockImplementation(async () => [...stored])

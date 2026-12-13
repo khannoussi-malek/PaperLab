@@ -19,7 +19,7 @@ type Props = {
   onAskYourOwn: (text: string) => void
   /** Opens the References tab, from the plan's reference pointers. */
   onShowReferences: () => void
-  /** More for this pass (the Read tab's guide), in a closed fold. */
+  /** The closed fold's content (the Read tab's compare-with-your-papers and guide). */
   more?: ReactNode
   /** The pass's end: self check and Mark pass done. */
   footer?: ReactNode
@@ -66,7 +66,7 @@ export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAsk
           ))}
         </ul>
       )}
-      {more && <MoreFold>{more}</MoreFold>}
+      {more && <MoreFold label="More: compare with your papers, guide">{more}</MoreFold>}
       {footer}
     </aside>
   )

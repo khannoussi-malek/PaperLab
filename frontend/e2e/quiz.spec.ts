@@ -86,7 +86,7 @@ test('Guided reading folds the Lens brief until its sections are ticked', async 
 test('an unticked section has no Quiz me; Ask your own fills the chat box without sending', async ({ page, paperId }) => {
   await openQuiz(page, paperId)
   const row = sectionRow(page, INTRO)
-  await expect(row.getByText('Read it in the PDF, then tick it.')).toBeVisible()
+  await expect(row.getByRole('checkbox', { name: `Read ${INTRO}` })).not.toBeChecked()
   await expect(row.getByRole('button', { name: 'Quiz me' })).toHaveCount(0)
 
   await tick(page, INTRO)

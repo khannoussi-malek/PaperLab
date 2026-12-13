@@ -16,9 +16,9 @@ test('compare two papers: a kept typed link shows both quotes, lists under Kept 
     expect((await request.put(`/api/workspaces/${workspaceId}/papers/${id}`)).status()).toBe(204)
   }
   await openReader(page, paperId)
-  await openView(page, 'Third pass', { fold: true })
-  const panel = page.getByRole('complementary', { name: 'Third pass' })
-  await panel.getByLabel('Compare with').selectOption(secondPaperId)
+  await openView(page, 'Second pass', { fold: true })
+  const panel = page.getByRole('complementary', { name: 'Quiz' })
+  await panel.getByLabel('Other paper').selectOption(secondPaperId)
   await panel.getByRole('button', { name: 'Compare' }).click()
   await expect(panel.getByText(/^AI, compared with /)).toBeVisible({ timeout: 60_000 })
   await expect(panel.getByText('a link with no quotes')).toHaveCount(0)

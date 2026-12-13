@@ -45,7 +45,6 @@ export function QuizSection({ paperId, section, read, rounds, onToggleRead, onJu
           Go
         </Button>
       </div>
-      {!read && <p className="pl-6 text-xs text-muted-foreground">Read it in the PDF, then tick it.</p>}
       {read && !open && (
         <div className="pl-6">
           <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setOpen(true)}>Open</Button>
@@ -96,7 +95,9 @@ export function QuizSection({ paperId, section, read, rounds, onToggleRead, onJu
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Done with this section</Button>
             <Button size="sm" variant="ghost" onClick={() => onAskYourOwn(ownQuestionPrefill(title))}>Ask your own ↗</Button>
-            <Button size="sm" variant="ghost" disabled={saving || !canSaveNote(rounds)} onClick={onSave}>Save Q&A to notes</Button>
+            {rounds.length > 0 && (
+              <Button size="sm" variant="ghost" disabled={saving || !canSaveNote(rounds)} onClick={onSave}>Save Q&A to notes</Button>
+            )}
           </div>
         </div>
       )}
