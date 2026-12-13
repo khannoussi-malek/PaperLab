@@ -843,7 +843,7 @@ Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Act
   footer (`PassFooter`): "Mark pass n done" (or "Pass n done ✓" + Undo), at pass 1 the **Decision** group (Keep /
   Later / Drop, `aria-pressed`), a "History" fold, and the muted line "Only you set this. PaperLab never marks a
   pass for you." (D118). The pass guide (steps, "Done when", the five Cs, **Open References**) sits in the pass's
-  fold (`PassGuide`), named by what it holds: "More: background, five Cs draft, plan" / "More: compare with your papers,
+  fold (`PassGuide`), named by what it holds: "More: background, five Cs draft, plan, sections" / "More: compare with your papers,
   guide" / "More: open problems, handout, guide". Pass 3 starts with its self check (the rebuild), so its footer has none.
 - **The library:** every paper row gets the same chip (`reading-chip`, before the `.status` badge, `sr-only` "Reading:
   " ahead of the text) and a **Reading** submenu on its ⋮ menu and right-click menu (the same two radio groups as
@@ -1201,7 +1201,7 @@ navigation counter"; *Disclaimer* (High) and *Feedback Loop* (Low) for "AI gener
 - **Fading:** `.lens-fade` rects over every passage outside the lens, `bg-white/65` (the page's own white, so both
   themes), drawn under the highlights so the reader's marks stay clear. Headings and figures are no passage's rect,
   so they stay readable as signposts.
-- **Lens tab:** the seventh tab, after Evidence; at the 320 px minimum the tab list fits or scrolls sideways (`overflow-x-auto`) with the active tab kept in view, never smaller type. For a paper without a PDF the `aside` holds only a muted `.lens-notice`, "Lenses read a paper's sections. Attach its PDF to use them." Otherwise an `aside` "Lens": the lens label (`h2`, `font-heading`), a muted
+- **Section by section:** in First pass's fold (was the Lens tab until #298). For a paper without a PDF the `section` holds only a muted `.lens-notice`, "Lenses read a paper's sections. Attach its PDF to use them." Otherwise a `section` "Section by section": the lens label (`h2`, `font-heading`), a muted
   `.lens-notice` line when the lens is empty, shows the start and end of the paper, or (Critical check) has no
   limitations section, then the `ul` "Sections". Each `li.lens-section[data-role]` is a `button.lens-jump` (the
   heading, truncated with the full text in `title`, or "Before the first heading"; an outline `.role-chip`; `.role-fixed`
@@ -1209,7 +1209,7 @@ navigation counter"; *Disclaimer* (High) and *Feedback Loop* (Low) for "AI gener
   ghost `Ellipsis` button "Section actions for <heading>" opening a `DropdownMenu`: label "Change role", then a radio
   group of "Automatic" and the ten roles. Text before the first heading has no menu (it has no heading to fix). A failed
   fix shows an `ErrorAlert` above the list.
-- **Brief card:** in the Lens tab for any lens but Full paper, unless the lens is empty. A `section` "<lens> brief",
+- **Brief card:** in Section by section for any lens but Full paper, unless the lens is empty. A `section` "<lens> brief",
   `.brief-card`. Before a brief: a muted line "An AI summary of this lens, with citations to its passages." and a
   primary `sm` "Generate brief" (`Sparkles`). While writing and once saved: the opaque `bg-provenance-llm-surface`
   (never glass), a `ProvenanceBadge` "AI", `.brief-meta` "<model> · <date>", then `.brief-text` rendered as chat

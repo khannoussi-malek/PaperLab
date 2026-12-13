@@ -159,7 +159,7 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
         ))}
       </div>
       {/* In the order the pass uses them: background, context, the five Cs, then the plan for the next pass. */}
-      <MoreFold label="More: background, five Cs draft, plan">
+      <MoreFold label="More: background, five Cs draft, plan, sections">
         <h2 className="text-sm font-semibold">What this paper assumes</h2>
         <BackgroundSection paperId={paperId} paper={paper} onShowReferences={onShowReferences} />
         <NuggetTouchesSection paperId={paperId} />

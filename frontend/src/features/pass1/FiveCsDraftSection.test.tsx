@@ -46,11 +46,11 @@ beforeEach(() => {
 })
 
 describe('FiveCsDraftSection', () => {
-  it('under three kept marks: the run is disabled, with the hint', () => {
+  it.each([null, DRAFT])('under three kept marks: no draft button it could not run, only the hint', (data) => {
     marks.data = { marks: [mark('m1'), mark('m2')], sections: [] }
-    draft.data = null
+    draft.data = data
     renderSection()
-    expect(screen.queryByRole('button', { name: 'Draft from my marks' })).toBeNull() // no button it couldn't run
+    expect(screen.queryByRole('button', { name: /^Draft (from my marks|again)$/ })).toBeNull()
     expect(screen.getByText('Keep at least 3 marks to draft the five Cs.')).toBeTruthy()
   })
 

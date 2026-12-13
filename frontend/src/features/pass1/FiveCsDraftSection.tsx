@@ -75,27 +75,26 @@ export function FiveCsDraftSection({ paperId, paper, onJump }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* No button it couldn't run: under 3 kept marks the line below says what it needs. */}
-      {(current || keptMarks.length >= MIN_KEPT) && (
-        <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
+        {current && (
           <p className="text-sm text-muted-foreground">
-            {current && `AI, from ${current.n_marks} marks you kept`}
+            AI, from {current.n_marks} marks you kept
           </p>
+        )}
+        {/* No button it couldn't run: under 3 kept marks the line below says what it needs. */}
+        {keptMarks.length >= MIN_KEPT && (
           <Button
             size="sm"
             variant="outline"
-            disabled={
-              run.status === "running" ||
-              !canMark(paper) ||
-              keptMarks.length < MIN_KEPT
-            }
+            className="ml-auto"
+            disabled={run.status === "running" || !canMark(paper)}
             onClick={() => void run.start()}
           >
             <Sparkles aria-hidden />
             {current ? "Draft again" : "Draft from my marks"}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       {marks.data && keptMarks.length < MIN_KEPT && (
         <p className="text-sm text-muted-foreground">
           Keep at least {MIN_KEPT} marks to draft the five Cs.

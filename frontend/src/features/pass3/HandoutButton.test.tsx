@@ -29,9 +29,10 @@ describe('the handout', () => {
     expect(hasHandout([note('qa')], 1)).toBe(true)
   })
 
-  it('is disabled with nothing to hand out, and a download link once there is', () => {
+  it('says what it needs with nothing to hand out, and is a download link once there is', () => {
     const view = render(<HandoutButton paperId="p1" />)
-    expect((screen.getByRole('button', { name: 'Handout' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByText('Keep a nugget, a link or an open problem to get a one-page handout.')).toBeTruthy()
     notes.data = [note('nugget', 'llm')]
     view.rerender(<HandoutButton paperId="p1" />)
     const link = screen.getByRole('link', { name: 'Handout' })

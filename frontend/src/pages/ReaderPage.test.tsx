@@ -65,7 +65,7 @@ vi.mock('@/features/evidence/EvidencePanel', () => ({ EvidencePanel: () => null 
 vi.mock('@/features/library/GetPdfActions', () => ({ GetPdfActions: () => null }))
 vi.mock('@/features/reader/PaperTagChips', () => ({ PaperTagChips: () => null }))
 vi.mock('@/features/reader/ReadingContextBanner', () => ({ ReadingContextBanner: () => null }))
-// The self check's Write it sits at the end of each pass in the Read tab.
+// The self check's Write it sits at the end of passes 1 and 2 in the Read tab.
 vi.mock('@/features/triage/PassFooter', () => ({
   PassFooter: (props: NonNullable<typeof state.reading>) => {
     state.reading = props
