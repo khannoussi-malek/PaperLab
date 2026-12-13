@@ -115,9 +115,23 @@ test('the Suggest row stays outside the fold, and its hint opens the criteria on
   expect(screen.getByLabelText('Research question')).toHaveFocus()
 })
 
-test('without results there is nothing to suggest for', async () => {
+test('typing that ends where it started is not "not saved"', async () => {
+  setup({ runs: [runRow] })
+  const question = await screen.findByLabelText('Research question')
+  fireEvent.change(question, { target: { value: 'D' } })
+  fireEvent.change(question, { target: { value: '' } })
+  expect(line()).toContain('criteria not set')
+  expect(screen.getByRole('button', { name: 'Save criteria' })).toBeDisabled()
+})
+
+test('Suggest stays when the listed runs found nothing: older runs may hold results to screen', async () => {
   setup({ runs: [{ ...runRow, hit_count: 0 }] })
-  await waitFor(() => expect(line()).toContain('1 run'))
+  expect(await screen.findByRole('button', { name: /Suggest for unscreened/ })).toBeInTheDocument()
+})
+
+test('before the first search there is nothing to suggest for', async () => {
+  setup()
+  await waitFor(() => expect(line()).toContain('no runs'))
   expect(screen.queryByRole('button', { name: /Suggest for unscreened/ })).toBeNull()
 })
 

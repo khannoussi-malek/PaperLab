@@ -42,7 +42,6 @@ export function SearchSetup({ workspaceId, folds, currentQuery, runId, onRunIdCh
     })
     document.getElementById('screening-research_question')?.focus()
   }
-  const hasResults = runs?.some((run) => run.hit_count > 0)
   return (
     <>
       <details open={setupOpen} onToggle={(event) => setSetupOpen(event.currentTarget.open)} className="border-b px-3 py-2 text-sm">
@@ -70,7 +69,8 @@ export function SearchSetup({ workspaceId, folds, currentQuery, runId, onRunIdCh
           <ScreeningCriteria workspaceId={workspaceId} open={folds.criteria[0]} onOpenChange={folds.criteria[1]} onUnsavedChange={setUnsaved} />
         </div>
       </details>
-      {hasResults && <ScreeningSuggest workspaceId={workspaceId} onAddCriteria={addCriteria} />}
+      {/* Any run at all, not "a run with results": only the newest runs are listed, and older ones may hold results. */}
+      {!!runs?.length && <ScreeningSuggest workspaceId={workspaceId} onAddCriteria={addCriteria} />}
     </>
   )
 }

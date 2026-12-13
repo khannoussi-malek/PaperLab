@@ -68,6 +68,17 @@ describe('ScreeningAssist', () => {
     )
   })
 
+  it('holds the fields while a save is on its way, so nothing typed after it is lost', async () => {
+    stubFetch({ [`GET ${base}/screening`]: () => state() })
+    const { client } = renderWithClient(<ScreeningAssist workspaceId="w1" />)
+    const question = await screen.findByLabelText('Research question')
+    fireEvent.change(question, { target: { value: 'Does sleep help?' } })
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))) // the save never answers
+    fireEvent.click(screen.getByRole('button', { name: 'Save criteria' }))
+    await waitFor(() => expect(question).toBeDisabled())
+    client.clear()
+  })
+
   it('explains pre-screening in a term beside the switch label', async () => {
     stubFetch({ [`GET ${base}/screening`]: () => state() })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)

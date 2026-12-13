@@ -41,11 +41,13 @@ export function ScreeningCriteria({ workspaceId, open, onOpenChange, onUnsavedCh
   const save = useSaveScreening(workspaceId)
   const readOnly = useReadOnlyWorkspace()
   const [draft, setDraft] = useState<Partial<Fields> | null>(null)
-  const unsaved = draft !== null
-  useEffect(() => onUnsavedChange?.(unsaved), [unsaved, onUnsavedChange])
-  if (!state.data) return null
   const data = state.data
-  const saved = savedFields(data)
+  const saved = data && savedFields(data)
+  const unsaved = !!saved && !!draft && FIELDS.some(({ key }) => (draft[key] ?? saved[key]) !== saved[key])
+  useEffect(() => {
+    onUnsavedChange?.(unsaved)
+  }, [unsaved, onUnsavedChange])
+  if (!data || !saved) return null
   const fields: Fields = { ...saved, ...draft }
   const running = data.suggest_status !== 'idle'
   return (
@@ -66,7 +68,7 @@ export function ScreeningCriteria({ workspaceId, open, onOpenChange, onUnsavedCh
               id={`screening-${key}`}
               value={fields[key]}
               maxLength={CRITERIA_MAX}
-              disabled={running}
+              disabled={running || save.isPending} // a save that lands clears the draft
               placeholder={hint}
               onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
               rows={key === 'research_question' ? 2 : 3}
@@ -78,7 +80,7 @@ export function ScreeningCriteria({ workspaceId, open, onOpenChange, onUnsavedCh
             type="button"
             size="sm"
             variant="outline"
-            disabled={readOnly || running || draft === null || save.isPending}
+            disabled={readOnly || running || !unsaved || save.isPending}
             title={readOnly ? READ_ONLY_TEXT : undefined}
             onClick={() => save.mutate(fields, { onSuccess: () => setDraft(null) })}
           >
