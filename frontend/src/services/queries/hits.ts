@@ -65,17 +65,24 @@ export function useSpotCheck(workspaceId: string) {
   const client = useQueryClient()
   const [since, setSince] = useState<string | null>(null)
   const key = (asOf: string | null) => [...keys.rankedHits(workspaceId), 'spot-check', asOf]
-  const start = useMutation({
-    mutationFn: () => api.spotCheck(workspaceId),
-    onSuccess: (sample) => {
-      client.setQueryData(key(sample.as_of), sample)
-      setSince(sample.as_of)
-    },
-  })
+  const starting = useMutation({ mutationFn: () => api.spotCheck(workspaceId) })
+  // Passed to mutate, not to useMutation: `leave` resets the mutation, and these callbacks then never run.
+  const start = (onPicked: () => void) =>
+    starting.mutate(undefined, {
+      onSuccess: (sample) => {
+        client.setQueryData(key(sample.as_of), sample)
+        setSince(sample.as_of)
+        onPicked()
+      },
+    })
+  const leave = () => {
+    starting.reset()
+    setSince(null)
+  }
   const { data: check } = useQuery({
     queryKey: key(since), queryFn: () => api.spotCheck(workspaceId, since!), enabled: since !== null,
   })
-  return { check, start, leave: () => setSince(null) }
+  return { check, start, starting, leave }
 }
 
 /** The one-time, explicit refresh `useNewHitsAvailable`'s banner triggers on click. */

@@ -80,9 +80,14 @@ export function HitTable({
 
   const spotCheck = useSpotCheck(workspaceId)
   const check = sort === 'ranked' && !inbox ? spotCheck.check : undefined
+  const focusList = () => parentRef.current?.focus() // the button just pressed is gone; R, M and N work here
   const startSpotCheck = () => {
     setFilterText('') // it would hide picks
-    spotCheck.start.mutate()
+    spotCheck.start(focusList)
+  }
+  const leaveSpotCheck = () => {
+    spotCheck.leave()
+    focusList()
   }
   const changeSort = (next: HitSort) => {
     setSort(next)
@@ -139,7 +144,7 @@ export function HitTable({
   // Seeds a snowball hop straight from this hit — no import required first (see HitMenu's onSnowball docstring).
   const onSnowball = (hitId: string) => snowball.mutate({ seed_hit_ids: [hitId], backward: true, forward: true })
 
-  const statusMessage = hitStatusMessage({ acceptSuggestions, bulkPatch, importHits, importAllHits, clearHits, reviewHit, uploadHitPdf, snowball, startSpotCheck: spotCheck.start })
+  const statusMessage = hitStatusMessage({ acceptSuggestions, bulkPatch, importHits, importAllHits, clearHits, reviewHit, uploadHitPdf, snowball, startSpotCheck: spotCheck.starting })
 
   const listLoading = sort === 'ranked' ? ranked.isPending : isPending
   const listState = listLoading ? (
@@ -217,7 +222,7 @@ export function HitTable({
         ranked={ranked.data}
         minRelevance={minRelevance}
         onMinRelevanceChange={setMinRelevance}
-        spotCheck={inbox ? undefined : { check, pending: spotCheck.start.isPending, onStart: startSpotCheck, onLeave: spotCheck.leave }}
+        spotCheck={inbox ? undefined : { check, pending: spotCheck.starting.isPending, onStart: startSpotCheck, onLeave: leaveSpotCheck }}
       />
       {/* One status line, not one paragraph per mutation: with up to 9 independent isError/isSuccess flags on
           this screen, stacking them all would both clutter the view and shift the hit list up/down as each one

@@ -50,7 +50,7 @@ test('any relevant one says keep screening, and offers no second sample', () => 
 
 test('a relevant last paper does not ask to keep screening an empty list', () => {
   show({ left: 0, check: check({ size: 1, checked: 1, relevant: 1 }) })
-  expect(screen.getByRole('status')).toHaveTextContent('1 of the 1 looked relevant. Nothing is left to screen.')
+  expect(screen.getByRole('status')).toHaveTextContent('That paper looked relevant. Nothing is left to screen.')
 })
 
 test('when the sample was all that was left, it says so instead of calling it small', () => {

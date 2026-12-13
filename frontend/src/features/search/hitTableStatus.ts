@@ -13,7 +13,7 @@ export type HitTableMutations = {
   reviewHit: ReturnType<typeof usePatchSearchHit>
   uploadHitPdf: ReturnType<typeof useUploadHitPdf>
   snowball: ReturnType<typeof useSnowball>
-  startSpotCheck: ReturnType<typeof useSpotCheck>['start']
+  startSpotCheck: ReturnType<typeof useSpotCheck>['starting']
 }
 
 // Collapses every mutation's own isError/isSuccess into the single line actually shown (see the render site

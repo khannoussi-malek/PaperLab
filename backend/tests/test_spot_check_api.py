@@ -62,7 +62,8 @@ async def test_it_only_picks_papers_the_ranking_still_lists(client, session):
     workspace, _ = await make_pool(session, [("a", "relevant"), ("b", "not_relevant")] + [("x", None)] * 8)
     await make_pool(session, [("theirs", None)] * 8)
     ranked = (await client.get(f"/api/workspaces/{workspace.id}/search/hits/ranked")).json()
-    assert set(_ids(await _check(client, workspace))) <= set(_ids(ranked))
+    picked = _ids(await _check(client, workspace))
+    assert len(picked) == 5 and set(picked) <= set(_ids(ranked))
 
 
 async def test_nothing_left_is_an_empty_sample(client, session):

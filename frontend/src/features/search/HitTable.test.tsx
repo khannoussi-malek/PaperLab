@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { HitTable } from '@/features/search/HitTable'
@@ -1113,6 +1113,32 @@ test('a spot-check lists only its picks, even past a filter typed before it', as
   expect(spotCheck.mock.calls[0]).toEqual(['ws-1'])
   fireEvent.click(screen.getByRole('button', { name: 'Back to the ranking' }))
   expect(await pool().findByText('Top ranked')).toBeInTheDocument()
+})
+
+test('starting a spot-check moves the keyboard to the list, so R, M and N work at once', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  vi.spyOn(api, 'spotCheck').mockResolvedValue(sample())
+  await startSpotCheck()
+  expect(screen.getByLabelText('Result list')).toHaveFocus() // the button that had it is gone
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the ranking' }))
+  expect(screen.getByLabelText('Result list')).toHaveFocus()
+})
+
+test('going back while more picks are loading stays back', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  const spotCheck = vi.spyOn(api, 'spotCheck').mockResolvedValue(sample({ items: [], checked: 2 }))
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Check 5 at random' }))
+  const more = await screen.findByRole('button', { name: 'Check 5 more' })
+  let arrive = (_: ReturnType<typeof sample>) => {}
+  spotCheck.mockReturnValue(new Promise((resolve) => { arrive = resolve }))
+  fireEvent.click(more)
+  await waitFor(() => expect(more).toBeDisabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the ranking' }))
+  await act(async () => arrive(sample({ as_of: '2026-12-13T02:00:00Z' })))
+  expect(await pool().findByText('Top ranked')).toBeInTheDocument()
+  expect(pool().queryByText('Random pick one')).not.toBeInTheDocument()
 })
 
 test('a decision refreshes the same sample, and its result stays once the hint is gone', async () => {

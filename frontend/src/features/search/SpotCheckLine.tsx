@@ -40,7 +40,9 @@ const progressText = ({ size, checked }: SpotCheck) =>
 
 function resultText({ size, relevant }: SpotCheck, left: number) {
   if (size === 0) return 'Nothing is left to screen.'
-  const found = `${relevant || 'None'} of the ${size} looked relevant`
+  const found = size === 1
+    ? `That paper ${relevant ? 'looked' : "didn't look"} relevant`
+    : `${relevant || 'None'} of the ${size} looked relevant`
   if (left === 0) return `${found}. Nothing is left to screen.`
   return relevant > 0 ? `${found}: keep screening.` : `${found}. A small sample, so it can't rule out a miss.`
 }
