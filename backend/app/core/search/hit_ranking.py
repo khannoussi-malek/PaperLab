@@ -47,12 +47,13 @@ def hit_text(hit: WorkspaceSearchHit, ref: ExternalRef | None) -> str:
     return f"{ref.title} {ref.abstract or ''}"
 
 
-def _label(status: str | None) -> bool | None:
+def is_positive(status: str | None) -> bool | None:
+    """What the ranking learns from a decision; None while undecided."""
     return None if status is None else status in _POSITIVE
 
 
 def ranked_order(pool: Pool) -> tuple[list[uuid.UUID], bool]:
-    return rank([Doc(hit.id, hit_text(hit, ref), _label(hit.stage1_status)) for hit, ref in pool.rows])
+    return rank([Doc(hit.id, hit_text(hit, ref), is_positive(hit.stage1_status)) for hit, ref in pool.rows])
 
 
 @dataclass(frozen=True)
@@ -123,9 +124,9 @@ async def ranked_hits(
     # ~300 MB of temporaries. ponytail: a second workspace waits behind a rebuild; per-workspace locks if that bites.
     async with _feature_lock:
         prebuilt = None
-        if {_label(row[1]) for row in rows} >= {True, False}:  # rank() trains: it needs the features
+        if {is_positive(row[1]) for row in rows} >= {True, False}:  # rank() trains: it needs the features
             prebuilt, rows = await _pool_features(session, workspace_id, rows)
-        docs = [Doc(row[0], "", _label(row[1])) for row in rows]
+        docs = [Doc(row[0], "", is_positive(row[1])) for row in rows]
         order, trained = await asyncio.to_thread(rank, docs, prebuilt)
     decided = sorted(
         ((row[1], row[2]) for row in rows if row[2] is not None and row[1] is not None),

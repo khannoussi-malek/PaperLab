@@ -16,6 +16,7 @@ from app.core.search import (
     search_hits,
     snowball_next,
     snowball_run,
+    spot_check,
     workspace_search,
 )
 from app.core.search.hit_paths import paths_to
@@ -53,6 +54,7 @@ from app.schemas.workspace_search import (
     SearchRunCreate,
     SearchRunOut,
     SearchRunSummary,
+    SpotCheckOut,
     Stage1Status,
     SuggestStart,
 )
@@ -139,6 +141,13 @@ async def ranked_hits(
     saved_search_id: uuid.UUID | None = None, found_after: AwareDatetime | None = None,
 ) -> RankedHitsOut:
     return await hit_ranking.ranked_hits(session, workspace_id, limit, saved_search_id, found_after)
+
+
+@router.get("/hits/spot-check")
+async def spot_check_hits(
+    workspace_id: uuid.UUID, session: SessionDep, since: AwareDatetime | None = None
+) -> SpotCheckOut:
+    return await spot_check.spot_check(session, workspace_id, since)
 
 
 @router.get("/screening")

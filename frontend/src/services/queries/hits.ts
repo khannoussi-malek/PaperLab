@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { type InfiniteData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BulkHitReviewUpdate, EligibilityUpdate, Hit, HitListOut, HitReviewUpdate, SavedSearchInbox } from '@/entities'
 import { api } from '@/services/api'
@@ -57,6 +58,25 @@ export const useRankedHits = (workspaceId: string, enabled: boolean, inbox?: Sav
       ),
     enabled,
   })
+
+/** A spot-check of the pool: `start` picks new results, `check` follows their decisions until `leave`. Kept under the
+ * ranking's key, so whatever refreshes the ranking after a decision refreshes this too. */
+export function useSpotCheck(workspaceId: string) {
+  const client = useQueryClient()
+  const [since, setSince] = useState<string | null>(null)
+  const key = (asOf: string | null) => [...keys.rankedHits(workspaceId), 'spot-check', asOf]
+  const start = useMutation({
+    mutationFn: () => api.spotCheck(workspaceId),
+    onSuccess: (sample) => {
+      client.setQueryData(key(sample.as_of), sample)
+      setSince(sample.as_of)
+    },
+  })
+  const { data: check } = useQuery({
+    queryKey: key(since), queryFn: () => api.spotCheck(workspaceId, since!), enabled: since !== null,
+  })
+  return { check, start, leave: () => setSince(null) }
+}
 
 /** The one-time, explicit refresh `useNewHitsAvailable`'s banner triggers on click. */
 export function useRefreshHits(workspaceId: string) {
@@ -222,6 +242,7 @@ export function useClearSearchHits(workspaceId: string) {
           queryKey: keys.searchHitsRoot(workspaceId),
           predicate: (query) => query.queryKey[4] !== 'all' || query.queryKey[5] !== 'all',
         }),
+        client.invalidateQueries({ queryKey: keys.rankedHits(workspaceId) }),
         client.invalidateQueries({ queryKey: keys.prismaRoot(workspaceId) }),
         client.invalidateQueries({ queryKey: keys.readingQueueRoot(workspaceId) }),
       ]),

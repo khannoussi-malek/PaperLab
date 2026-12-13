@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { HitReviewUpdate, SearchRun, SavedSearchInbox } from '@/entities'
-import { totalRawFound, useAcceptSuggestions, useBulkPatchSearchHits, useClearSearchHits, useImportAllHits, useImportSearchHits, useNewHitsAvailable, usePatchSearchHit, useRankedHits, useRefreshHits, useSearchHits, useSnowball, useUploadHitPdf } from '@/services/queries'
+import { totalRawFound, useAcceptSuggestions, useBulkPatchSearchHits, useClearSearchHits, useImportAllHits, useImportSearchHits, useNewHitsAvailable, usePatchSearchHit, useRankedHits, useRefreshHits, useSearchHits, useSnowball, useSpotCheck, useUploadHitPdf } from '@/services/queries'
 import { PanelResizeHandle } from '@/components/PanelResizeHandle'
 import { loadPanelWidth, panelTrack, savePanelWidth } from '@/components/panelWidth'
 import { Button } from '@/components/ui/button'
@@ -78,7 +78,18 @@ export function HitTable({
   useEffect(() => saveHitSort(browserStorage(), workspaceId, sort), [workspaceId, sort])
   const ranked = useRankedHits(workspaceId, sort === 'ranked', inbox)
 
-  const rows = sort === 'ranked' ? (ranked.data?.items ?? []) : (data?.pages.flatMap((page) => page.items) ?? [])
+  const spotCheck = useSpotCheck(workspaceId)
+  const check = sort === 'ranked' && !inbox ? spotCheck.check : undefined
+  const startSpotCheck = () => {
+    setFilterText('') // it would hide picks
+    spotCheck.start.mutate()
+  }
+  const changeSort = (next: HitSort) => {
+    setSort(next)
+    spotCheck.leave()
+  }
+
+  const rows = check ? check.items : sort === 'ranked' ? (ranked.data?.items ?? []) : (data?.pages.flatMap((page) => page.items) ?? [])
   const rawFound = totalRawFound(run)
   const filter = filterText.trim().toLowerCase()
   const filtered = filter !== '' || (sort !== 'ranked' && minRelevance != null)
@@ -128,7 +139,7 @@ export function HitTable({
   // Seeds a snowball hop straight from this hit — no import required first (see HitMenu's onSnowball docstring).
   const onSnowball = (hitId: string) => snowball.mutate({ seed_hit_ids: [hitId], backward: true, forward: true })
 
-  const statusMessage = hitStatusMessage({ acceptSuggestions, bulkPatch, importHits, importAllHits, clearHits, reviewHit, uploadHitPdf, snowball })
+  const statusMessage = hitStatusMessage({ acceptSuggestions, bulkPatch, importHits, importAllHits, clearHits, reviewHit, uploadHitPdf, snowball, startSpotCheck: spotCheck.start })
 
   const listLoading = sort === 'ranked' ? ranked.isPending : isPending
   const listState = listLoading ? (
@@ -137,7 +148,7 @@ export function HitTable({
     !(sort === 'ranked' ? ranked.isError : isError) &&
     visibleRows.length === 0 && (
       <EmptyState
-        title={filtered ? 'No results match these filters.' : inbox ? 'Nothing new from this search since you last looked.' : 'No results yet: run a search above.'}
+        title={check?.size && !filtered ? `You checked all ${check.size}.` : filtered ? 'No results match these filters.' : inbox ? 'Nothing new from this search since you last looked.' : 'No results yet: run a search above.'}
         action={
           filtered && (
             <Button
@@ -202,10 +213,11 @@ export function HitTable({
       )}
       <RankSortBar
         sort={sort}
-        onSortChange={setSort}
+        onSortChange={changeSort}
         ranked={ranked.data}
         minRelevance={minRelevance}
         onMinRelevanceChange={setMinRelevance}
+        spotCheck={inbox ? undefined : { check, pending: spotCheck.start.isPending, onStart: startSpotCheck, onLeave: spotCheck.leave }}
       />
       {/* One status line, not one paragraph per mutation: with up to 9 independent isError/isSuccess flags on
           this screen, stacking them all would both clutter the view and shift the hit list up/down as each one
