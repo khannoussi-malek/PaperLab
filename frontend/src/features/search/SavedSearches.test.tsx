@@ -187,7 +187,7 @@ test('new finds show as a button that opens them and marks them seen', () => {
 test('folds closed behind one line that still names the count and any new finds', () => {
   setup([row, { ...row, id: 's2', query: 'agents', new_hits: 3 }])
   const summary = screen.getByText('Saved searches', { selector: 'summary *' }).closest('summary')!
-  expect(summary.textContent).toBe('Saved searches · 2 saved · 3 new')
+  expect(summary.textContent).toBe('Saved searches · 2 saved · 3 new results')
   expect((summary.parentElement as HTMLDetailsElement).open).toBe(false)
 })
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SavedSearchInbox, SavedSearch } from '@/entities'
 import { useDeleteSavedSearch, useMarkSavedSearchSeen, useRunSavedSearchNow, useSavedSearches, useUpdateSavedSearch } from '@/services/queries'
 import { glass } from '@/components/glass'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
+import { newResults, newResultsText } from '@/features/search/searchSetupText'
 import { SavedSearchDialog } from '@/features/search/SavedSearchDialog'
 import { READ_ONLY_TEXT } from '@/lib/errorWords'
 import { useReadOnlyWorkspace } from '@/features/workspaces/readOnlyContext'
@@ -16,11 +17,11 @@ const localTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dat
 
 type Editing = SavedSearch | 'new' | null
 
-/** "2 saved · 3 new", or "none yet". */
+/** "2 saved · 3 new results", or "none yet". */
 function foldLine(rows: readonly SavedSearch[]): string {
   if (rows.length === 0) return 'none yet'
-  const fresh = rows.reduce((sum, s) => sum + s.new_hits, 0)
-  return [`${rows.length} saved`, fresh ? `${fresh} new` : null].filter(Boolean).join(' · ')
+  const fresh = newResults(rows)
+  return [`${rows.length} saved`, fresh ? newResultsText(fresh) : null].filter(Boolean).join(' · ')
 }
 
 /** The workspace's saved (scheduled) searches, under the Start bar, folded behind one line. */
@@ -29,12 +30,20 @@ export function SavedSearches({
   currentQuery,
   onRunStarted,
   onShowNew,
+  open,
+  onOpenChange,
+  onActionError,
 }: {
   workspaceId: string
   currentQuery: string
   onRunStarted: (runId: string) => void
   /** Opens a saved search's new finds in the result list; the card then marks them seen. */
   onShowNew: (inbox: SavedSearchInbox) => void
+  /** The fold, when Search setup remembers it. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** A failed action's message is inside the fold: the parent opens it. */
+  onActionError?: () => void
 }) {
   const list = useSavedSearches(workspaceId)
   const update = useUpdateSavedSearch(workspaceId)
@@ -46,6 +55,9 @@ export function SavedSearches({
   const [deleting, setDeleting] = useState<SavedSearch | null>(null)
   const rows = list.data ?? []
   const actionError = errorText((runNow.error ?? update.error ?? remove.error)?.message)
+  useEffect(() => {
+    if (actionError) onActionError?.()
+  }, [actionError, onActionError])
   // Keep the last name while the dialog fades out, so its text does not blank mid-animation.
   const [lastDeleting, setLastDeleting] = useState<SavedSearch | null>(null)
 
@@ -57,7 +69,7 @@ export function SavedSearches({
         </Alert>
       )}
       {/* Folded: searching is the step's main job. The line still says how many there are and what's new. */}
-      <details>
+      <details open={open} onToggle={(event) => onOpenChange?.(event.currentTarget.open)}>
         <summary className="cursor-pointer font-medium">
           <span>Saved searches</span>
           <span className="font-normal text-muted-foreground">{' · '}{foldLine(rows)}</span>

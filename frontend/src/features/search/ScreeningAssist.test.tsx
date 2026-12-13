@@ -2,7 +2,19 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ScreeningAssist } from '@/features/search/ScreeningAssist'
+import { useState } from 'react'
+import { ScreeningCriteria, ScreeningSuggest } from '@/features/search/ScreeningAssist'
+
+/** The two parts as Search setup places them: criteria in a fold, Suggest beside it; the hint opens the fold. */
+function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <ScreeningCriteria workspaceId={workspaceId} open={open} onOpenChange={setOpen} />
+      <ScreeningSuggest workspaceId={workspaceId} onAddCriteria={() => setOpen(true)} />
+    </>
+  )
+}
 
 // No shared renderWithClient helper exists yet — copied from SearchTab.test.tsx's own wrapper.
 function renderWithClient(ui: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -54,6 +66,17 @@ describe('ScreeningAssist', () => {
         }),
       ),
     )
+  })
+
+  it('holds the fields while a save is on its way, so nothing typed after it is lost', async () => {
+    stubFetch({ [`GET ${base}/screening`]: () => state() })
+    const { client } = renderWithClient(<ScreeningAssist workspaceId="w1" />)
+    const question = await screen.findByLabelText('Research question')
+    fireEvent.change(question, { target: { value: 'Does sleep help?' } })
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))) // the save never answers
+    fireEvent.click(screen.getByRole('button', { name: 'Save criteria' }))
+    await waitFor(() => expect(question).toBeDisabled())
+    client.clear()
   })
 
   it('explains pre-screening in a term beside the switch label', async () => {
@@ -172,7 +195,12 @@ describe('ScreeningAssist', () => {
     await screen.findByText('Screening criteria')
     expect(document.querySelector('summary')).toHaveTextContent('Does sleep help memory?')
     first.unmount()
-    stubFetch({ [`GET ${base}/screening`]: () => state({ research_question: null }) })
+    stubFetch({ [`GET ${base}/screening`]: () => state({ research_question: null }) }) // inclusion criteria alone are enough
+    const second = renderWithClient(<ScreeningAssist workspaceId="w1" />)
+    await screen.findByText('Screening criteria')
+    expect(document.querySelector('summary')).toHaveTextContent('Screening criteria · Set')
+    second.unmount()
+    stubFetch({ [`GET ${base}/screening`]: () => state({ research_question: null, inclusion_criteria: null }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
     await screen.findByText('Screening criteria')
     expect(document.querySelector('summary')).toHaveTextContent('Not set: AI suggestions need it')
