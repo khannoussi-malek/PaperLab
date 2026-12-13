@@ -26,3 +26,10 @@ test('choosing a view closes the drawer', () => {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Graph' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+test('while a page loads the toolbar takes no clicks: the page brings its own and would close any open menu', () => {
+  const { rerender } = render(<AppShell title={null} loading>x</AppShell>)
+  expect(screen.getByRole('banner')).toHaveAttribute('inert')
+  rerender(<AppShell title="Library">x</AppShell>)
+  expect(screen.getByRole('banner')).not.toHaveAttribute('inert')
+})

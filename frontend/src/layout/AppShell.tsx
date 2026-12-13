@@ -26,6 +26,9 @@ type Props = {
    * regions; `false` (the default) when the pane scrolls the view.
    */
   fills?: boolean
+  /** This shell only stands in until the page's code arrives. The page's own toolbar then replaces this one and would
+   * close a menu opened here, so it takes no clicks. The sidebar lives on, so it keeps working. */
+  loading?: boolean
   children: ReactNode
 }
 
@@ -41,11 +44,11 @@ type Props = {
  * glass pill glides across pages and its scroll survives. Lift the whole shell into `App`, with views publishing
  * title/actions/status through a context, if the toolbar ever needs the same.
  */
-export function AppShell({ title, back, actions, status, fills = false, children }: Props) {
+export function AppShell({ title, back, actions, status, fills = false, loading = false, children }: Props) {
   const [navOpen, setNavOpen] = useState(false)
   return (
     <div className="grid h-dvh grid-cols-1 md:grid-cols-[14rem_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
-      <header data-glass-area="chrome" className={cn('col-span-full flex h-11 items-center gap-1 border-b border-glass-border px-2', glass)}>
+      <header inert={loading} data-glass-area="chrome" className={cn('col-span-full flex h-11 items-center gap-1 border-b border-glass-border px-2', glass)}>
         <Button variant="ghost" size="icon" aria-label="Open navigation" className="min-h-11 shrink-0 md:hidden" onClick={() => setNavOpen(true)}>
           <Menu aria-hidden />
         </Button>
