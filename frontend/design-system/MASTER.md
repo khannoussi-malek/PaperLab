@@ -843,7 +843,8 @@ Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Act
   footer (`PassFooter`): "Mark pass n done" (or "Pass n done ✓" + Undo), at pass 1 the **Decision** group (Keep /
   Later / Drop, `aria-pressed`), a "History" fold, and the muted line "Only you set this. PaperLab never marks a
   pass for you." (D118). The pass guide (steps, "Done when", the five Cs, **Open References**) sits in the pass's
-  "More for this pass" fold (`PassGuide`).
+  fold (`PassGuide`), named by what it holds: "More: background, five Cs draft, plan" / "More: compare with your papers,
+  guide" / "More: open problems, handout, guide". Pass 3 starts with its self check (the rebuild), so its footer has none.
 - **The library:** every paper row gets the same chip (`reading-chip`, before the `.status` badge, `sr-only` "Reading:
   " ahead of the text) and a **Reading** submenu on its ⋮ menu and right-click menu (the same two radio groups as
   radio menu items, staying open on select). A `Select` beside the search bar (`sr-only` labelled "Reading") filters

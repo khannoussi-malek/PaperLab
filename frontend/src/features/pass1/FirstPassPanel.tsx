@@ -31,7 +31,7 @@ type Props = {
   onJump: (mark: PaperMark) => void
   /** Opens the References tab, from a concept's or a question's reference pointer. */
   onShowReferences: () => void
-  /** More for this pass, after the panel's own extras (the Read tab adds the section briefs and the guide). */
+  /** Ends the fold, after the panel's own extras (the Read tab adds the section briefs and the guide). */
   more?: ReactNode
   /** The pass's end: self check, Mark pass done, decision. */
   footer?: ReactNode
@@ -158,14 +158,15 @@ export function FirstPassPanel({ paperId, paper, sections, focusRequest, active,
           </section>
         ))}
       </div>
-      <MoreFold>
-        <NuggetTouchesSection paperId={paperId} />
+      {/* In the order the pass uses them: background, context, the five Cs, then the plan for the next pass. */}
+      <MoreFold label="More: background, five Cs draft, plan">
         <h2 className="text-sm font-semibold">What this paper assumes</h2>
         <BackgroundSection paperId={paperId} paper={paper} onShowReferences={onShowReferences} />
-        <h2 className="pt-2 text-sm font-semibold">Your plan for pass 2</h2>
-        <PlanSection paperId={paperId} onShowReferences={onShowReferences} />
+        <NuggetTouchesSection paperId={paperId} />
         <h2 className="pt-2 text-sm font-semibold">Five Cs draft</h2>
         <FiveCsDraftSection paperId={paperId} paper={paper} onJump={onJump} />
+        <h2 className="pt-2 text-sm font-semibold">Your plan for pass 2</h2>
+        <PlanSection paperId={paperId} onShowReferences={onShowReferences} />
         {more}
       </MoreFold>
       {footer}

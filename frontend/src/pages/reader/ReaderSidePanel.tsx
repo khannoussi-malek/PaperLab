@@ -5,8 +5,10 @@ import type { ReaderTab } from '@/router/route'
 import { ChatPanel } from '@/features/chat/ChatPanel'
 import { DataPanel } from '@/features/datasets/DataPanel'
 import { LensPanel } from '@/features/lenses/LensPanel'
+import { ExitTestRow } from '@/features/checks/ExitTestRow'
 import { QuizPanel } from '@/features/quiz/QuizPanel'
 import { FirstPassPanel } from '@/features/pass1/FirstPassPanel'
+import { LinksSection } from '@/features/pass3/LinksSection'
 import { ThirdPassPanel } from '@/features/pass3/ThirdPassPanel'
 import type { useLensReader } from '@/features/lenses/useLensReader'
 import { SimilarTab } from '@/features/discovery/SimilarTab'
@@ -72,7 +74,7 @@ export function ReaderSidePanel(props: Props) {
     showTab('chat')
   }
   const showReferences = () => showTab('references')
-  // One pass's extras and end: the guide goes in its fold, the self check and Mark pass done after it.
+  // One pass's extras and end: the guide goes in its fold, Mark pass done after it.
   const guide = (pass: Pass) => <PassGuide pass={pass} onOpenReferences={showReferences} />
   const footer = (pass: Pass) =>
     paper && <PassFooter paper={paper} pass={pass} onWriteNote={onWriteNote} onOpenNote={(id) => onSelectNote({ id })} />
@@ -173,7 +175,12 @@ export function ReaderSidePanel(props: Props) {
               onJumpToChunk={lensReader.jumpToChunk}
               onAskYourOwn={askOwn}
               onShowReferences={showReferences}
-              more={guide(PASSES[1])}
+              more={
+                <>
+                  <LinksSection paperId={paperId} paper={paper} />
+                  {guide(PASSES[1])}
+                </>
+              }
               footer={footer(PASSES[1])}
             />
           }
@@ -183,6 +190,7 @@ export function ReaderSidePanel(props: Props) {
               paper={paper}
               onJump={paperMarks.jumpMark}
               onWriteNugget={() => onWriteNote('nugget')}
+              rebuild={<ExitTestRow paperId={paperId} pass={PASSES[2]} onWrite={onWriteNote} onOpen={(id) => onSelectNote({ id })} />}
               more={guide(PASSES[2])}
               footer={footer(PASSES[2])}
             />

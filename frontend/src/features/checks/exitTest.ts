@@ -58,7 +58,7 @@ export function checkProblem(status: number, detail: string, kind: NoteKind): Ch
   if (detail === 'lens_empty')
     return plain(
       kind === 'reconstruction'
-        ? "This paper has no sections for How they did it, so a reconstruction can't be checked. Fix a section's role in the Lens tab."
+        ? "This paper has no sections for How they did it, so a reconstruction can't be checked. Fix a section's role in First pass, under Section by section."
         : 'This paper has no sections to check against.',
     )
   return PROBLEMS[detail] ?? refusal(status, detail)

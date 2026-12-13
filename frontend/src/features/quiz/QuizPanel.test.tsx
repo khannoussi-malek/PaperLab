@@ -75,7 +75,7 @@ beforeEach(() => {
 describe('QuizPanel', () => {
   it('puts what it is given in a closed fold, and the footer last', () => {
     renderPanel({ more: <p>guide</p>, footer: <p>footer</p> })
-    expect(screen.getByText('More for this pass').closest('details')!.open).toBe(false)
+    expect(screen.getByText('More: compare with your papers, guide').closest('details')!.open).toBe(false)
     expect(screen.getByText('guide')).not.toBeVisible()
     expect(screen.getByRole('complementary', { name: 'Quiz' }).lastElementChild?.textContent).toBe('footer')
   })
@@ -98,7 +98,7 @@ describe('QuizPanel', () => {
 
   it('an unticked section has no Quiz button and says to tick it', () => {
     renderPanel()
-    expect(screen.getAllByText('Read it in the PDF, then tick it.')).toHaveLength(2)
+    expect(screen.queryByText('Read it in the PDF, then tick it.')).toBeNull() // said once, at the top
     expect(screen.queryByRole('button', { name: 'Quiz me' })).toBeNull()
   })
 
@@ -131,6 +131,13 @@ describe('QuizPanel', () => {
     quiz.data = { sections: [{ chunk_id: 'c1', rounds: [round] }] }
     const { container } = render(<QuizPanel paperId="p1" hasPdf paper={paper} reader={{ sections }} onJumpToChunk={() => {}} onAskYourOwn={() => {}} onShowReferences={() => {}} />)
     expect(container.textContent).not.toMatch(/\d+\s*\/\s*\d+|score|correct|%/i)
+  })
+
+  it('a ticked section with no question yet offers nothing to save', () => {
+    reads.data = [sections[0].first_chunk_id]
+    renderPanel()
+    expect(screen.getByRole('button', { name: 'Quiz me' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save Q&A to notes' })).toBeNull()
   })
 
   it('Save Q&A to notes is disabled when every answered round is saved', () => {

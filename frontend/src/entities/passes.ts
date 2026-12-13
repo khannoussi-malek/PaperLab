@@ -49,9 +49,9 @@ export const PASSES: readonly Pass[] = [
     pass: 2,
     heading: 'Pass 2 · about an hour',
     steps: [
-      'Read it with care, but skip the proofs.',
+      'Read one section or figure at a time, skipping the proofs, and only then answer a question on it.',
       'Check the figures: are the axes labelled, are there error bars, do the results support the conclusions?',
-      'Jot down the key points.',
+      'Compare it with your related papers.',
       'Mark the references you haven’t read To read.',
     ],
     doneWhen: 'Done when you can summarise its main thrust, with the evidence for it, to someone else.',
@@ -62,7 +62,7 @@ export const PASSES: readonly Pass[] = [
     pass: 3,
     heading: 'Pass 3 · 1–5 hours',
     steps: [
-      'Re-create the work in your head: make the authors’ assumptions and rebuild it, then compare yours with theirs.',
+      'Rebuild the work without looking at it, from the authors’ assumptions, then compare yours with theirs. Stuck? Ask Chat with the skill “Hint, not the answer”.',
       'Challenge every assumption.',
       'Note ideas for future work.',
     ],

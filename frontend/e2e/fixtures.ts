@@ -292,12 +292,12 @@ export async function openView(page: Page, view: ReaderView, { fold = false }: {
   await tabs.getByRole('tab', { name: pass ? 'Read' : 'Related', exact: true }).click()
   const inner = pass ? page.getByRole('tablist', { name: 'Passes' }) : page.getByRole('complementary', { name: 'Related' })
   await inner.getByRole('tab', { name: view }).click()
-  // A pass's extras sit in its closed "More for this pass" fold.
+  // A pass's extras sit in its closed "More: …" fold.
   if (pass && fold) await openFold(page.getByRole('complementary', { name: view === 'Second pass' ? 'Quiz' : view }))
 }
 
-/** Opens a closed fold ("More for this pass", "History") inside `scope`. */
-export async function openFold(scope: Locator, label = 'More for this pass') {
+/** Opens a closed fold ("More: …", "History") inside `scope`. */
+export async function openFold(scope: Locator, label = 'More: ') {
   const summary = scope.locator('summary', { hasText: label })
   if (!(await summary.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await summary.click()
 }

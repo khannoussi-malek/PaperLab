@@ -27,7 +27,7 @@ export const KIND_HINT: Record<NoteKind, string> = {
   assumption: 'An assumption the paper makes here, and whether it holds.',
   future_work: 'An idea this paper leaves open.',
   figure: FIGURE_QUESTIONS,
-  qa: 'Saved from the Quiz tab: questions asked by the quiz; answers are yours.',
+  qa: 'Saved from Second pass: questions from the AI, answers from you.',
   nugget: 'A claim, method or idea from this paper, in your own words. Start with Claim:, Method: or Idea: if you like.',
 }
 

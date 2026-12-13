@@ -19,8 +19,8 @@ type Props = {
   onOpenNote: (noteId: string) => void
 }
 
-/** The end of one pass in the Read tab (D118, D167): its self check, for pass 1 the decision, then "Mark pass n done".
- * Only the reader's own clicks set either field. */
+/** The end of one pass in the Read tab (D118, D167): its self check (pass 3 starts with its own instead), for pass 1 the
+ * decision, then "Mark pass n done". Only the reader's own clicks set either field. */
 export function PassFooter({ paper, pass, onWriteNote, onOpenNote }: Props) {
   const setReading = useSetReading()
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -28,7 +28,7 @@ export function PassFooter({ paper, pass, onWriteNote, onOpenNote }: Props) {
   const set = (changes: { reading_pass: number } | { triage: Triage | null }) => setReading.mutate({ paperId: paper.id, changes })
   return (
     <section aria-label={`Finish pass ${n}`} className="flex flex-col gap-2 border-t border-glass-border pt-3">
-      <ExitTestRow paperId={paper.id} pass={pass} onWrite={onWriteNote} onOpen={onOpenNote} />
+      {n !== 3 && <ExitTestRow paperId={paper.id} pass={pass} onWrite={onWriteNote} onOpen={onOpenNote} />}
       {n === 1 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">Read it further?</span>

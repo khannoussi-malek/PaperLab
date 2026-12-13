@@ -78,7 +78,7 @@ describe('checkProblem', () => {
   })
   it('names How they did it for a reconstruction, else the sections', () => {
     expect(checkProblem(409, 'lens_empty', 'reconstruction')).toEqual(
-      plain("This paper has no sections for How they did it, so a reconstruction can't be checked. Fix a section's role in the Lens tab."),
+      plain("This paper has no sections for How they did it, so a reconstruction can't be checked. Fix a section's role in First pass, under Section by section."),
     )
     expect(checkProblem(409, 'lens_empty', 'summary')).toEqual(plain('This paper has no sections to check against.'))
   })

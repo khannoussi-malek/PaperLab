@@ -98,11 +98,11 @@ describe('FirstPassPanel', () => {
     expect(patch).toHaveBeenCalledWith({ markId: 'm1', body: { state: 'kept' } })
   })
 
-  it('folds the extras: what the paper assumes, the plan to build for pass 2, the five Cs draft', () => {
+  it('folds the extras in reading order: what the paper assumes, the five Cs draft, then the plan for pass 2', () => {
     renderPanel()
-    const fold = screen.getByText('More for this pass').closest('details')!
+    const fold = screen.getByText('More: background, five Cs draft, plan').closest('details')!
     expect(fold.open).toBe(false)
-    expect(within(fold).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['What this paper assumes', 'Your plan for pass 2', 'Five Cs draft'])
+    expect(within(fold).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['What this paper assumes', 'Five Cs draft', 'Your plan for pass 2'])
     expect(screen.getByRole('heading', { name: 'What this paper assumes' })).not.toBeVisible()
   })
 

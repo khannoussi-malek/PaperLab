@@ -89,7 +89,7 @@ describe('LinksSection', () => {
     renderSection()
     expect(screen.getByRole('option', { name: 'Linked paper · linked' })).toBeTruthy()
     expect(runFor).toHaveBeenLastCalledWith('p3')
-    fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: 'p2' } })
+    fireEvent.change(screen.getByLabelText('Other paper'), { target: { value: 'p2' } })
     expect(runFor).toHaveBeenLastCalledWith('p2')
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
     expect(run.start).toHaveBeenCalled()
@@ -97,7 +97,7 @@ describe('LinksSection', () => {
 
   it('falls back to a listed paper when the one picked leaves the list', () => {
     const view = renderSection()
-    fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: 'p2' } })
+    fireEvent.change(screen.getByLabelText('Other paper'), { target: { value: 'p2' } })
     expect(runFor).toHaveBeenLastCalledWith('p2')
     candidates.data = candidates.data!.filter((c) => c.id !== 'p2')
     view.rerender(<LinksSection paperId="p1" paper={PAPER} />)

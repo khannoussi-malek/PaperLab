@@ -50,7 +50,7 @@ describe('FiveCsDraftSection', () => {
     marks.data = { marks: [mark('m1'), mark('m2')], sections: [] }
     draft.data = null
     renderSection()
-    expect(screen.getByRole('button', { name: 'Draft from my marks' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Draft from my marks' })).toBeNull() // no button it couldn't run
     expect(screen.getByText('Keep at least 3 marks to draft the five Cs.')).toBeTruthy()
   })
 
