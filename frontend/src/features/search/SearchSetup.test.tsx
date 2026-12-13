@@ -62,6 +62,27 @@ test('a first visit opens it, and it closes by itself once there is a run', asyn
   await waitFor(() => expect(fold().open).toBe(false))
 })
 
+test('a first visit where the reader opened a part stays open when a search is saved or run', async () => {
+  const { client, listRuns } = setup()
+  await waitFor(() => expect(fold().open).toBe(true))
+  fireEvent.click(inner('Saved searches').querySelector('summary')!)
+  await waitFor(() => expect(sessionStorage.getItem('paperlab:search-setup:ws-1:saved')).toBe('1'))
+  vi.mocked(api.listSavedSearches).mockResolvedValue([savedRow] as never)
+  listRuns.mockResolvedValue([runRow] as never)
+  await client.invalidateQueries()
+  await waitFor(() => expect(line()).toContain('1 saved'))
+  expect(fold().open).toBe(true)
+})
+
+test('a part remembered open does not reopen a setup the reader closed', async () => {
+  sessionStorage.setItem('paperlab:search-setup:ws-1:saved', '1')
+  sessionStorage.setItem('paperlab:search-setup:ws-1:setup', '0')
+  setup({ runs: [runRow] })
+  await waitFor(() => expect(line()).toContain('1 run'))
+  await new Promise((resolve) => setTimeout(resolve, 0)) // the open part's own toggle event
+  expect(fold().open).toBe(false)
+})
+
 test('its folds come back as the reader left them, per workspace', async () => {
   const { unmount } = setup({ runs: [runRow] })
   await waitFor(() => expect(line()).toContain('1 run'))
