@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { lazyPage } from './lazyPage'
 
-vi.mock('@/layout/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div data-testid="shell">{children}</div> }))
+vi.mock('@/layout/AppShell', () => ({ AppShell: ({ children, loading }: { children: React.ReactNode; loading?: boolean }) => <div data-testid="shell" data-loading={loading}>{children}</div> }))
 
 const Hello = ({ name }: { name: string }) => <p>hello {name}</p>
 
@@ -11,6 +11,7 @@ test('shows the shell with Loading… until the code arrives, then the page with
   const Page = lazyPage(() => Promise.resolve(Hello))
   render(<Page name="ada" />)
   expect(screen.getByTestId('shell')).toHaveTextContent('Loading…')
+  expect(screen.getByTestId('shell')).toHaveAttribute('data-loading', 'true') // the page is about to replace it
   expect(await screen.findByText('hello ada')).toBeInTheDocument()
 })
 

@@ -51,7 +51,7 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
           setAttempt((a) => a + 1)
         }}
       >
-        <Suspense fallback={bare ? loading : <AppShell title={null}>{loading}</AppShell>}>
+        <Suspense fallback={bare ? loading : <AppShell title={null} loading>{loading}</AppShell>}>
           <Page {...props} />
         </Suspense>
       </RouteErrorBoundary>

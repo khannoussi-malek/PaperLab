@@ -26,6 +26,9 @@ type Props = {
    * regions; `false` (the default) when the pane scrolls the view.
    */
   fills?: boolean
+  /** This shell only stands in until the page's code arrives. The page brings its own toolbar, which would close a
+   * theme menu opened here, so that button waits. Everything that leads to another view keeps working. */
+  loading?: boolean
   children: ReactNode
 }
 
@@ -41,7 +44,7 @@ type Props = {
  * glass pill glides across pages and its scroll survives. Lift the whole shell into `App`, with views publishing
  * title/actions/status through a context, if the toolbar ever needs the same.
  */
-export function AppShell({ title, back, actions, status, fills = false, children }: Props) {
+export function AppShell({ title, back, actions, status, fills = false, loading = false, children }: Props) {
   const [navOpen, setNavOpen] = useState(false)
   return (
     <div className="grid h-dvh grid-cols-1 md:grid-cols-[14rem_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
@@ -67,7 +70,9 @@ export function AppShell({ title, back, actions, status, fills = false, children
           )}
         </div>
         {actions}
-        <ModeToggle />
+        <div inert={loading}>
+          <ModeToggle />
+        </div>
       </header>
 
       {/* The one persistent sidebar (PersistentRail, mounted in App) moves in here, so navigating doesn't redraw it. */}
