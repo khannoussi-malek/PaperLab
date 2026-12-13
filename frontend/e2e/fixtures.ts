@@ -302,6 +302,13 @@ export async function openFold(scope: Locator, label = 'More for this pass') {
   if (!(await summary.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await summary.click()
 }
 
+/** Saved searches, runs and screening criteria sit in one fold on step 1. It opens by itself on a first visit once its
+ * parts have loaded, so wait for the whole line before deciding whether to click. */
+export async function openSearchSetup(page: Page) {
+  await expect(page.locator('summary', { hasText: 'Search setup' })).toHaveText(/saved .*runs? .*criteria/)
+  await openFold(page.locator('main'), 'Search setup')
+}
+
 /** The section briefs, now under First pass's fold. */
 export async function openSectionBriefs(page: Page): Promise<Locator> {
   await openView(page, 'First pass')

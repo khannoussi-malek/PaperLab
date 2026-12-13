@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, openSearchSetup, test } from './fixtures'
 
 // arxiv only: the fake stack has no fixtures for bioRxiv/medRxiv, so a run over every source never exhausts.
 async function runAndWait(request: APIRequestContext, workspaceId: string, query: string): Promise<string> {
@@ -19,6 +19,7 @@ test('the Runs list shows past runs and opens the one clicked', async ({ page, r
   const newerId = await runAndWait(request, workspaceId, 'bert attention')
 
   await page.goto(`/#/workspaces/${workspaceId}?tab=search&run=${newerId}`)
+  await openSearchSetup(page)
   await page.getByRole('button', { name: 'Runs (2)' }).click()
   const runs = page.getByRole('region', { name: 'Runs' })
   await expect(runs.getByRole('button', { name: /bert attention/ })).toHaveAttribute('aria-current', 'true')

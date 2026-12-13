@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { plural } from '@/entities/chartMeta'
 import { relative } from '@/features/search/schedule'
 import { snowballLine } from '@/entities/snowballText'
-import { continueLabel, continueRefusal, pausedText } from '@/features/search/continueText'
+import { continueLabel, continueRefusal, pausedText, runStatusText } from '@/features/search/continueText'
 
 /** The workspace's recent search runs, collapsed under Saved searches; picking one opens it (its id goes in the URL). */
 export function RunsList({
@@ -56,7 +56,7 @@ export function RunsList({
               <span className="min-w-0 flex-1 truncate font-medium">{r.query_text}</span>
               <span className="text-xs text-muted-foreground">
                 {r.outcome === 'partial' && 'Partial search · '}
-                {pausedText(r) ?? r.status} · {relative(r.started_at)} · {plural(r.hit_count, 'new result')}
+                {pausedText(r) ?? runStatusText(r.status)} · {relative(r.started_at)} · {plural(r.hit_count, 'new result')}
               </span>
             </button>
             {r.can_continue && (

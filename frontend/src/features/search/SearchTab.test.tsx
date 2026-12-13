@@ -32,6 +32,7 @@ function renderWithClient(ui: React.ReactElement, client = new QueryClient({ def
 }
 
 beforeEach(() => {
+  sessionStorage.clear() // Search setup remembers its folds
   vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [], next_cursor: null }) // an unmocked list would now show its own error alert
   vi.spyOn(api, 'startSearchRun')
   vi.spyOn(api, 'getSearchRun')

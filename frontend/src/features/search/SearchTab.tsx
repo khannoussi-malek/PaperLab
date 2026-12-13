@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { SavedSearchInbox, SearchRun } from '@/entities'
-import { useContinueSearchRun, useSearchRun, useSearchRuns, useStartSearchRun, useStopSearchRun } from '@/services/queries'
+import { useContinueSearchRun, useSavedSearches, useSearchRun, useSearchRuns, useStartSearchRun, useStopSearchRun } from '@/services/queries'
 import { Scene3D } from '@/features/scene3d/Scene3D'
 import type { SearchRunStatus } from '@/features/scene3d/poses'
 import { SearchControls } from '@/features/search/SearchControls'
 import { HitTable } from '@/features/search/HitTable'
-import { SavedSearches } from '@/features/search/SavedSearches'
-import { RunsList } from '@/features/search/RunsList'
 import { RunSummary } from '@/features/search/RunSummary'
 import { Button } from '@/components/ui/button'
 import { continueLabel, continueRefusal, pausedText, runStatusText } from '@/features/search/continueText'
-import { ScreeningAssist } from '@/features/search/ScreeningAssist'
+import { SearchSetup } from '@/features/search/SearchSetup'
+import { useSearchSetupFolds } from '@/features/search/useSessionFold'
 import { SourceResults } from '@/features/search/SourceResults'
 
 // Module level, so the scene never restarts on a re-render.
@@ -38,13 +38,18 @@ export function SearchTab({
   const continueRun = useContinueSearchRun(workspaceId)
   const run = useSearchRun(workspaceId, runId)
   const [query, setQuery] = useState('')
-  const [runsOpen, setRunsOpen] = useState(false)
   const [inbox, setInbox] = useState<SavedSearchInbox | null>(null)
   const runsQuery = useSearchRuns(workspaceId)
   const runCount = runsQuery.data?.find((r) => r.id === runId)?.hit_count
+  const saved = useSavedSearches(workspaceId)
+  // A first visit (no runs, nothing saved) opens Search setup: there is nothing below it yet.
+  const folds = useSearchSetupFolds(workspaceId, runsQuery.data?.length === 0 && saved.data?.length === 0)
   const runsToggle = useRef<HTMLButtonElement>(null)
   const changeRun = () => {
-    setRunsOpen(true)
+    flushSync(() => {
+      folds.setup[1](true)
+      folds.runs[1](true)
+    })
     runsToggle.current?.scrollIntoView({ block: 'nearest' })
     runsToggle.current?.focus()
   }
@@ -58,9 +63,15 @@ export function SearchTab({
         onStart={(args) => startRun.mutate(args, { onSuccess: (created) => onRunIdChange(created.id) })}
         onStop={() => runId && stopRun.mutate(runId)}
       />
-      <SavedSearches workspaceId={workspaceId} currentQuery={query} onRunStarted={onRunIdChange} onShowNew={setInbox} />
-      <RunsList workspaceId={workspaceId} runId={runId} onSelect={onRunIdChange} open={runsOpen} onOpenChange={setRunsOpen} toggleRef={runsToggle} />
-      <ScreeningAssist workspaceId={workspaceId} />
+      <SearchSetup
+        workspaceId={workspaceId}
+        folds={folds}
+        currentQuery={query}
+        runId={runId}
+        onRunIdChange={onRunIdChange}
+        onShowNew={setInbox}
+        runsToggle={runsToggle}
+      />
       <RunSummary
         run={run.data ?? null}
         resultCount={runCount}
