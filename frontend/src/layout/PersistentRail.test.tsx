@@ -29,6 +29,22 @@ describe('the persistent sidebar', () => {
     expect(screen.getByRole('region', { name: 'Graph page' })).toContainElement(after)
   })
 
+  it('keeps the keyboard where it was when it moves to the next page', () => {
+    window.location.hash = '#/'
+    const { rerender } = render(<><Library /><PersistentRail /></>)
+    screen.getByRole('link', { name: 'Notes' }).focus()
+    rerender(<><Graph /><PersistentRail /></>)
+    expect(screen.getByRole('link', { name: 'Notes' })).toHaveFocus()
+  })
+
+  it('takes no focus from a page that put it somewhere itself', () => {
+    window.location.hash = '#/'
+    const { rerender } = render(<><Library /><PersistentRail /></>)
+    screen.getByRole('link', { name: 'Notes' }).focus()
+    rerender(<><input key="next" aria-label="Name" autoFocus /><Graph /><PersistentRail /></>)
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+  })
+
   it('steps out of the page cross-fade (its own view-transition name), so only the live sidebar shows while its pill glides', () => {
     window.location.hash = '#/'
     render(<><Library /><PersistentRail /></>)
