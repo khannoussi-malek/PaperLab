@@ -41,10 +41,10 @@ export function RailSlot() {
     const node = railHost()
     here.appendChild(node)
     if (document.activeElement === document.body) focused?.focus({ preventScroll: true })
-    focused = null
     return () => {
       const active = document.activeElement
       focused = active instanceof HTMLElement && node.contains(active) ? active : null
+      queueMicrotask(() => (focused = null)) // the next page's slot mounts in this same commit, or there is none
       node.addEventListener('focusout', ignore, true)
       if (node.parentNode === here) here.removeChild(node)
       node.removeEventListener('focusout', ignore, true)

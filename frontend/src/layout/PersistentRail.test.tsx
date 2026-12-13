@@ -37,11 +37,21 @@ describe('the persistent sidebar', () => {
     expect(screen.getByRole('link', { name: 'Notes' })).toHaveFocus()
   })
 
+  it('forgets it after a page without the sidebar, so coming back later moves nothing', async () => {
+    window.location.hash = '#/'
+    const { rerender } = render(<><Library /><PersistentRail /></>)
+    screen.getByRole('link', { name: 'Notes' }).focus()
+    rerender(<><section aria-label="Reader" /><PersistentRail /></>)
+    await Promise.resolve() // the reader is on screen now
+    rerender(<><Library /><PersistentRail /></>)
+    expect(document.body).toHaveFocus()
+  })
+
   it('takes no focus from a page that put it somewhere itself', () => {
     window.location.hash = '#/'
     const { rerender } = render(<><Library /><PersistentRail /></>)
     screen.getByRole('link', { name: 'Notes' }).focus()
-    rerender(<><input key="next" aria-label="Name" autoFocus /><Graph /><PersistentRail /></>)
+    rerender(<><Graph /><input aria-label="Name" autoFocus /><PersistentRail /></>)
     expect(screen.getByLabelText('Name')).toHaveFocus()
   })
 
