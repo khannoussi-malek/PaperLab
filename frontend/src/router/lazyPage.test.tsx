@@ -11,7 +11,7 @@ test('shows the shell with Loading… until the code arrives, then the page with
   const Page = lazyPage(() => Promise.resolve(Hello))
   render(<Page name="ada" />)
   expect(screen.getByTestId('shell')).toHaveTextContent('Loading…')
-  expect(screen.getByTestId('shell')).toHaveAttribute('data-loading', 'true') // its toolbar is about to be replaced
+  expect(screen.getByTestId('shell')).toHaveAttribute('data-loading', 'true') // the page is about to replace it
   expect(await screen.findByText('hello ada')).toBeInTheDocument()
 })
 

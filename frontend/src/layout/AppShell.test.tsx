@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AppShell } from '@/layout/AppShell'
 
 vi.mock('@/features/workspaces/WorkspaceSidebar', () => ({ WorkspaceSidebar: () => null }))
-vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => null }))
+vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => <span>theme</span> }))
 
 afterEach(cleanup)
 
@@ -27,9 +27,10 @@ test('choosing a view closes the drawer', () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('while a page loads the toolbar takes no clicks: the page brings its own and would close any open menu', () => {
+test('while a page loads only the theme menu waits: the way to another view stays open', () => {
   const { rerender } = render(<AppShell title={null} loading>x</AppShell>)
-  expect(screen.getByRole('banner')).toHaveAttribute('inert')
+  expect(screen.getByText('theme').closest('[inert]')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Open navigation' }).closest('[inert]')).toBeNull()
   rerender(<AppShell title="Library">x</AppShell>)
-  expect(screen.getByRole('banner')).not.toHaveAttribute('inert')
+  expect(screen.getByText('theme').closest('[inert]')).toBeNull()
 })

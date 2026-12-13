@@ -26,8 +26,8 @@ type Props = {
    * regions; `false` (the default) when the pane scrolls the view.
    */
   fills?: boolean
-  /** This shell only stands in until the page's code arrives. The page's own toolbar then replaces this one and would
-   * close a menu opened here, so it takes no clicks. The sidebar lives on, so it keeps working. */
+  /** This shell only stands in until the page's code arrives. The page brings its own toolbar, which would close a
+   * theme menu opened here, so that button waits. Everything that leads to another view keeps working. */
   loading?: boolean
   children: ReactNode
 }
@@ -48,7 +48,7 @@ export function AppShell({ title, back, actions, status, fills = false, loading 
   const [navOpen, setNavOpen] = useState(false)
   return (
     <div className="grid h-dvh grid-cols-1 md:grid-cols-[14rem_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
-      <header inert={loading} data-glass-area="chrome" className={cn('col-span-full flex h-11 items-center gap-1 border-b border-glass-border px-2', glass)}>
+      <header data-glass-area="chrome" className={cn('col-span-full flex h-11 items-center gap-1 border-b border-glass-border px-2', glass)}>
         <Button variant="ghost" size="icon" aria-label="Open navigation" className="min-h-11 shrink-0 md:hidden" onClick={() => setNavOpen(true)}>
           <Menu aria-hidden />
         </Button>
@@ -70,7 +70,9 @@ export function AppShell({ title, back, actions, status, fills = false, loading 
           )}
         </div>
         {actions}
-        <ModeToggle />
+        <div inert={loading}>
+          <ModeToggle />
+        </div>
       </header>
 
       {/* The one persistent sidebar (PersistentRail, mounted in App) moves in here, so navigating doesn't redraw it. */}
