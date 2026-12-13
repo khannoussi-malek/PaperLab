@@ -47,11 +47,14 @@ describe('the persistent sidebar', () => {
     expect(document.body).toHaveFocus()
   })
 
-  it('takes no focus from a page that put it somewhere itself', () => {
+  it.each([
+    ['before', () => <section><input aria-label="Name" autoFocus /><RailSlot /></section>],
+    ['after', () => <section><RailSlot /><input aria-label="Name" autoFocus /></section>],
+  ])('takes no focus from a page that put it in a field %s the sidebar', (_, Page) => {
     window.location.hash = '#/'
     const { rerender } = render(<><Library /><PersistentRail /></>)
     screen.getByRole('link', { name: 'Notes' }).focus()
-    rerender(<><Graph /><input aria-label="Name" autoFocus /><PersistentRail /></>)
+    rerender(<><Page /><PersistentRail /></>)
     expect(screen.getByLabelText('Name')).toHaveFocus()
   })
 

@@ -11,7 +11,7 @@ import { ExportSelectedMenu } from './ExportSelectedMenu'
 import { TagFilterMenu } from './TagFilterMenu'
 import { TagPicker } from './TagPicker'
 import { useReadOnlyWorkspace } from './readOnlyContext'
-import { EmptyStateOrToolbar, TabSkeleton } from './TabStates'
+import { emptyCard, TabSkeleton } from './TabStates'
 import { TagSidebar } from './TagSidebar'
 import { filterByTags, toggled } from './tagFilter'
 
@@ -47,8 +47,10 @@ export function WorkspacePapers({
   const filterProps = { workspaceId, selected: tags, match, onChange: onTagsChange }
   return (
     <div className="flex flex-col gap-4 py-2">
-      {/* The tab's intro line already says how to add papers, so the empty card holds just the menu. */}
-      <EmptyStateOrToolbar empty={all?.length === 0} title="No papers yet">
+      {/* An empty card around the menu, then its toolbar: one element, so a window the menu opened stays open when the
+          first paper arrives. The tab's intro line already says how to add papers. */}
+      <div className={all?.length === 0 ? emptyCard : 'flex flex-wrap items-center gap-2'}>
+        {all?.length === 0 && <h2 className="text-base font-medium">No papers yet</h2>}
         <AddPapersMenu
           workspaceId={workspaceId}
           isPending={upload.isPending}
@@ -56,7 +58,7 @@ export function WorkspacePapers({
           onAddFromLibrary={() => setAdding(true)}
           readOnly={readOnly}
         />
-      </EmptyStateOrToolbar>
+      </div>
 
       {upload.error && <ErrorAlert message={upload.error.message} />}
 
