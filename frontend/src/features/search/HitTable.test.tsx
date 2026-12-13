@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { HitTable } from '@/features/search/HitTable'
@@ -1079,4 +1079,133 @@ test('on the result list, R marks the previewed result relevant and M marks it m
   fireEvent.keyDown(await screen.findByRole('menu'), { key: 'r' })
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(api.patchSearchHit).toHaveBeenCalledTimes(2)
+})
+
+// The spot-check offered once the ranking's stop hint shows: five random picks, decided like any other result.
+const pick = (id: string, title: string): Hit => ({ ...baseHit, id, title, normalized_title: title })
+const hinted = (over = {}) => ({
+  items: [pick('top', 'Top ranked')], trained: true, total_unscreened: 40, streak: 50, threshold: 50, show_stop_hint: true, ...over,
+})
+const sample = (over = {}) => ({
+  items: [pick('p1', 'Random pick one'), pick('p2', 'Random pick two')], size: 2, checked: 0, relevant: 0,
+  as_of: '2026-12-13T01:02:03.000004Z', ...over,
+})
+
+async function startSpotCheck() {
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  const view = renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Top ranked')
+  fireEvent.click(screen.getByRole('button', { name: 'Check 5 at random' }))
+  await pool().findByText('Random pick one')
+  return view
+}
+
+test('a spot-check lists only its picks, even past a filter typed before it', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  const spotCheck = vi.spyOn(api, 'spotCheck').mockResolvedValue(sample())
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Top ranked')
+  fireEvent.change(screen.getByLabelText('Search results'), { target: { value: 'ranked' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Check 5 at random' }))
+  expect(await pool().findByText('Random pick one')).toBeInTheDocument()
+  expect(pool().queryByText('Top ranked')).not.toBeInTheDocument()
+  expect(spotCheck.mock.calls[0]).toEqual(['ws-1'])
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the ranking' }))
+  expect(await pool().findByText('Top ranked')).toBeInTheDocument()
+})
+
+test('starting a spot-check moves the keyboard to the list, so R, M and N work at once', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  vi.spyOn(api, 'spotCheck').mockResolvedValue(sample())
+  await startSpotCheck()
+  expect(screen.getByLabelText('Result list')).toHaveFocus() // the button that had it is gone
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the ranking' }))
+  expect(screen.getByLabelText('Result list')).toHaveFocus()
+})
+
+test('going back while more picks are loading stays back', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  const spotCheck = vi.spyOn(api, 'spotCheck').mockResolvedValue(sample({ items: [], checked: 2 }))
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Check 5 at random' }))
+  const more = await screen.findByRole('button', { name: 'Check 5 more' })
+  let arrive = (_: ReturnType<typeof sample>) => {}
+  spotCheck.mockReturnValue(new Promise((resolve) => { arrive = resolve }))
+  fireEvent.click(more)
+  await waitFor(() => expect(more).toBeDisabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the ranking' }))
+  await act(async () => arrive(sample({ as_of: '2026-12-13T02:00:00Z' })))
+  expect(await pool().findByText('Top ranked')).toBeInTheDocument()
+  expect(pool().queryByText('Random pick one')).not.toBeInTheDocument()
+})
+
+test('a decision refreshes the same sample, and its result stays once the hint is gone', async () => {
+  const ranked = vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  const spotCheck = vi.spyOn(api, 'spotCheck').mockResolvedValue(sample())
+  await startSpotCheck()
+  ranked.mockResolvedValue(hinted({ streak: 0, show_stop_hint: false })) // a relevant pick restarts the streak
+  spotCheck.mockResolvedValue(sample({ items: [], checked: 2, relevant: 1 }))
+  fireEvent.keyDown(screen.getByLabelText('Result list'), { key: 'r' })
+  expect(await screen.findByText('1 of the 2 looked relevant: keep screening.')).toBeInTheDocument()
+  expect(api.patchSearchHit).toHaveBeenCalledWith('ws-1', 'p1', { stage1_status: 'relevant' })
+  expect(spotCheck).toHaveBeenLastCalledWith('ws-1', '2026-12-13T01:02:03.000004Z')
+  expect(screen.getByRole('heading', { name: 'You checked all 2.' })).toBeInTheDocument()
+  expect(screen.queryByText(/No results yet/)).not.toBeInTheDocument()
+})
+
+test('opening a saved search\'s inbox during a spot-check lists the inbox, not the picks', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  vi.spyOn(api, 'spotCheck').mockResolvedValue(sample())
+  const { client, rerender } = await startSpotCheck()
+  const inbox = { savedSearchId: 's1', query: 'q', since: '2026-10-02T00:00:00Z' }
+  rerender(<QueryClientProvider client={client}><HitTable workspaceId="ws-1" inbox={inbox} onLeaveInbox={() => {}} /></QueryClientProvider>)
+  expect(await pool().findByText('Top ranked')).toBeInTheDocument()
+  expect(pool().queryByText('Random pick one')).not.toBeInTheDocument()
+})
+
+test('leaving ranked order ends the spot-check', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  vi.spyOn(api, 'spotCheck').mockResolvedValue(sample())
+  await startSpotCheck()
+  fireEvent.change(screen.getByLabelText('Sort results'), { target: { value: 'found' } })
+  expect(await pool().findByText('a paper about llms')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Sort results'), { target: { value: 'ranked' } })
+  expect(await pool().findByText('Top ranked')).toBeInTheDocument()
+})
+
+test('a spot-check that cannot start says so and leaves the ranking in place', async () => {
+  vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  vi.spyOn(api, 'spotCheck').mockRejectedValue(new Error('Server is down'))
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Top ranked')
+  fireEvent.click(screen.getByRole('button', { name: 'Check 5 at random' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Server is down')
+  expect(pool().getByText('Top ranked')).toBeInTheDocument()
+})
+
+test('no spot-check without the hint, nor in a saved search\'s inbox, whose list is not the whole pool', async () => {
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  const ranked = vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted({ show_stop_hint: false }))
+  const { unmount } = renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Top ranked')
+  expect(screen.queryByRole('button', { name: /at random/ })).not.toBeInTheDocument()
+  unmount()
+  ranked.mockResolvedValue(hinted())
+  renderWithClient(<HitTable workspaceId="ws-1" inbox={{ savedSearchId: 's1', query: 'q', since: '2026-10-02T00:00:00Z' }} onLeaveInbox={() => {}} />)
+  await pool().findByText('Top ranked')
+  expect(screen.queryByRole('button', { name: /at random/ })).not.toBeInTheDocument()
+})
+
+test('clearing old results refreshes the ranked list too', async () => {
+  vi.spyOn(api, 'clearSearchHits').mockResolvedValue({ deleted: 5 })
+  const ranked = vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted())
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Top ranked')
+  ranked.mockResolvedValue(hinted({ items: [], total_unscreened: 0, show_stop_hint: false }))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  await waitFor(() => expect(pool().queryByText('Top ranked')).not.toBeInTheDocument())
 })

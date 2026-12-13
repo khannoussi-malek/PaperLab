@@ -2191,6 +2191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/search/hits/spot-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spot Check Hits */
+        get: operations["spot_check_hits_api_workspaces__workspace_id__search_hits_spot_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/search/screening": {
         parameters: {
             query?: never;
@@ -9959,6 +9976,25 @@ export interface components {
             /** Notes Total */
             notes_total: number | null;
         };
+        /**
+         * SpotCheckOut
+         * @description Hits picked at random from the unscreened ones; `items` are those still undecided, `relevant` counts maybe.
+         */
+        SpotCheckOut: {
+            /** Items */
+            items: components["schemas"]["HitOut"][];
+            /** Size */
+            size: number;
+            /** Checked */
+            checked: number;
+            /** Relevant */
+            relevant: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+        };
         /** SuggestHitRequest */
         SuggestHitRequest: {
             /**
@@ -14526,6 +14562,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RankedHitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spot_check_hits_api_workspaces__workspace_id__search_hits_spot_check_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpotCheckOut"];
                 };
             };
             /** @description Validation Error */

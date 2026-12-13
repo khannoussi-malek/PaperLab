@@ -1,5 +1,5 @@
 import { request, sendJson } from '../http'
-import type { AcceptSuggestionsOut, BranchIn, BranchOut, BulkHitReviewUpdate, BulkUpdateOut, ClearHitsOut, EligibilityOut, EligibilityUpdate, Hit, HitListOut, HitReviewUpdate, ImportHitsOut, NextItem, PrismaExportOut, ProvenanceOut, ProvLink, RankedHits, ReadingContextList, ReadingQueue, SavedSearch, SavedSearchCreate, SavedSearchUpdate, ScreeningState, ScreeningUpdate, SearchRun, SearchRunCreate, SearchRunSummary, SnowballNextOut, SnowballOut, SnowballRequest } from '@/entities'
+import type { AcceptSuggestionsOut, BranchIn, BranchOut, BulkHitReviewUpdate, BulkUpdateOut, ClearHitsOut, EligibilityOut, EligibilityUpdate, Hit, HitListOut, HitReviewUpdate, ImportHitsOut, NextItem, PrismaExportOut, ProvenanceOut, ProvLink, RankedHits, ReadingContextList, ReadingQueue, SavedSearch, SavedSearchCreate, SavedSearchUpdate, ScreeningState, ScreeningUpdate, SearchRun, SearchRunCreate, SearchRunSummary, SnowballNextOut, SnowballOut, SnowballRequest, SpotCheck } from '@/entities'
 
 export const searchApi = {
   startSearchRun: (workspaceId: string, body: SearchRunCreate) =>
@@ -43,6 +43,11 @@ export const searchApi = {
   rankedSearchHits: (workspaceId: string, limit = 200, inbox?: { saved_search_id: string; found_after: string }) =>
     request<RankedHits>(
       `/api/workspaces/${workspaceId}/search/hits/ranked?${new URLSearchParams({ limit: String(limit), ...inbox })}`,
+    ),
+  /** Five unscreened hits at random. `since` (a sample's own `as_of`) reads that same sample again. */
+  spotCheck: (workspaceId: string, since?: string) =>
+    request<SpotCheck>(
+      `/api/workspaces/${workspaceId}/search/hits/spot-check${since ? `?${new URLSearchParams({ since })}` : ''}`,
     ),
   /** `hitIds` omitted imports every hit still pending acquisition. */
   importSearchHits: (workspaceId: string, hitIds?: string[]) =>

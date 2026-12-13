@@ -203,6 +203,16 @@ class RankedHitsOut(BaseModel):
     show_stop_hint: bool
 
 
+class SpotCheckOut(BaseModel):
+    """Hits picked at random from the unscreened ones; `items` are those still undecided, `relevant` counts maybe."""
+
+    items: list[HitOut]
+    size: int
+    checked: int
+    relevant: int
+    as_of: datetime  # send it back as `since` to get the same hits again
+
+
 class ScreeningStateOut(BaseModel):
     criteria: str | None  # = inclusion_criteria, for the old UI
     research_question: str | None = None

@@ -1,6 +1,8 @@
 import { Info } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import type { RankedHits } from '@/entities'
 import type { HitSort } from '@/features/search/hitSort'
+import { SpotCheckLine } from '@/features/search/SpotCheckLine'
 
 /** The hit pool's sort choice and, in ranked order, what the ranking knows so far (M31a). Text only: the stop hint
  * never stops, hides or decides anything (spec §3.2). */
@@ -10,13 +12,17 @@ export function RankSortBar({
   ranked,
   minRelevance = null,
   onMinRelevanceChange,
+  spotCheck,
 }: {
   sort: HitSort
   onSortChange: (sort: HitSort) => void
   ranked?: RankedHits
   minRelevance?: number | null
   onMinRelevanceChange?: (value: number | null) => void
+  /** Absent where the list isn't the whole pool (a saved search's inbox). */
+  spotCheck?: Omit<ComponentProps<typeof SpotCheckLine>, 'left'>
 }) {
+  const checking = spotCheck?.check != null
   return (
     <div className="flex flex-col gap-1.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
       <div className="flex flex-wrap items-center gap-3">
@@ -59,16 +65,21 @@ export function RankSortBar({
           Ranking learns once you've marked at least one hit relevant and one not relevant.
         </p>
       )}
-      {sort === 'ranked' && ranked?.trained && (
+      {!checking && sort === 'ranked' && ranked?.trained && (
         <p>
           Showing the {Math.min(ranked.items.length, 200)} most likely relevant of {ranked.total_unscreened} unscreened.
         </p>
       )}
-      {sort === 'ranked' && ranked?.show_stop_hint && (
-        <p role="status" className="flex items-center gap-1.5">
-          <Info aria-hidden className="size-3.5 shrink-0" />
-          Your last {ranked.streak} decisions were all not relevant. You may have found most of the relevant papers.
-        </p>
+      {sort === 'ranked' && ranked && (checking || ranked.show_stop_hint) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {!checking && (
+            <p role="status" className="flex items-center gap-1.5">
+              <Info aria-hidden className="size-3.5 shrink-0" />
+              Your last {ranked.streak} decisions were all not relevant. You may have found most of the relevant papers.
+            </p>
+          )}
+          {spotCheck && <SpotCheckLine {...spotCheck} left={ranked.total_unscreened} />}
+        </div>
       )}
     </div>
   )
