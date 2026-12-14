@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Paper } from '@/entities'
-import { SourceBadges } from './SourceBadges'
+import { SourceBadges, UnusualBadges } from './SourceBadges'
 
 const paper = (over: Partial<Paper>) =>
   ({ source_type: null, peer_reviewed: 'unknown', evidence_access: 'metadata', ...over }) as Paper
@@ -87,5 +87,23 @@ describe('SourceBadges', () => {
     unmount()
     render(<SourceBadges paper={paper({ has_pdf: false, evidence_access: 'abstract' })} />)
     expect(screen.getByText('Abstract only')).toBeInTheDocument()
+  })
+})
+
+describe('UnusualBadges', () => {
+  it.each<[string, Partial<Paper>, string[]]>([
+    ['a normal journal paper', { source_type: 'journal_article', peer_reviewed: 'true', evidence_access: 'full_text', has_pdf: true }, []],
+    ['a normal conference paper', { source_type: 'proceedings', peer_reviewed: 'true', evidence_access: 'full_text', has_pdf: true }, []],
+    ['nothing known about review', { evidence_access: 'full_text', has_pdf: true }, []],
+    ['no PDF', { has_pdf: false, evidence_access: 'abstract' }, ['No PDF yet']],
+    ['a PDF that gave no text', { has_pdf: true, evidence_access: 'abstract' }, ['Abstract only']],
+    ['a preprint', { source_type: 'preprint', peer_reviewed: 'false', evidence_access: 'full_text', has_pdf: true }, ['Preprint']],
+    ['a preprint copy of a published paper', { source_type: 'preprint', peer_reviewed: 'false', published_doi: '10.1/x', evidence_access: 'full_text', has_pdf: true }, []],
+    ['a peer-reviewed preprint', { source_type: 'preprint', peer_reviewed: 'true', evidence_access: 'full_text', has_pdf: true }, []],
+    ['a thesis nobody reviewed', { source_type: 'thesis', peer_reviewed: 'false', evidence_access: 'full_text', has_pdf: true }, ['Not peer-reviewed']],
+    ['a retracted paper', { is_retracted: true, source_type: 'journal_article', peer_reviewed: 'true', evidence_access: 'full_text', has_pdf: true }, ['Retracted']],
+  ])('%s', (_name, over, labels) => {
+    render(<UnusualBadges paper={paper(over)} />)
+    expect([...document.querySelectorAll('[data-slot="badge"]')].map((b) => b.textContent)).toEqual(labels)
   })
 })

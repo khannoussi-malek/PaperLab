@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { detailsSourceLine } from '../reader/detailsSource'
 import { isEmbedding } from './EmbeddingFlight'
 import { EmbeddingProgress } from './EmbeddingProgress'
-import { NoPdfBadge } from '../reader/SourceBadges'
+import { NoPdfBadge, SourceBadges } from '../reader/SourceBadges'
 import { GetPdfActions } from './GetPdfActions'
 import { FirstPage } from './FirstPage'
 import { pageCountLabel } from '@/entities/paperMeta'
@@ -71,6 +71,7 @@ export function PaperPreview({ paper }: { paper: Paper }) {
         <h2 className="font-heading text-xl leading-snug font-semibold wrap-anywhere">{paper.title}</h2>
         {paper.authors.length > 0 && <p className="text-sm">{paper.authors.join(', ')}</p>}
         {facts.length > 0 && <p className="text-sm text-muted-foreground">{facts.join(' · ')}</p>}
+        <div className="my-1 flex flex-wrap items-center gap-1"><SourceBadges paper={paper} noPdf={false} /></div>
         <p className="text-xs text-muted-foreground">Added {addedDate(paper.created_at)}</p>
         {paper.doi && (
           <a

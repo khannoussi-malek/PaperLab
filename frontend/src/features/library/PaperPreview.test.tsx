@@ -54,3 +54,11 @@ test("a failed find for one paper does not show under the next paper previewed",
   view.rerender(<PaperPreview paper={b} />)
   expect(screen.queryByRole('alert')).toBeNull()
 })
+
+test('the preview says everything about where the paper comes from, since the row keeps only what is unusual', () => {
+  const { rerender } = render(<PaperPreview paper={paper({ source_type: 'journal_article', peer_reviewed: 'true', evidence_access: 'full_text' })} />)
+  for (const label of ['Journal article', 'Peer-reviewed', 'Full text']) expect(screen.getByText(label)).toBeInTheDocument()
+  rerender(<PaperPreview paper={paper({ has_pdf: false, evidence_access: 'abstract' })} />)
+  expect(screen.getAllByText('No PDF yet')).toHaveLength(1) // the page area already says it
+  expect(screen.getByText('Abstract only')).toBeInTheDocument()
+})

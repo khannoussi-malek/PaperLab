@@ -1,5 +1,5 @@
 import { BookOpenCheck, FileText, LoaderCircle } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Paper, ReadingIn } from '@/entities'
 import { useDeletePaper, useSetReading, useWorkspaceMembership } from '@/services/queries'
 import { glass } from '@/components/glass'
@@ -18,8 +18,8 @@ import { EmbeddingProgress } from './EmbeddingProgress'
 import { PaperContextMenu, PaperMenu } from './PaperMenu'
 import { NoMatches, PaperSearch } from './PaperSearch'
 import { PaperPreview } from './PaperPreview'
-import { SourceBadges } from '../reader/SourceBadges'
-import { byline, matchesPaper, pageCountLabel, quietStatus } from '@/entities/paperMeta'
+import { UnusualBadges } from '../reader/SourceBadges'
+import { byline, matchesPaper, quietStatus } from '@/entities/paperMeta'
 import { LibraryDeck } from './LibraryDeck'
 import { TriageDesk } from '../triage/TriageDesk'
 import type { PaperView } from './ViewSwitch'
@@ -52,7 +52,7 @@ function PaperRow({ paper, previewed, enterDelayMs, workspaceId, tags, activeTag
   // Decided once, at mount: a row that stays on screen while the query changes must not replay it. Cleared once played,
   // so a tab panel shown again (display: none restarts animations) doesn't replay it either.
   const [enterDelay, setEnterDelay] = useState(enterDelayMs)
-  const meta = [byline(paper), pageCountLabel(paper.page_count)].filter(Boolean).join(' · ')
+  const meta = byline(paper)
   const onMembership = (id: string, member: boolean) => onMembershipChange(paper, id, member)
   const onReading = (changes: ReadingIn) => onReadingChange(paper, changes)
   return (
@@ -91,8 +91,9 @@ function PaperRow({ paper, previewed, enterDelayMs, workspaceId, tags, activeTag
             {paper.title}
           </a>
           {meta && <p className="mt-0.5 truncate text-sm text-muted-foreground">{meta}</p>}
-          <div className="mt-1 flex flex-wrap items-center gap-1">
-            <SourceBadges paper={paper} />
+          {/* empty: a normal paper has nothing to label */}
+          <div className="mt-1 flex flex-wrap items-center gap-1 empty:hidden">
+            <UnusualBadges paper={paper} />
             {tags?.map((name) => (
               <button
                 key={name}
@@ -152,6 +153,8 @@ type Props = {
   view?: PaperView
   /** What the triage desk needs; only read when `view` is `triage`. */
   triage?: TriageOptions
+  /** The page's own controls (List / Deck, Sort papers), at the end of the search row. */
+  controls?: ReactNode
 }
 
 export type TriageOptions = {
@@ -169,7 +172,7 @@ export type TriageOptions = {
  * A search bar over paper rows, beside a preview of the hovered or focused one. The library and each workspace's Papers
  * tab use it.
  */
-export function PaperList({ papers, workspaceId, tagsByPaper, onTagClick, activeTags, emptyMessage, selection, onVisibleChange, view = 'list', triage = { scope: 'library', sourceLabel: 'your library' } }: Props) {
+export function PaperList({ papers, workspaceId, tagsByPaper, onTagClick, activeTags, emptyMessage, selection, onVisibleChange, view = 'list', triage = { scope: 'library', sourceLabel: 'your library' }, controls }: Props) {
   const remove = useDeletePaper()
   const membership = useWorkspaceMembership()
   const reading = useSetReading()
@@ -232,8 +235,8 @@ export function PaperList({ papers, workspaceId, tagsByPaper, onTagClick, active
       )}
       <div className={cn('grid items-start gap-4', view === 'list' && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex gap-2">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-44 flex-1">
               <PaperSearch
                 query={query}
                 shown={shown.length}
@@ -261,6 +264,7 @@ export function PaperList({ papers, workspaceId, tagsByPaper, onTagClick, active
                 </SelectContent>
               </Select>
             </div>
+            {controls}
           </div>
           {shown.length === 0 && emptyMessage && papers.length === 0 ? (
             <p className="text-muted-foreground">{emptyMessage}</p>

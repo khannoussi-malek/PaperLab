@@ -21,7 +21,10 @@ vi.mock('@/features/discovery/FindPapersButton', () => ({ FindPapersButton: () =
 type Selection = { selected: ReadonlySet<string>; onToggle: (id: string) => void }
 // The real list pulls in pdfjs, which needs a worker: a checkbox per paper stands in for its rows.
 vi.mock('@/features/library/PaperList', () => ({
-  PaperList: ({ papers, selection, view }: { papers: { id: string; title: string }[]; selection?: Selection; view?: string }) => (
+  PaperList: ({ papers, selection, view, controls }: {
+    papers: { id: string; title: string }[]; selection?: Selection; view?: string; controls?: React.ReactNode
+  }) => (<>
+    {controls}
     <ul data-view={view}>
       {papers.map((p) => (
         <li key={p.id}>
@@ -30,7 +33,7 @@ vi.mock('@/features/library/PaperList', () => ({
         </li>
       ))}
     </ul>
-  ),
+  </>),
 }))
 vi.mock('@/features/graph/viewModel', () => ({ hasWebGL: () => false }))
 vi.stubGlobal('matchMedia', () => ({ matches: false }))

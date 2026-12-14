@@ -81,7 +81,6 @@ export function LibraryPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <ViewSwitch view={view} onChange={setView} papers={list} />
             {view === 'list' && selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span role="status" className="text-sm">{selectedIds.length} selected</span>
@@ -89,7 +88,14 @@ export function LibraryPage() {
                 <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
               </div>
             )}
-            <PaperList papers={list} selection={view === 'list' ? { selected: new Set(selectedIds), onToggle: toggle } : undefined} onVisibleChange={setVisible} view={view} triage={{ scope: 'library', sourceLabel: 'your library', onExit: exitTriage, onShowKept: () => setView('list') }} />
+            <PaperList
+              papers={list}
+              controls={<ViewSwitch view={view} onChange={setView} papers={list} />}
+              selection={view === 'list' ? { selected: new Set(selectedIds), onToggle: toggle } : undefined}
+              onVisibleChange={setVisible}
+              view={view}
+              triage={{ scope: 'library', sourceLabel: 'your library', onExit: exitTriage, onShowKept: () => setView('list') }}
+            />
           </div>
         )}
 
