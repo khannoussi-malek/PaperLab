@@ -634,9 +634,11 @@ test('the count says how many results there are and that they come from every se
 })
 
 test('with more pages to load the count has a plus, so it never reads as the total', async () => {
-  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [baseHit], next_cursor: 'c2' })
+  vi.spyOn(api, 'listSearchHits')
+    .mockResolvedValueOnce({ items: [baseHit], next_cursor: 'c2' })
+    .mockReturnValue(new Promise(() => {})) // the next page never comes
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  expect(await screen.findByText(/^\d+\+ results? from all searches$/)).toBeInTheDocument()
+  expect(await screen.findByText('1+ results from all searches')).toBeInTheDocument()
 })
 
 test('in AI score order it says how many results the AI has not rated', async () => {

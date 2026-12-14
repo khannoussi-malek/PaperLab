@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { Hit, HitReviewUpdate } from '@/entities'
-import { EXCLUDE_REASONS, canAccept, reasonLabel, suggestionDetail } from '@/features/search/hitReview'
+import { EXCLUDE_REASONS, canAccept, reasonLabel, sourceLabel, suggestionDetail } from '@/features/search/hitReview'
 
 const menuSurface = cn(glass, 'w-56 bg-glass-strong ring-glass-border')
 
@@ -91,6 +91,9 @@ function MenuItems({ parts: M, hit, onReview, onSnowball, onAccept, acceptPendin
         <Waves aria-hidden />
         Find citing & cited papers
       </M.Item>
+      {hit.sources.length > 0 && (
+        <M.Label className="text-xs font-normal text-muted-foreground lg:hidden">Found via {hit.sources.map(sourceLabel).join(', ')}</M.Label>
+      )}
     </>
   )
 }

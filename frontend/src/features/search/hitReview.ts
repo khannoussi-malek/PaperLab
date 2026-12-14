@@ -72,7 +72,8 @@ export const failedRating = (hit: Hit) => (hit.suggestion_flags ?? []).includes(
 /** A result row's one status: the reader's decision, else what the AI suggests, else "Unreviewed". "check" stands for
  * any warning on the suggestion (low confidence, a quote that isn't there); the side panel and the row menu say which. */
 export function rowStatus(hit: Hit): string {
-  if (hit.stage1_status || !hit.suggestion || failedRating(hit)) return statusLabel(hit.stage1_status)
+  if (hit.stage1_status || !hit.suggestion) return statusLabel(hit.stage1_status)
+  if (failedRating(hit)) return 'AI: no rating'
   const score = hit.suggestion_relevance == null ? '' : ` ${hit.suggestion_relevance}/5`
   const warned = hit.suggestion_confidence === 'low' || (hit.suggestion_flags ?? []).length > 0
   return `AI: ${SUGGESTION_WORDS[hit.suggestion] ?? hit.suggestion}${score}${warned ? ' · check' : ''}`

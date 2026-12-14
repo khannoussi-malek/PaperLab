@@ -134,7 +134,7 @@ function countText({ filter, visibleCount, totalCount, more, wholePool }: {
   more: boolean
   wholePool: boolean
 }) {
-  const total = `${totalCount.toLocaleString('en')}${more ? '+' : ''} ${totalCount === 1 ? 'result' : 'results'}`
+  const total = `${totalCount.toLocaleString('en')}${more ? '+' : ''} ${totalCount === 1 && !more ? 'result' : 'results'}`
   if (filter) return `${visibleCount.toLocaleString('en')} of ${total}`
   return wholePool ? `${total} from all searches` : total
 }

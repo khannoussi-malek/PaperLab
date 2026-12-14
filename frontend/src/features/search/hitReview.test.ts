@@ -40,7 +40,7 @@ describe('rowStatus', () => {
     ['the AI is unsure', { suggestion: 'unsure', suggestion_relevance: 3 }, 'AI: unsure 3/5'],
     ['a low confidence says check', { suggestion: 'include', suggestion_relevance: 5, suggestion_confidence: 'low' }, 'AI: include 5/5 · check'],
     ['a quote that is not there says check', { suggestion: 'include', suggestion_flags: ['quote_dropped'] }, 'AI: include · check'],
-    ['a failed rating is no suggestion', { suggestion: 'unsure', suggestion_flags: ['model_error'] }, 'Unreviewed'],
+    ['a failed rating says so, not that nothing was tried', { suggestion: 'unsure', suggestion_flags: ['model_error'] }, 'AI: no rating'],
   ])('%s', (_name, over, text) => {
     expect(rowStatus(hit(over))).toBe(text)
   })
