@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import type { Paper, Section } from '@/entities'
 import { Switch } from '@/components/ui/switch'
 import { useGuidedReading } from '@/lib/guidedGate'
+import { readingSections } from '@/lib/readingSections'
 import { useQuiz, useSaveQuizNote, useSectionReads, useSetSectionRead } from '@/services/queries/quiz'
 import { LoadError } from '@/components/ErrorAlert'
 import { MoreFold } from '@/components/MoreFold'
-import { quizEmptyText, quizSections } from './quiz'
+import { quizEmptyText } from './quiz'
 import { QuizPlanBox } from './QuizPlanBox'
 import { QuizSection } from './QuizSection'
 
@@ -50,7 +51,7 @@ export function QuizPanel({ paperId, hasPdf, paper, reader, onJumpToChunk, onAsk
       {!empty && quiz.error && <LoadError message={quiz.error.message} onRetry={() => void quiz.refetch()} />}
       {!empty && !quiz.error && (
         <ul aria-label="Quiz sections" className="flex flex-col gap-1">
-          {quizSections(reader.sections).map((section) => (
+          {readingSections(reader.sections).map((section) => (
             <QuizSection
               key={section.first_chunk_id}
               paperId={paperId}

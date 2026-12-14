@@ -91,6 +91,8 @@ The app chrome is frosted glass over a faint blue/violet glow on the page backgr
 - **Never glass:** the PDF page, highlights, the citation flash, and the AI provenance surface
   (`bg-provenance-llm-surface` wins, including under chat answers).
 - OS "Reduce transparency" swaps both glass tokens for `card`, so every surface turns solid.
+- Native controls and scrollbars follow the app's theme, not the OS's: `html:root` sets `color-scheme` in `index.css`,
+  with enough weight to beat PDF.js's stylesheet, which sets its own.
 - Measured contrast on glass (screenshots, both themes): body text 10.8–17.7:1, muted text 5.8–7.5:1.
 - **Liquid glass (added 2026-11-07, owner: "as close as possible to Apple glass, as realistic as possible"):** the
   look of Apple's Liquid Glass, kept quiet where people read.
@@ -126,6 +128,10 @@ The app chrome is frosted glass over a faint blue/violet glow on the page backgr
     - The lens (`lens.ts`) pulls the page in from the edge, red, green and blue by different amounts. It is built
       from the surface's real outline, because a map stretched to another shape bends the wrong places. It never
       bends outwards, which samples past the surface where the backdrop is empty.
+    - The lens starts from a solid `--card` base. On a glass panel the backdrop is empty, and blending the three colours
+      over nothing turned white buttons grey, so they looked disabled.
+    - In the dark theme `--lg-tone` caps how bright the backdrop gets (white comes down to a quarter), so menus keep
+      4.5:1 over a white PDF page. `e2e/glass-contrast.spec.ts` measures both from screenshots.
     - **Areas:**
       - floating: Radix menus, popovers, selects and dialogs by `data-slot`, plus `.citation-card` and
         the reader's floating cards;

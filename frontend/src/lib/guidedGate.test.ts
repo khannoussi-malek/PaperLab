@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { Role } from '@/entities'
 import { GUIDED_KEY, briefGate, evidenceGate, loadGuided, useGuidedReading } from './guidedGate'
 
-const sec = (first: string, chunks: string[], role = 'method') => ({ first_chunk_id: first, chunk_ids: chunks, role })
+const sec = (first: string, chunks: string[], role: Role = 'method', title = 'Method') => ({ first_chunk_id: first, chunk_ids: chunks, role, title, page: 1 })
 const sections = [sec('a', ['a1', 'a2']), sec('b', ['b1']), sec('z', ['z1'], 'back')]
 
 beforeEach(() => localStorage.clear())
@@ -43,6 +44,17 @@ describe('evidenceGate', () => {
   })
   it('opens once the summary note has a check, however many sections are unticked', () => {
     expect(evidenceGate(true, sections, new Set(), true)).toEqual({ folded: false })
+  })
+})
+
+describe('title and author lines before the abstract, which no list shows, so they can never be ticked', () => {
+  const paper = [sec('t', ['t1'], 'other', 'Austin Xu'), sec('a', ['a1'], 'abstract', 'ABSTRACT'), sec('b', ['b1'])]
+  it('never hold the Evidence card', () => {
+    expect(evidenceGate(true, paper, new Set(), false)).toEqual({ folded: true, left: 2 })
+    expect(evidenceGate(true, paper, new Set(['a', 'b']), false)).toEqual({ folded: false })
+  })
+  it('never hold a brief', () => {
+    expect(briefGate(true, ['t1', 'a1'], paper, new Set(['a']))).toEqual({ folded: false })
   })
 })
 

@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useCallback } from 'react'
+import { readingSections, type Placed } from './readingSections'
 
 /** Guided reading (spec §8): the Lens brief and the Evidence card wait until the paper's sections are ticked. */
 export const GUIDED_KEY = 'paperlab.guidedReading'
@@ -24,23 +25,23 @@ function saveGuided(storage: Store | undefined, on: boolean): void {
 
 export type Gate = { folded: false } | { folded: true; left: number }
 
-type Section = { first_chunk_id: string; chunk_ids: string[]; role: string }
+type Section = Placed & { first_chunk_id: string; chunk_ids: string[] }
 
 const OPEN: Gate = { folded: false }
 const folded = (left: number): Gate => (left > 0 ? { folded: true, left } : OPEN)
 
-/** The brief folds while a section the lens covers is unticked. Back matter can't be ticked, so it never counts. */
+/** The brief folds while a section the lens covers is unticked. Only sections that can be ticked count. */
 export function briefGate(on: boolean, lensChunkIds: string[], sections: Section[], read: Set<string>): Gate {
   if (!on) return OPEN
   const inLens = new Set(lensChunkIds)
-  const left = sections.filter((s) => s.role !== 'back' && s.chunk_ids.some((id) => inLens.has(id)) && !read.has(s.first_chunk_id)).length
+  const left = readingSections(sections).filter((s) => s.chunk_ids.some((id) => inLens.has(id)) && !read.has(s.first_chunk_id)).length
   return folded(left)
 }
 
-/** The Evidence card folds until every non-back section is ticked, or the paper's summary note has a check. */
+/** The Evidence card folds until every section to read is ticked, or the paper's summary note has a check. */
 export function evidenceGate(on: boolean, sections: Section[], read: Set<string>, summaryChecked: boolean): Gate {
   if (!on || summaryChecked) return OPEN
-  const left = sections.filter((s) => s.role !== 'back' && !read.has(s.first_chunk_id)).length
+  const left = readingSections(sections).filter((s) => !read.has(s.first_chunk_id)).length
   return folded(left)
 }
 

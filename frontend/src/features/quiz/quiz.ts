@@ -1,13 +1,11 @@
 import type { Paper, QuizRound, Section } from '@/entities'
-
-/** Back matter is never quizzed; everything else keeps its reading order. */
-export const quizSections = <T extends Pick<Section, 'role'>>(sections: T[]): T[] => sections.filter((section) => section.role !== 'back')
+import { readingSections, type Placed } from '@/lib/readingSections'
 
 /** Why the Quiz tab has nothing to show yet, or null when it can run. */
-export function quizEmptyText(paper: Pick<Paper, 'status'> | undefined, hasPdf: boolean, sections: Pick<Section, 'role'>[]): string | null {
+export function quizEmptyText(paper: Pick<Paper, 'status'> | undefined, hasPdf: boolean, sections: Placed[]): string | null {
   if (!hasPdf) return "Quiz needs the paper's full text."
   if (paper?.status === 'embedding') return 'Still processing this paper. Its sections appear here when it is ready.'
-  if (quizSections(sections).length === 0) return 'No sections found in this paper.'
+  if (readingSections(sections).length === 0) return 'No sections found in this paper.'
   return null
 }
 
