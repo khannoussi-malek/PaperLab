@@ -323,14 +323,16 @@ test.describe('the graph views', () => {
     const read = async (name: string) => Number(await view!.getAttribute(name))
     const distance = () => read('data-camera-distance')
     const azimuth = () => read('data-camera-azimuth')
-    // The first fit glides for 400 ms: wait until two reads 200 ms apart agree.
-    await expect
-      .poll(async () => {
-        const before = await distance()
-        await page.waitForTimeout(200)
-        return before > 0 && before === (await distance())
-      })
-      .toBe(true)
+    // The first fit and each zoom step glide for 400 ms: wait until two reads 200 ms apart agree.
+    const settled = () =>
+      expect
+        .poll(async () => {
+          const before = await distance()
+          await page.waitForTimeout(200)
+          return before > 0 && before === (await distance())
+        })
+        .toBe(true)
+    await settled()
     const fitted = await distance()
     await expect(view!).toHaveAttribute('data-auto-rotate', 'false')
     await expect(page.getByText('Drag to rotate · Right-drag to move · Scroll to zoom · Click a paper to select it')).toBeVisible()
@@ -343,6 +345,7 @@ test.describe('the graph views', () => {
     await expect.poll(distance).toBeGreaterThan(fitted * 0.75) // one step, not a runaway
 
     // Keys work while the 3D group has focus: a left arrow turns the view a sixteenth of a turn at the same distance.
+    await settled()
     const near = await distance()
     const startAngle = await azimuth()
     await view!.focus()

@@ -1,4 +1,4 @@
-import { EllipsisVertical, PackageOpen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, EllipsisVertical, PackageOpen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Workspace } from '@/entities'
 import { useWorkspaceMutations, useWorkspaces } from '@/services/queries'
@@ -16,6 +16,7 @@ import { workspaceHref } from '@/router/route'
 import { cn } from '@/lib/utils'
 import { READ_ONLY_TEXT } from '@/lib/errorWords'
 import { ImportPackageButton, PackageExportDialog } from './PackageDialogs'
+import { readOpened, recentWorkspaces, recordOpened } from './recentWorkspaces'
 
 const MAX_NAME = 80 // the API's limit
 
@@ -81,7 +82,8 @@ function NameForm({ initial = '', error, pending, onSubmit, onCancel, onEdit }: 
   )
 }
 
-/** The workspaces section of the navigation rail: every workspace, alphabetically, with its own row menu. */
+/** The workspaces section of the navigation rail: the recent ones by name, or all of them when asked, each with its own
+ * row menu. */
 export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
   const workspaces = useWorkspaces()
   const { create, rename, remove } = useWorkspaceMutations()
@@ -89,7 +91,31 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [exporting, setExporting] = useState<Workspace | null>(null)
   // The API already orders workspaces by name (Postgres collation); no client re-sort.
-  const sorted = workspaces.data ?? []
+  const all = workspaces.data ?? []
+  const [opened, setOpened] = useState(readOpened)
+  const [expanded, setExpanded] = useState(false)
+  const recent = recentWorkspaces(all, opened, activeId)
+  const folds = recent.length < all.length
+  const shown = expanded ? all : recent
+
+  // Going to a workspace makes it a recent one...
+  useEffect(() => {
+    if (activeId) setOpened(recordOpened(activeId))
+  }, [activeId])
+
+  // ...and folds the full list it was picked from. While rendering, not in an effect: the rail measures where its
+  // highlight glides to as soon as this is on the page.
+  const [drawnFor, setDrawnFor] = useState(activeId)
+  if (activeId !== drawnFor) {
+    setDrawnFor(activeId)
+    if (activeId && expanded) fold()
+  }
+
+  /** A rename in a row that folds away is over too, or its field would be back the next time the list opens. */
+  function fold() {
+    setExpanded(false)
+    setRenamingId(null)
+  }
 
   const newWorkspaceButtonRef = useRef<HTMLButtonElement>(null)
   const triggerRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -171,7 +197,7 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
         </p>
       )}
       <ul className="flex flex-col gap-0.5">
-        {sorted.map((workspace) => (
+        {shown.map((workspace) => (
           <li key={workspace.id} className="group flex items-center gap-1">
             {renamingId === workspace.id ? (
               <NameForm
@@ -189,6 +215,8 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
                   title={workspace.name}
                   aria-current={workspace.id === activeId ? 'page' : undefined}
                   className={railItem(workspace.id === activeId, true)}
+                  // No page change will fold the list when this is the page already open.
+                  onClick={expanded && workspace.id === activeId ? fold : undefined}
                 >
                   <span className="truncate">{workspace.name}</span>
                 </a>
@@ -240,6 +268,18 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
           </li>
         ))}
       </ul>
+      {folds && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={expanded}
+          className="justify-start text-muted-foreground"
+          onClick={() => (expanded ? fold() : setExpanded(true))}
+        >
+          <ChevronDown aria-hidden className={cn('transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-180')} />
+          {expanded ? 'Show fewer' : `All ${all.length} workspaces`}
+        </Button>
+      )}
 
       {creating ? (
         <NameForm
@@ -261,7 +301,10 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
           New workspace
         </Button>
       )}
-      <ImportPackageButton />
+      {/* Rare, so it waits with the full list. Hidden, not unmounted: an import under way still says how it ended. */}
+      <div hidden={folds && !expanded} className="flex flex-col">
+        <ImportPackageButton />
+      </div>
       {exporting && <PackageExportDialog workspace={exporting} onClose={() => setExporting(null)} />}
     </nav>
   )
