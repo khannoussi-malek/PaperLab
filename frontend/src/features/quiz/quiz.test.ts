@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { QuizRound } from '@/entities'
+import type { QuizRound, Role } from '@/entities'
 import { cutLabel, canSaveNote, ownQuestionPrefill, quizEmptyText, quizSections, roundState, sectionTitle, stepLabel } from './quiz'
+
+const section = (role: Role, title: string | null, page = 1) => ({ role, title, page })
 
 const round = (over: Partial<QuizRound> = {}): QuizRound => ({
   id: 'r1',
@@ -19,27 +21,41 @@ const check = { lines: [], dropped: 0, model: 'm', created_at: '2026-12-07T10:00
 describe('quizEmptyText', () => {
   const ready = { status: 'ready' } as const
   it('needs the full text first', () => {
-    expect(quizEmptyText(ready, false, [{ role: 'intro' }])).toBe("Quiz needs the paper's full text.")
+    expect(quizEmptyText(ready, false, [section('intro', 'A')])).toBe("Quiz needs the paper's full text.")
   })
   it('waits while the paper is still processing', () => {
-    expect(quizEmptyText({ status: 'embedding' } as never, true, [{ role: 'intro' }])).toMatch(/Still processing/)
+    expect(quizEmptyText({ status: 'embedding' } as never, true, [section('intro', 'A')])).toMatch(/Still processing/)
   })
   it('says when there are no sections, counting only the non-back ones', () => {
     expect(quizEmptyText(ready, true, [])).toBe('No sections found in this paper.')
-    expect(quizEmptyText(ready, true, [{ role: 'back' }])).toBe('No sections found in this paper.')
+    expect(quizEmptyText(ready, true, [section('back', 'A')])).toBe('No sections found in this paper.')
   })
   it('is null when the quiz can run', () => {
-    expect(quizEmptyText(ready, true, [{ role: 'intro' }])).toBeNull()
+    expect(quizEmptyText(ready, true, [section('intro', 'A')])).toBeNull()
   })
   it('treats a missing paper as ready', () => {
-    expect(quizEmptyText(undefined, true, [{ role: 'intro' }])).toBeNull()
+    expect(quizEmptyText(undefined, true, [section('intro', 'A')])).toBeNull()
   })
 })
 
 describe('quizSections, sectionTitle, stepLabel', () => {
   it('drops back matter and keeps reading order', () => {
-    const kept = quizSections([{ role: 'intro', title: 'A' }, { role: 'back', title: 'B' }, { role: 'method', title: 'C' }])
+    const kept = quizSections([section('intro', 'A'), section('back', 'B'), section('method', 'C')])
     expect(kept.map((s) => s.title)).toEqual(['A', 'C'])
+  })
+  const titles = (sections: ReturnType<typeof section>[]) => quizSections(sections).map((s) => s.title)
+  it('leaves out the title and author lines before the abstract', () => {
+    expect(titles([section('other', null), section('other', 'Austin Xu'), section('other', 'Will Monroe'), section('abstract', 'ABSTRACT'), section('other', 'KEYWORDS'), section('intro', '1 Introduction')])).toEqual(['ABSTRACT', 'KEYWORDS', '1 Introduction'])
+  })
+  it('keeps the untitled opening when no heading says abstract: its text is in there', () => {
+    expect(titles([section('other', null), section('other', 'Austin Xu'), section('intro', '1 Introduction')])).toEqual([null, '1 Introduction'])
+  })
+  it('keeps real sections that come before: numbered, past page 2, or with a role of their own', () => {
+    const all = [section('other', '1 Overview'), section('other', 'Motive', 6), section('method', 'Approach'), section('intro', '2 Motivation', 7)]
+    expect(titles(all)).toEqual(['1 Overview', 'Motive', 'Approach', '2 Motivation'])
+  })
+  it('keeps everything in a paper with neither an abstract nor an introduction', () => {
+    expect(titles([section('other', 'Austin Xu'), section('other', 'Story')])).toEqual(['Austin Xu', 'Story'])
   })
   it('names the untitled first section', () => {
     expect(sectionTitle({ title: null })).toBe('Before the first heading')
