@@ -2,13 +2,7 @@ import { useState } from 'react'
 import type { Hit } from '@/entities'
 import { Badge } from '@/components/ui/badge'
 import { Term } from '@/components/Term'
-import { reasonLabel } from '@/features/search/hitReview'
-
-const FLAG_WORDS: Record<string, string> = {
-  no_abstract: 'no abstract',
-  quote_dropped: "a quote didn't match",
-  model_error: 'model error',
-}
+import { flagWords, reasonLabel } from '@/features/search/hitReview'
 
 /** The model's suggestion for one hit: a muted outline badge, the same visual language as the "Found by" source
  * badges — informational, never a button or a colour-coded verdict. The reader decides. Beside it, in words: the
@@ -23,7 +17,7 @@ export function SuggestionChip({ hit }: { hit: Hit }) {
         : 'Suggests: include'
   const flags = hit.suggestion_flags ?? []
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       <Badge variant="outline" title={hit.suggestion_note ?? undefined} className="shrink-0 font-normal text-muted-foreground">
         {text}
       </Badge>
@@ -42,7 +36,7 @@ export function SuggestionChip({ hit }: { hit: Hit }) {
           {flags.map((flag, i) => (
             <span key={flag}>
               {i > 0 && ' · '}
-              {flag === 'quote_dropped' ? <Term term="quoteMismatch">{FLAG_WORDS[flag]}</Term> : (FLAG_WORDS[flag] ?? flag)}
+              {flag === 'quote_dropped' ? <Term term="quoteMismatch">{flagWords(flag)}</Term> : flagWords(flag)}
             </span>
           ))}
         </span>

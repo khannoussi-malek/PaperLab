@@ -1,13 +1,16 @@
+import { TriangleAlert } from 'lucide-react'
 import { SOURCE_NAMES } from '@/entities/candidateMeta'
 import type { SearchRun } from '@/entities'
 import { plural } from '@/entities/chartMeta'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { settingsHref } from '@/router/route'
+import { Term } from '@/components/Term'
+import { pausedText } from '@/features/search/continueText'
+import { totalRawFound } from '@/services/queries'
+import { settingsSectionHref } from '@/router/route'
 
 /** The server ends a missing-key notice with where to fix it; a link does that job here. */
 const SETTINGS_PATH = /: Settings → Paper sources\.$/
-const SOURCES_SETTINGS = `${settingsHref}/sources`
+const SOURCES_SETTINGS = settingsSectionHref('sources')
 
 const STATE_WORDS: Record<string, string> = {
   complete: 'finished',
@@ -23,45 +26,74 @@ const STUCK = new Set(['cooling_down', 'gave_up'])
 
 const sourceName = (id: string) => (Object.hasOwn(SOURCE_NAMES, id) ? SOURCE_NAMES[id as keyof typeof SOURCE_NAMES] : id)
 
-/** What each source did on a run: a run's status only says the job ended, not that the search reached its sources. */
-export function SourceResults({ run }: { run: SearchRun }) {
-  const results = run.source_results ?? []
+const stateWords = (state: string) => STATE_WORDS[state] ?? state
+const day = (iso: string) => new Date(iso).toLocaleDateString('en', { dateStyle: 'medium' })
+const inSettings = (warning: { message: string }) => warning.message.includes('Settings')
+const warningText = (message: string) => message.replace(SETTINGS_PATH, '.')
+
+/** "Stopped early after 29 min, 4 sources not finished"; null when the run used its time normally. */
+function cutShortText(run: SearchRun): string | null {
+  if (run.stats_json?.cut_short !== true || !run.stopped_at) return null
+  const minutes = Math.round((Date.parse(run.stopped_at) - Date.parse(run.started_at)) / 60000)
+  const unfinished = (run.stats_json.unfinished_sources as string[] | undefined) ?? []
+  return `Stopped early after ${minutes} min, ${plural(unfinished.length, 'source')} not finished`
+}
+
+/** What went wrong on a run, one line each, or nothing. A run's status only says the job ended, so a source that
+ * failed is always named here; the reasons are in the details. */
+export function SourceTrouble({ run }: { run: SearchRun }) {
+  const stuck = (run.source_results ?? []).filter((r) => STUCK.has(r.state))
+  const stuckIds = new Set<string>(stuck.map((r) => r.source))
   const warnings = run.warnings ?? []
-  if (results.length === 0 && warnings.length === 0) return null
-  const stuck = results.filter((r) => STUCK.has(r.state))
+  const partial = run.outcome === 'partial'
+  const what = [cutShortText(run), ...stuck.map((r) => `${sourceName(r.source)} ${stateWords(r.state)}`)].filter(Boolean).join(' · ')
+  // A pass that only paused has nothing wrong with it: the run line says Paused and offers Continue.
+  const line = what || (partial && !pausedText(run) ? 'Not every source finished' : '')
   return (
-    <section aria-label="What each source did" className="grid gap-1 border-b px-3 py-1.5 text-sm text-muted-foreground">
-      {warnings.map((warning) => (
-        <Alert key={warning.source} role="status" className="py-1.5">
-          <AlertDescription className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1">{warning.message.replace(SETTINGS_PATH, '.')}</span>
-            {warning.message.includes('Settings') && (
-              <Button asChild size="sm" variant="outline">
-                <a href={SOURCES_SETTINGS}>Open Paper sources</a>
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
-      ))}
-      {run.outcome === 'partial' && (
-        <p className="font-medium text-foreground">Partial search: not every source finished, so results may be missing.</p>
+    <>
+      {line && (
+        <Trouble text={`${line}.${partial ? ' Results may be missing.' : ''}`} fix={warnings.some((w) => stuckIds.has(w.source) && inSettings(w))} />
       )}
+      {warnings.filter((w) => !stuckIds.has(w.source)).map((w) => <Trouble key={w.source} text={warningText(w.message)} fix={inSettings(w)} />)}
+    </>
+  )
+}
+
+function Trouble({ text, fix }: { text: string; fix: boolean }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-sm">
+      <TriangleAlert aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 basis-48 sm:flex-none sm:basis-auto">{text}</p>
+      {fix && <Button asChild size="xs" variant="outline"><a href={SOURCES_SETTINGS}>Open Paper sources</a></Button>}
+    </div>
+  )
+}
+
+/** Everything else about a run, behind its Details button: when, how much before duplicates, and each source. */
+export function SourceDetails({ run }: { run: SearchRun }) {
+  const results = run.source_results ?? []
+  const found = totalRawFound(run)
+  return (
+    <section aria-label="Search details" className="grid gap-1 border-b px-3 py-2 text-sm text-muted-foreground">
+      <p>{[`Run on ${day(run.started_at)}`, pausedText(run)].filter(Boolean).join(' · ')}</p>
+      {/* Bigger than the new results: one paper found by three sources counts three times. */}
+      {found !== undefined && (
+        <p>
+          {found.toLocaleString('en')} found before duplicates merged into <Term term="results">results</Term>.{' '}
+          <Term term="identified">How this differs from PRISMA</Term>
+        </p>
+      )}
+      {(run.warnings ?? []).map((w) => <p key={w.source}>{warningText(w.message)}</p>)}
       {results.length > 0 && (
-        // Open by itself when a source didn't finish, and the line names it, so a failure is never folded away.
-        <details open={stuck.length > 0}>
-          <summary className="cursor-pointer">
-            {[`Each source · ${plural(results.length, 'source')}${run.outcome === 'complete' ? ', all finished' : ''}`, ...stuck.map((r) => `${sourceName(r.source)} ${STATE_WORDS[r.state] ?? r.state}`)].join(' · ')}
-          </summary>
-          <ul className="grid gap-0.5">
-            {results.map((result) => (
-              <li key={result.source}>
-                <span className="text-foreground">{sourceName(result.source)}</span>: {STATE_WORDS[result.state] ?? result.state} ·{' '}
-                {plural(result.raw_count ?? 0, 'result')}, {result.new_hits ?? 0} new
-                {result.reason ? ` · ${result.reason}` : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <ul className="grid gap-0.5">
+          {results.map((result) => (
+            <li key={result.source}>
+              <span className="text-foreground">{sourceName(result.source)}</span>: {stateWords(result.state)} ·{' '}
+              {plural(result.raw_count ?? 0, 'result')}, {result.new_hits ?? 0} new
+              {result.reason ? ` · ${result.reason}` : ''}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

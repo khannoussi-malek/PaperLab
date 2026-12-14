@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { HitReviewUpdate, SearchRun, SavedSearchInbox } from '@/entities'
-import { totalRawFound, useAcceptSuggestions, useBulkPatchSearchHits, useClearSearchHits, useImportAllHits, useImportSearchHits, useNewHitsAvailable, usePatchSearchHit, useRankedHits, useRefreshHits, useSearchHits, useSnowball, useSpotCheck, useUploadHitPdf } from '@/services/queries'
+import { useAcceptSuggestions, useBulkPatchSearchHits, useClearSearchHits, useImportAllHits, useImportSearchHits, useNewHitsAvailable, usePatchSearchHit, useRankedHits, useRefreshHits, useSearchHits, useSnowball, useSpotCheck, useUploadHitPdf } from '@/services/queries'
 import { PanelResizeHandle } from '@/components/PanelResizeHandle'
 import { loadPanelWidth, panelTrack, savePanelWidth } from '@/components/panelWidth'
 import { Button } from '@/components/ui/button'
 import { browserStorage } from '@/components/highlightColors'
 import { cn } from '@/lib/utils'
-import { matchesFilter } from '@/features/search/hitReview'
+import { canAccept, matchesFilter } from '@/features/search/hitReview'
 import { loadHitSort, saveHitSort, type HitSort } from '@/features/search/hitSort'
 import { HitPreview } from '@/features/search/HitPreview'
-import { RankSortBar } from '@/features/search/RankSortBar'
+import { RankNotes, SortSelect } from '@/features/search/RankSortBar'
 import { LoadError } from '@/components/ErrorAlert'
 import { EmptyState, TabSkeleton } from '@/features/workspaces/TabStates'
 import { HitBulkBar } from '@/features/search/HitBulkBar'
@@ -35,10 +35,8 @@ import { HIT_PREVIEW, PANE_PADDING_PX, sortVisibleRows } from '@/features/search
  * worth paying for everything currently in view at once. "Clear old results" is the other direction — every
  * search a workspace has ever run lands in this same shared pool, with no built-in way to remove anything, so
  * this wipes every not-yet-imported hit back to empty (confirmed first — it's destructive) when the accumulated
- * history no longer matters; already-imported papers are untouched. `run` is read for two things: whether the worker has
- * found more since the pool was last loaded (the run's own live status is shown elsewhere, SearchTab, unaffected
- * by any of this), and the live "N found before duplicates merged" count — the raw, pre-dedup total every source has turned up
- * (`totalRawFound`), distinct from "in pool," which is the de-duplicated count of what's actually been loaded. */
+ * history no longer matters; already-imported papers are untouched. `run` is read for one thing: whether the worker has
+ * found more since the pool was last loaded (the run's own live status is shown elsewhere, SearchTab). */
 
 const DECISION_KEYS: Record<string, 'relevant' | 'maybe'> = { r: 'relevant', m: 'maybe' }
 export function HitTable({
@@ -46,12 +44,20 @@ export function HitTable({
   run,
   inbox,
   onLeaveInbox,
+  aiAction,
+  aiStatus,
+  unrated,
 }: {
   workspaceId: string
   run?: SearchRun
   /** A saved search's new finds (M7.6): the list narrows to them, in found order. */
   inbox?: SavedSearchInbox
   onLeaveInbox?: () => void
+  /** The Suggest button, for the toolbar, and the line it reports on. */
+  aiAction?: ReactNode
+  aiStatus?: ReactNode
+  /** Results the AI could not rate. */
+  unrated?: number
 }) {
   const [sort, setSort] = useState<HitSort>(() => loadHitSort(browserStorage(), workspaceId))
   const [minRelevance, setMinRelevance] = useState<number | null>(null)
@@ -95,7 +101,6 @@ export function HitTable({
   }
 
   const rows = check ? check.items : sort === 'ranked' ? (ranked.data?.items ?? []) : (data?.pages.flatMap((page) => page.items) ?? [])
-  const rawFound = totalRawFound(run)
   const filter = filterText.trim().toLowerCase()
   const filtered = filter !== '' || (sort !== 'ranked' && minRelevance != null)
   const filteredRows = filter ? rows.filter((hit) => matchesFilter(hit, filter)) : rows
@@ -144,6 +149,8 @@ export function HitTable({
   // Seeds a snowball hop straight from this hit — no import required first (see HitMenu's onSnowball docstring).
   const onSnowball = (hitId: string) => snowball.mutate({ seed_hit_ids: [hitId], backward: true, forward: true })
 
+  const onAccept = (hitId: string) => acceptSuggestions.mutate([hitId])
+
   const statusMessage = hitStatusMessage({ acceptSuggestions, bulkPatch, importHits, importAllHits, clearHits, reviewHit, uploadHitPdf, snowball, startSpotCheck: spotCheck.starting })
 
   const listLoading = sort === 'ranked' ? ranked.isPending : isPending
@@ -185,7 +192,10 @@ export function HitTable({
         filterText={filterText}
         onFilterTextChange={setFilterText}
         onFilterKeyDown={onListKeyDown}
-        rawFound={rawFound}
+        more={sort !== 'ranked' && hasNextPage}
+        wholePool={!inbox && !check}
+        sortControl={<SortSelect sort={sort} onSortChange={changeSort} minRelevance={minRelevance} onMinRelevanceChange={setMinRelevance} />}
+        aiAction={aiAction}
         listLoading={listLoading}
         importLabel={importLabel}
         importDisabled={importDisabled}
@@ -195,6 +205,7 @@ export function HitTable({
         clearPending={clearHits.isPending}
         onClearOld={() => clearHits.mutate()}
       />
+      {aiStatus}
       {checkedIds.size > 0 && (
         <HitBulkBar
           count={checkedIds.size}
@@ -216,12 +227,10 @@ export function HitTable({
           <Button type="button" size="sm" variant="ghost" onClick={onLeaveInbox}>Show all results</Button>
         </div>
       )}
-      <RankSortBar
+      <RankNotes
         sort={sort}
-        onSortChange={changeSort}
         ranked={ranked.data}
-        minRelevance={minRelevance}
-        onMinRelevanceChange={setMinRelevance}
+        unrated={unrated}
         spotCheck={inbox ? undefined : { check, pending: spotCheck.starting.isPending, onStart: startSpotCheck, onLeave: leaveSpotCheck }}
       />
       {/* One status line, not one paragraph per mutation: with up to 9 independent isError/isSuccess flags on
@@ -254,13 +263,19 @@ export function HitTable({
           aria-label="Result list"
           tabIndex={0}
           onKeyDown={(event) => {
-            // R and M decide the previewed result from the keyboard; N opens the reason picker for Not relevant.
+            // R and M decide the previewed result from the keyboard, A accepts the AI's suggestion for it, and N opens
+            // the reason picker for Not relevant.
             // Keys from a row's portaled menu bubble here through React; they belong to the menu.
             if (!event.currentTarget.contains(event.target as Node)) return
             const plain = !(event.metaKey || event.ctrlKey || event.altKey)
             if (plain && previewed && event.key.toLowerCase() === 'n') {
               event.preventDefault() // Not relevant needs a reason: N goes to the picker, Enter there decides
               document.getElementById('hit-preview-reason')?.focus()
+              return
+            }
+            if (plain && previewed && event.key.toLowerCase() === 'a') {
+              event.preventDefault()
+              if (!event.repeat && !acceptSuggestions.isPending && canAccept(previewed)) onAccept(previewed.id)
               return
             }
             const status = plain ? DECISION_KEYS[event.key.toLowerCase()] : undefined
@@ -289,7 +304,7 @@ export function HitTable({
                   acceptPending={acceptSuggestions.isPending}
                   onToggleChecked={toggleChecked}
                   onSelect={setPreviewId}
-                  onAccept={(hitId) => acceptSuggestions.mutate([hitId])}
+                  onAccept={onAccept}
                   onReview={onReview}
                   onSnowball={onSnowball}
                 />
@@ -313,6 +328,8 @@ export function HitTable({
               workspaceId={workspaceId}
               onReview={onReview}
               onReasonDone={() => parentRef.current?.focus()}
+              onAccept={onAccept}
+              acceptPending={acceptSuggestions.isPending}
               onAddPdf={(hitId) => importHits.mutate([hitId])}
               addPdfPending={importHits.isPending}
               onUpload={(hitId, file) => uploadHitPdf.mutate({ hitId, file })}

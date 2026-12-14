@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { ask, expect, openWorkspaceView, test } from './fixtures'
+import { ask, expect, openWorkspaceView, resultsLoaded, test } from './fixtures'
 import { MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 async function waitForRunToFinish(request: APIRequestContext, workspaceId: string, runId: string) {
@@ -34,7 +34,7 @@ test('the snowball navigator walks from a seed to a citing paper and asks the AI
   ])
   await waitForRunToFinish(request, workspaceId, (await startResponse.json()).id)
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results? \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
   const row = page.locator('[data-slot="context-menu-trigger"]', { hasText: SEED }).first()
   await row.getByRole('button', { name: 'Result actions' }).click()
   await page.getByRole('menuitem', { name: 'Relevant', exact: true }).click()

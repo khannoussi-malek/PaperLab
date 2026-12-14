@@ -522,9 +522,14 @@ Input with a custom dropdown; Dialog for modal content, High).
   trigger then reads "Uploading…"), Find by DOI or title, Import from Zotero. The dialogs and the file input sit outside
   the menu, so they outlive it. The library uses the same menu without Add from library; beside it a ghost
   **Check an idea** opens the novelty check ("Has this been done?") in a dialog.
-- **Search & screen folds:** Saved searches fold behind "Saved searches · 2 saved · 3 new" (or "none yet"), and a
-  run's per-source list behind "Each source · N sources", which names any source that gave up or is still failing and
-  then opens by itself. Warnings and "Partial search" stay outside the fold.
+- **Search & screen:** a result row is a title, its byline and **one status**: the reader's decision, else the AI's
+  ("AI: include 5/5", with "· check" for any warning), else "Unreviewed". Everything else about a result is in the side
+  panel, what you read to decide first and where it came from last; below `lg`, where there is no panel, the row's ⋮
+  menu says the AI's full words and accepts them. Above the list: Search setup (one fold), the open run (one line, with
+  Details), and **one** toolbar: select all, filter, count, Sort, Suggest with AI, Import, and More (Clear old results).
+- **Problems on one line:** a problem is one line naming what failed and what it means, with the button that fixes it
+  beside it ("Semantic Scholar gave up. Results may be missing." + Open Paper sources; a model error + Choose a model).
+  No button when nothing in the app fixes it. Reasons and counts go in Details.
 - **Add from library:** a `Dialog` ("Add papers") on strong glass with a `Command` checklist of library papers not yet in the workspace.
   The item's check mark is `data-checked`; the footer's primary button counts the choice ("Add 2 papers").
 - **Tab bar as liquid glass** (owner, 2026-11-07: "a glass effect and an animation between tabs; slow it down and show

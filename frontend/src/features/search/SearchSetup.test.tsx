@@ -105,9 +105,9 @@ test('typed but unsaved criteria show on the closed line', async () => {
   expect(line()).toContain('criteria not saved')
 })
 
-test('the Suggest row stays outside the fold, and its hint opens the criteria on the question', async () => {
+test('Suggest stays outside the fold, and without criteria its button opens the criteria on the question', async () => {
   setup({ runs: [runRow] })
-  const hint = await screen.findByRole('button', { name: /Add a research question/ })
+  const hint = await screen.findByRole('button', { name: 'Set up AI suggestions' })
   expect(fold().contains(hint)).toBe(false)
   fireEvent.click(hint)
   expect(fold().open).toBe(true)
@@ -125,14 +125,14 @@ test('typing that ends where it started is not "not saved"', async () => {
 })
 
 test('Suggest stays when the listed runs found nothing: older runs may hold results to screen', async () => {
-  setup({ runs: [{ ...runRow, hit_count: 0 }] })
-  expect(await screen.findByRole('button', { name: /Suggest for unscreened/ })).toBeInTheDocument()
+  setup({ runs: [{ ...runRow, hit_count: 0 }], criteria: { inclusion_criteria: 'RCTs' } })
+  expect(await screen.findByRole('button', { name: 'Suggest with AI' })).toBeInTheDocument()
 })
 
 test('before the first search there is nothing to suggest for', async () => {
   setup()
   await waitFor(() => expect(line()).toContain('no runs'))
-  expect(screen.queryByRole('button', { name: /Suggest for unscreened/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /AI/ })).toBeNull()
 })
 
 test('a failed saved-search action opens the folds that hold its message', async () => {

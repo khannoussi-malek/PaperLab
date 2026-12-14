@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, openFold, openSearchSetup, test } from './fixtures'
+import { expect, openFold, openSearchSetup, resultsLoaded, test } from './fixtures'
 
 // The fake model rates by a stable hash of the title: fixture 1 include (4), 2 exclude (2), 3 unsure (3).
 async function searchAndWait(page: Page, request: APIRequestContext, workspaceId: string) {
@@ -15,7 +15,7 @@ async function searchAndWait(page: Page, request: APIRequestContext, workspaceId
     })
     .toBe('exhausted')
   await page.goto(`/#/workspaces/${workspaceId}?tab=search`)
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
 }
 
 function row(page: Page, title: string) {
@@ -30,23 +30,31 @@ test('AI pre-screening scores hits, shows why, and Accept makes the decision', a
   await page.getByLabel('Include when…').fill('Studies of pagination')
   await page.getByRole('button', { name: 'Save criteria' }).click()
   page.on('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Suggest for unscreened results' }).click()
+  await page.getByRole('button', { name: 'Suggest with AI' }).click()
   await expect(page.getByText('Suggestions stopped')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Suggest for unscreened results' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Suggest with AI' })).toBeVisible({ timeout: 30_000 })
 
   await page.getByLabel('Sort results').selectOption('ai')
   const first = row(page, 'paperlab pagination fixture 1')
   const second = row(page, 'paperlab pagination fixture 2')
   await expect(page.locator('[data-slot="context-menu-trigger"]').first()).toContainText(/fixture 1/i)
-  await expect(first.getByText('Score 4/5')).toBeVisible()
-  await expect(first.getByText('Suggests: include')).toBeVisible()
+  await expect(first.getByText('AI: include 4/5')).toBeVisible() // the row's one status; the rest is in the side panel
 
   await first.click()
   await page.getByRole('button', { name: 'Why' }).click()
-  await expect(page.getByLabel('Result preview').getByText(/“.+”/)).toBeVisible()
+  const panel = page.getByLabel('Result preview')
+  await expect(panel.getByText(/“.+”/)).toBeVisible()
+  await expect(panel.getByText('Suggests: include')).toBeVisible()
+  await expect(panel.getByText('Score 4/5')).toBeVisible()
 
-  await first.getByRole('button', { name: /^Accept AI suggestion:/ }).click()
+  // Below lg there is no side panel: the row's menu says the same and can accept too.
+  await page.setViewportSize({ width: 800, height: 900 })
+  await expect(panel).toBeHidden()
+  await first.getByRole('button', { name: 'Result actions' }).click()
+  await expect(page.getByRole('menu')).toContainText('AI suggests: include · 4/5')
+  await page.getByRole('menuitem', { name: 'Accept AI suggestion' }).click()
   await expect(first.getByText('Relevant', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 720 })
 
   await page.getByRole('checkbox', { name: /^Select paperlab pagination fixture 2/i }).check()
   await page.getByRole('button', { name: 'Accept AI suggestions' }).click()

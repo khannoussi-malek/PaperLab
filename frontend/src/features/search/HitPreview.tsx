@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { pageLink } from '@/entities/candidateMeta'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
-import { EXCLUDE_REASONS, reasonLabel, sourceLabel } from '@/features/search/hitReview'
+import { EXCLUDE_REASONS, RATING_FAILED, canAccept, failedRating, reasonLabel, sourceLabel } from '@/features/search/hitReview'
 import { WhyTrail } from '@/features/snowball-tree/WhyTrail'
 import { HitSnowball } from '@/features/search/HitSnowball'
 import { SuggestionChip, SuggestionWhy } from '@/features/search/SuggestionChip'
@@ -26,6 +26,9 @@ type Props = {
   onReview: (hitId: string, body: HitReviewUpdate) => void
   /** After Enter in the reason picker marks a result not relevant: the search list takes the focus back. */
   onReasonDone?: () => void
+  /** Turns the AI's include or exclude into the decision; without it the panel only shows the suggestion. */
+  onAccept?: (hitId: string) => void
+  acceptPending?: boolean
   onAddPdf: (hitId: string) => void
   addPdfPending: boolean
   onUpload: (hitId: string, file: File) => void
@@ -43,7 +46,7 @@ type Props = {
  * PDF acquisition is deliberately per-hit, not bulk: adding a PDF is what starts ingestion (chunking, embedding)
  * for that paper, and there is no "import everything in this filter" action anywhere in this feature — the user
  * decides, one paper at a time, when that cost is worth paying. */
-export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, onReasonDone, onAddPdf, addPdfPending, onUpload, uploadPending }: Props) {
+export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, onReasonDone, onAccept, acceptPending, onAddPdf, addPdfPending, onUpload, uploadPending }: Props) {
   const title = hit.title || hit.normalized_title
   const byline = [hit.authors?.join(', ') || null, hit.year, hit.venue].filter(Boolean).join(' · ')
   const [reason, setReason] = useState<ExcludeReason | ''>('')
@@ -114,6 +117,36 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
     </div>
   )
 
+  // On the results list, what you read to decide comes first and where it came from last. The tree's panel and the
+  // Full details dialog are about that origin, so they keep it on top.
+  const list = !wide && !inTree
+  const bylineText = byline && <p className="text-sm text-muted-foreground">{byline}</p>
+  const foundVia = hit.sources.length > 0 && (
+    <p className="text-xs text-muted-foreground">Found via {hit.sources.map(sourceLabel).join(', ')}</p>
+  )
+  const origin = workspaceId && (
+    <>
+      <WhyTrail workspaceId={workspaceId} hitId={hit.id} />
+      {list && <HitSnowball key={hit.id} workspaceId={workspaceId} hitId={hit.id} />}
+    </>
+  )
+  const suggestion = failedRating(hit) ? (
+    <p className="text-xs text-muted-foreground">{RATING_FAILED}.</p>
+  ) : hit.suggestion && (
+    <div className="grid gap-1.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2">
+        <SuggestionChip hit={hit} />
+        {onAccept && canAccept(hit) && (
+          <Button type="button" size="xs" variant="outline" aria-label={`Accept AI suggestion: ${title}`} disabled={acceptPending} onClick={() => onAccept(hit.id)}>
+            Accept
+          </Button>
+        )}
+      </div>
+      {hit.suggestion_note && <p>{hit.suggestion_note}</p>}
+      <SuggestionWhy key={hit.id} hit={hit} />
+    </div>
+  )
+
   return (
     <aside
       aria-label="Result preview"
@@ -124,11 +157,12 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
       className={cn('hit-preview flex flex-col gap-2', wide ? 'wrap-anywhere' : cn('h-full overflow-x-hidden overflow-y-auto rounded-xl p-4 ring-1 ring-glass-border', glass))}
     >
       {!wide && <h2 className="font-heading text-lg leading-snug font-semibold wrap-anywhere">{title}</h2>}
+      {list && bylineText}
       {!wide && decision}
-      {!wide && <p className="text-xs text-muted-foreground">On the list: R relevant · M maybe · N not relevant (pick a reason, Enter) · ↑↓ next</p>}
-      {workspaceId && <WhyTrail workspaceId={workspaceId} hitId={hit.id} />}
-      {workspaceId && !inTree && !wide && <HitSnowball key={hit.id} workspaceId={workspaceId} hitId={hit.id} />}
-      {byline && <p className="text-sm text-muted-foreground">{byline}</p>}
+      {list && <p className="text-xs text-muted-foreground">Keys: R relevant · M maybe · N not relevant{onAccept && canAccept(hit) && ' · A accept AI'} · ↑↓ next</p>}
+      {list && suggestion}
+      {!list && origin}
+      {!list && bylineText}
       {wide && hit.doi && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">DOI</span>
@@ -136,21 +170,15 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
           <Button type="button" variant="ghost" size="sm" className="h-auto p-0 text-xs" onClick={() => copyDoi(hit.doi!)}>Copy</Button>
         </p>
       )}
-      {hit.sources.length > 0 && (
-        <p className="text-xs text-muted-foreground">Found via {hit.sources.map(sourceLabel).join(', ')}</p>
-      )}
+      {!list && foundVia}
       {wide && extra}
       {hit.abstract ? (
         <p className="mt-2 text-sm whitespace-pre-line">{hit.abstract}</p>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">No abstract available for this result.</p>
       )}
-      {!wide && hit.suggestion && (
-        <p className="text-xs text-muted-foreground">
-          <SuggestionChip hit={hit} /> {hit.suggestion_note}
-        </p>
-      )}
-      {!wide && <SuggestionWhy hit={hit} />}
+      {inTree && !wide && suggestion}
+      {list && <div className="mt-2 grid gap-2 border-t border-glass-border pt-3">{origin}{foundVia}</div>}
 
       {wide && decision}
 

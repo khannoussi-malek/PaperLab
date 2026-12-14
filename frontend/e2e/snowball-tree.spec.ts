@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, openWorkspaceView, test } from './fixtures'
+import { expect, openWorkspaceView, resultsLoaded, test } from './fixtures'
 import { MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // Same polling helper as workspace-snowball-prisma.spec.ts (not exported there).
@@ -35,7 +35,7 @@ test('the snowball tree shows levels, runs the next hop, and explains a level-2 
   ])
   await waitForRunToFinish(request, workspaceId, (await startResponse.json()).id)
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results? \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
 
   const row = page.locator('[data-slot="context-menu-trigger"]', { hasText: SEED }).first()
   await row.getByRole('button', { name: 'Result actions' }).click()

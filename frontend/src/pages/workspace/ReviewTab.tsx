@@ -7,6 +7,7 @@ import { REVIEW_STEPS, WORKSPACE_TABS, countText, tabAriaLabel, type ReviewStep 
 import type { WorkspaceTab } from '@/router/route'
 
 const TREE = WORKSPACE_TABS.find((tab) => tab.value === 'tree')!
+const STEP_ONE = REVIEW_STEPS.find((step) => step.value === 'search')!
 
 type Props = {
   tab: WorkspaceTab
@@ -54,9 +55,8 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
           )
         })}
       </TabsList>
-      <p className="text-sm text-muted-foreground max-w-prose">
-        <StepLine text={tree ? TREE.stepLine : current.stepLine} />
-      </p>
+      {/* Step 1 has a view switch, and its line shares that row. */}
+      {shown !== 'search' && <StepHint text={current.stepLine} />}
       {REVIEW_STEPS.map(({ value }) => {
         const step = value as ReviewStep
         return (
@@ -69,17 +69,26 @@ export function ReviewTab({ tab, onTabChange, counts, panels }: Props) {
   )
 }
 
+const StepHint = ({ text }: { text: string }) => (
+  <p className="min-w-0 text-sm text-muted-foreground">
+    <StepLine text={text} />
+  </p>
+)
+
 /** Step 1 shows the results, or the snowball tree: where each paper came from. */
 function StepOne({ tree, onTabChange, treeCount, results, treeView }: { tree: boolean; onTabChange: (tab: WorkspaceTab) => void; treeCount?: number | string; results: ReactNode; treeView: ReactNode }) {
   return (
     <Tabs value={tree ? 'tree' : 'search'} onValueChange={(value) => onTabChange(value as WorkspaceTab)} className="min-h-0 flex-1 gap-2">
-      <TabsList aria-label="Step 1 view" className="h-7 self-start text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <TabsList aria-label="Step 1 view" className="h-7 text-xs">
         <TabsTrigger value="search">Results</TabsTrigger>
         <TabsTrigger value="tree" aria-label={tabAriaLabel(TREE, treeCount)}>
           Snowball tree
           {treeCount ? <Badge variant="secondary" aria-hidden>{treeCount.toLocaleString('en')}</Badge> : null}
         </TabsTrigger>
       </TabsList>
+      <StepHint text={tree ? TREE.stepLine : STEP_ONE.stepLine} />
+      </div>
       <TabsContent value="search" forceMount hidden={tree} className={bounded}>
         {results}
       </TabsContent>

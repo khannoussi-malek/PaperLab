@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
-import { ScreeningCriteria, ScreeningSuggest } from '@/features/search/ScreeningAssist'
+import { ScreeningCriteria } from '@/features/search/ScreeningAssist'
+import { SuggestButton, SuggestStatus } from '@/features/search/Suggest'
+import { useSuggestions } from '@/features/search/useSuggestions'
 
-/** The two parts as Search setup places them: criteria in a fold, Suggest beside it; the hint opens the fold. */
+/** The parts as the Search tab places them: criteria in a fold, the button in the toolbar, its status under that. */
 function ScreeningAssist({ workspaceId }: { workspaceId: string }) {
   const [open, setOpen] = useState(false)
+  const suggest = useSuggestions(workspaceId)
   return (
     <>
       <ScreeningCriteria workspaceId={workspaceId} open={open} onOpenChange={setOpen} />
-      <ScreeningSuggest workspaceId={workspaceId} onAddCriteria={() => setOpen(true)} />
+      <SuggestButton suggest={suggest} onAddCriteria={() => setOpen(true)} />
+      <SuggestStatus suggest={suggest} />
     </>
   )
 }
@@ -115,7 +119,7 @@ describe('ScreeningAssist', () => {
     const confirm = vi.spyOn(window, 'confirm')
     const fetchMock = stubFetch({ [`GET ${base}/screening`]: () => state(), [`POST ${base}/suggestions`]: () => state({ suggest_status: 'running' }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Suggest for unscreened results' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Suggest with AI' }))
     expect(confirm).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(`${base}/suggestions`, expect.objectContaining({ body: '{"confirm_remote":false}' })),
@@ -126,7 +130,7 @@ describe('ScreeningAssist', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const fetchMock = stubFetch({ [`GET ${base}/screening`]: () => state({ model_is_local: false, model_host: 'api.openai.com' }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Suggest for unscreened results' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Suggest with AI' }))
     expect(confirm).toHaveBeenCalledWith('Abstracts will be sent to api.openai.com and may cost money. Continue?')
     expect(fetchMock).not.toHaveBeenCalledWith(`${base}/suggestions`, expect.anything())
   })
@@ -138,18 +142,40 @@ describe('ScreeningAssist', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
   })
 
-  it('disables Suggest when no chat model', async () => {
+  it('without a chat model the button goes to where you set one up', async () => {
     stubFetch({ [`GET ${base}/screening`]: () => state({ model_label: null, model_is_local: null, model_host: null }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
-    expect(await screen.findByRole('button', { name: 'Suggest for unscreened results' })).toBeDisabled()
-    expect(screen.getByText('Set up a chat model in Settings to get suggestions.')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Set up AI suggestions' })).toHaveAttribute('href', '#/settings/models')
+    expect(screen.queryByRole('button', { name: 'Suggest with AI' })).toBeNull()
   })
 
-  it('disables Suggest until criteria are saved, and shows the last error', async () => {
-    stubFetch({ [`GET ${base}/screening`]: () => state({ criteria: null, inclusion_criteria: null, suggest_error: "Can't reach localhost:11434" }) })
+  it.each([
+    ["Can't reach localhost:11434"],
+    ["Model auto/chat isn't available on omnirout"],
+    ['Key rejected by OpenAI'],
+    ['Set up a chat model in Settings first'],
+  ])('a model problem is one line with the button that fixes it: %s', async (message) => {
+    stubFetch({ [`GET ${base}/screening`]: () => state({ suggest_error: message, judged: 7896, not_judged: 12741 }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
-    expect(await screen.findByRole('button', { name: 'Suggest for unscreened results' })).toBeDisabled()
-    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach localhost:11434")
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(message)
+    expect(alert).toHaveTextContent('12,741 results have no AI rating.')
+    expect(within(alert).getByRole('link', { name: 'Choose a model' })).toHaveAttribute('href', '#/settings/models')
+  })
+
+  it('any other problem is shown whole, with no button that would not help', async () => {
+    const message = 'Stopped at the 6-hour limit after 10 of 20; press Suggest to continue with the rest.'
+    stubFetch({ [`GET ${base}/screening`]: () => state({ suggest_error: message }) })
+    renderWithClient(<ScreeningAssist workspaceId="w1" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByRole('link', { name: 'Choose a model' })).toBeNull()
+  })
+
+  it('the criteria fold says what the AI rated and what it could not', async () => {
+    stubFetch({ [`GET ${base}/screening`]: () => state({ judged: 7896, not_judged: 12741 }) })
+    renderWithClient(<ScreeningAssist workspaceId="w1" />)
+    const text = await screen.findByText(/The model judged 7,896; 12,741 got no rating/)
+    expect(text.closest('details')).not.toBeNull()
   })
 
   it('starts folded even with nothing saved, so the results stay in view; the hint opens it', async () => {
@@ -157,7 +183,7 @@ describe('ScreeningAssist', () => {
     const first = renderWithClient(<ScreeningAssist workspaceId="w1" />)
     await screen.findByText('Screening criteria')
     expect(document.querySelector('details')).toHaveProperty('open', false)
-    fireEvent.click(screen.getByRole('button', { name: 'Add a research question or inclusion criteria first.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Set up AI suggestions' }))
     expect(document.querySelector('details')).toHaveProperty('open', true)
     first.unmount()
     stubFetch({ [`GET ${base}/screening`]: () => state({ research_question: 'Does sleep help memory?' }) })
@@ -165,7 +191,7 @@ describe('ScreeningAssist', () => {
     await screen.findByText('Screening criteria')
     expect(document.querySelector('summary')).toHaveTextContent('Does sleep help memory?')
     expect(document.querySelector('details')).toHaveProperty('open', false)
-    expect(screen.getByRole('button', { name: 'Suggest for unscreened results' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Suggest with AI' })).toBeEnabled()
   })
 
   it('does not fold the panel after the first criteria are saved', async () => {
@@ -178,15 +204,15 @@ describe('ScreeningAssist', () => {
     fireEvent.click(await screen.findByText('Screening criteria'))
     fireEvent.change(await screen.findByLabelText('Include when…'), { target: { value: 'RCTs' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save criteria' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest for unscreened results' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest with AI' })).toBeEnabled())
     expect(document.querySelector('details')).toHaveProperty('open', true)
   })
 
   it('needs a research question or inclusion criteria: exclusion alone is not enough', async () => {
     stubFetch({ [`GET ${base}/screening`]: () => state({ inclusion_criteria: null, exclusion_criteria: 'animal studies', criteria: null }) })
     renderWithClient(<ScreeningAssist workspaceId="w1" />)
-    expect(await screen.findByRole('button', { name: 'Suggest for unscreened results' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Add a research question or inclusion criteria first.' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Set up AI suggestions' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Suggest with AI' })).toBeNull()
   })
 
   it('the collapsed criteria say what is set', async () => {

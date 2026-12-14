@@ -1,4 +1,4 @@
-import { CircleHelp, CircleX, EllipsisVertical, ThumbsUp, Waves } from 'lucide-react'
+import { CircleHelp, CircleX, EllipsisVertical, Sparkles, ThumbsUp, Waves } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { glass } from '@/components/glass'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuLabel,
   ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubContent,
@@ -16,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -24,7 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { Hit, HitReviewUpdate } from '@/entities'
-import { EXCLUDE_REASONS, reasonLabel } from '@/features/search/hitReview'
+import { EXCLUDE_REASONS, canAccept, reasonLabel, sourceLabel, suggestionDetail } from '@/features/search/hitReview'
 
 const menuSurface = cn(glass, 'w-56 bg-glass-strong ring-glass-border')
 
@@ -33,11 +35,11 @@ const menuSurface = cn(glass, 'w-56 bg-glass-strong ring-glass-border')
 // (hover/focus), the same split PaperMenu/PaperPreview already use for papers.
 const dropdownParts = {
   Item: DropdownMenuItem, Sub: DropdownMenuSub, SubTrigger: DropdownMenuSubTrigger,
-  SubContent: DropdownMenuSubContent, Separator: DropdownMenuSeparator,
+  SubContent: DropdownMenuSubContent, Separator: DropdownMenuSeparator, Label: DropdownMenuLabel,
 }
 const contextParts = {
   Item: ContextMenuItem, Sub: ContextMenuSub, SubTrigger: ContextMenuSubTrigger,
-  SubContent: ContextMenuSubContent, Separator: ContextMenuSeparator,
+  SubContent: ContextMenuSubContent, Separator: ContextMenuSeparator, Label: ContextMenuLabel,
 }
 
 type Props = {
@@ -46,11 +48,23 @@ type Props = {
   // Seeds a one-hop citation-graph lookup from this hit directly — no import (free PDF) required first, since
   // Semantic Scholar only ever needs the hit's own doi/title (see workspace_search.snowball's docstring).
   onSnowball: (hitId: string) => void
+  onAccept?: (hitId: string) => void
+  acceptPending?: boolean
 }
 
-function MenuItems({ parts: M, hit, onReview, onSnowball }: Props & { parts: typeof dropdownParts | typeof contextParts }) {
+function MenuItems({ parts: M, hit, onReview, onSnowball, onAccept, acceptPending }: Props & { parts: typeof dropdownParts | typeof contextParts }) {
+  const ai = suggestionDetail(hit)
   return (
     <>
+      {/* The AI's full words live here too: below lg there is no side panel to say them. */}
+      {ai && <M.Label className="text-xs font-normal text-muted-foreground">{ai}</M.Label>}
+      {onAccept && canAccept(hit) && (
+        <M.Item disabled={acceptPending} onSelect={() => onAccept(hit.id)}>
+          <Sparkles aria-hidden />
+          Accept AI suggestion
+        </M.Item>
+      )}
+      {ai && <M.Separator />}
       <M.Item onSelect={() => onReview(hit.id, { stage1_status: 'relevant' })}>
         <ThumbsUp aria-hidden />
         Relevant
@@ -77,6 +91,9 @@ function MenuItems({ parts: M, hit, onReview, onSnowball }: Props & { parts: typ
         <Waves aria-hidden />
         Find citing & cited papers
       </M.Item>
+      {hit.sources.length > 0 && (
+        <M.Label className="text-xs font-normal text-muted-foreground lg:hidden">Found via {hit.sources.map(sourceLabel).join(', ')}</M.Label>
+      )}
     </>
   )
 }

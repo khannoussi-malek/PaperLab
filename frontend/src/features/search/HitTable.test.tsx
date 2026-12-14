@@ -81,18 +81,17 @@ test('a hit with a linked ExternalRef shows its real title and a compact byline 
   expect(pool().queryByText('a paper about llms')).not.toBeInTheDocument()
 })
 
-test('the row shows a label for the hit\'s first (most-trusted) source; a hit with none shows no label', async () => {
-  const hits: Hit[] = [
-    { ...baseHit, id: 'h1', title: 'Has Sources', normalized_title: 'has sources', sources: ['arxiv', 'openalex'] },
-    { ...baseHit, id: 'h2', title: 'No Sources', normalized_title: 'no sources', sources: [] },
-  ]
-  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: hits, next_cursor: null })
-
+test('a row is a title, a byline and one status: no source name, no score chip, no Accept button', async () => {
+  const hit = { ...baseHit, title: 'Sleep trial', sources: ['arxiv'], suggestion: 'include', suggestion_relevance: 5, suggestion_confidence: 'low' } as Hit
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [hit], next_cursor: null })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  await pool().findByText('Has Sources')
+  await pool().findByText('Sleep trial')
 
-  expect(pool().getByText('arXiv')).toBeInTheDocument()
-  expect(pool().queryByText('OpenAlex')).not.toBeInTheDocument() // only the first (most-trusted) source shows
+  expect(pool().getByText('AI: include 5/5 · check')).toBeInTheDocument()
+  expect(pool().queryByText('arXiv')).toBeNull()
+  expect(pool().queryByText('Unreviewed')).toBeNull()
+  expect(pool().getAllByRole('button')).toEqual([pool().getByRole('button', { name: 'Result actions' })])
+  expect((await preview()).getByRole('button', { name: 'low confidence' })).toBeInTheDocument()
 })
 
 test('the preview panel lists every source that matched the hit, not just the first', async () => {
@@ -153,7 +152,7 @@ test('typing in the search box filters the pool by title, client-side, with no n
 
   await waitFor(() => expect(pool().queryByText('Attention Is All You Need')).not.toBeInTheDocument())
   expect(pool().getByText('BERT: Pre-training')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'results' }).parentElement).toHaveTextContent('1 of 2 results (after filters)')
+  expect(screen.getByText('1 of 2 results')).toBeInTheDocument()
   expect(api.listSearchHits).toHaveBeenCalledTimes(callsBeforeTyping)
 })
 
@@ -626,28 +625,30 @@ test('at the bottom with no known next page, real new progress triggers exactly 
   expect(api.listSearchHits).toHaveBeenCalledTimes(2)
 })
 
-test('shows the live raw found count from the run, separate from the deduped "in pool" count', async () => {
-  const run = {
-    id: 'run-1', workspace_id: 'ws-1', query_text: 'q', filters_json: {}, sources_json: ['arxiv', 'openalex'],
-    status: 'running', started_at: '2026-09-24T00:00:00Z', stopped_at: null,
-    stats_json: { per_source_raw_count: { arxiv: 80, openalex: 47 } },
-  }
-
-  renderWithClient(<HitTable workspaceId="ws-1" run={run as never} />)
-  await pool().findByText('a paper about llms')
-
-  // the list's own count first, then where the bigger number comes from, so the two never read as rivals
-  expect(screen.getByRole('button', { name: 'results' }).parentElement).toHaveTextContent(
-    '1 results (after filters) · 127 found before duplicates merged',
-  )
-  expect(screen.getByRole('button', { name: 'How this differs from PRISMA' })).toBeInTheDocument()
-})
-
-test('with no run yet, only the "in pool" count shows — no "found so far" claim with nothing to back it', async () => {
+test('the count says how many results there are and that they come from every search', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
+  expect(screen.getByText('1 result from all searches')).toBeInTheDocument()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search results' }), { target: { value: 'llms' } })
+  expect(screen.getByText('1 of 1 result')).toBeInTheDocument()
+})
 
-  expect(screen.queryByText(/found before duplicates/)).not.toBeInTheDocument()
+test('with more pages to load the count has a plus, so it never reads as the total', async () => {
+  vi.spyOn(api, 'listSearchHits')
+    .mockResolvedValueOnce({ items: [baseHit], next_cursor: 'c2' })
+    .mockReturnValue(new Promise(() => {})) // the next page never comes
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  expect(await screen.findByText('1+ results from all searches')).toBeInTheDocument()
+})
+
+test('in AI score order it says how many results the AI has not rated', async () => {
+  renderWithClient(<HitTable workspaceId="ws-1" unrated={12741} />)
+  await pool().findByText('a paper about llms')
+  expect(screen.queryByText(/have no AI rating/)).toBeNull()
+  expect(screen.queryByLabelText('Score ≥')).toBeNull() // it belongs to the AI's scores, so it shows with them
+  fireEvent.change(screen.getByLabelText('Sort results'), { target: { value: 'ai' } })
+  expect(screen.getByText('12,741 results have no AI rating.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Score ≥')).toBeInTheDocument()
 })
 
 test('a failed import shows an error message', async () => {
@@ -771,13 +772,19 @@ test('a failed bulk import shows an error message', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Bulk import failed')
 })
 
-test('"Clear old results" asks for confirmation before deleting anything', async () => {
+const clearOld = async () => {
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), { button: 0, ctrlKey: false })
+  return screen.findByRole('menuitem', { name: 'Clear old results' })
+}
+
+test('"Clear old results" sits behind More and asks for confirmation before deleting anything', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(false)
   vi.spyOn(api, 'clearSearchHits').mockResolvedValue({ deleted: 5 })
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
+  expect(screen.queryByRole('button', { name: 'Clear old results' })).toBeNull()
 
-  const clear = screen.getByRole('button', { name: 'Clear old results' })
+  const clear = await clearOld()
   // it reaches past this view, so an empty list here does not make it look broken
   expect(clear).toHaveAttribute('title', 'Clears results not yet imported, from every run')
   fireEvent.click(clear)
@@ -791,7 +798,7 @@ test('confirming "Clear old results" deletes the not-yet-imported hits', async (
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  fireEvent.click(await clearOld())
 
   await waitFor(() => expect(api.clearSearchHits).toHaveBeenCalledWith('ws-1'))
 })
@@ -801,7 +808,7 @@ test('a failed clear shows an error message', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  fireEvent.click(await clearOld())
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Clear failed')
 })
@@ -876,19 +883,45 @@ test('the AI score order asks the server for sort=ai, and Score ≥ sends min_re
   )
 })
 
-test('a suggested undecided row has an Accept button named after the paper that accepts just that hit', async () => {
+test('the side panel accepts the AI suggestion for just that hit', async () => {
   vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [suggested], next_cursor: null })
   vi.spyOn(api, 'acceptSuggestions').mockResolvedValue({ accepted: 1, skipped: [] })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  fireEvent.click(await pool().findByRole('button', { name: 'Accept AI suggestion: Sleep trial' }))
+  const button = (await preview()).getByRole('button', { name: 'Accept AI suggestion: Sleep trial' })
+  expect(button).toHaveTextContent(/^Accept$/)
+  fireEvent.click(button)
   await waitFor(() => expect(api.acceptSuggestions).toHaveBeenCalledWith('ws-1', ['h1']))
 })
 
-test('the row Accept button names what it accepts', async () => {
-  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [suggested], next_cursor: null })
+test('the row menu says what the AI suggests, warnings included, and accepts it', async () => {
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({
+    items: [{ ...suggested, suggestion_relevance: 5, suggestion_confidence: 'low' } as Hit], next_cursor: null,
+  })
+  vi.spyOn(api, 'acceptSuggestions').mockResolvedValue({ accepted: 1, skipped: [] })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  const button = await pool().findByRole('button', { name: 'Accept AI suggestion: Sleep trial' })
-  expect(button).toHaveTextContent(/^Accept$/)
+  fireEvent.pointerDown(await pool().findByRole('button', { name: 'Result actions' }), { button: 0, ctrlKey: false })
+  const menu = within(await screen.findByRole('menu'))
+  expect(menu.getByText('AI suggests: include · 5/5 · low confidence')).toBeInTheDocument()
+  fireEvent.click(menu.getByRole('menuitem', { name: 'Accept AI suggestion' }))
+  await waitFor(() => expect(api.acceptSuggestions).toHaveBeenCalledWith('ws-1', ['h1']))
+})
+
+test('A accepts the previewed suggestion once: not with a shortcut, a held key, or nothing to accept', async () => {
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({
+    items: [suggested, { ...suggested, id: 'h2', title: 'Unsure one', suggestion: 'unsure' }], next_cursor: null,
+  })
+  vi.spyOn(api, 'acceptSuggestions').mockResolvedValue({ accepted: 1, skipped: [] })
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Sleep trial')
+  const list = screen.getByLabelText('Result list')
+  fireEvent.keyDown(list, { key: 'a', metaKey: true }) // select all, the browser's
+  fireEvent.keyDown(list, { key: 'a', repeat: true })
+  fireEvent.keyDown(list, { key: 'a' })
+  await waitFor(() => expect(api.acceptSuggestions).toHaveBeenCalledWith('ws-1', ['h1']))
+  fireEvent.click(pool().getByText('Unsure one'))
+  fireEvent.keyDown(list, { key: 'a' })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(api.acceptSuggestions).toHaveBeenCalledTimes(1)
 })
 
 test('no raw reason code renders in the bulk bar or the preview select', async () => {
@@ -924,8 +957,10 @@ test('no Accept button on a decided row or an unsure suggestion', async () => {
     next_cursor: null,
   })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  await pool().findByText('Decided')
-  expect(pool().queryByRole('button', { name: /^Accept AI suggestion:/ })).toBeNull()
+  fireEvent.click(await pool().findByText('Decided'))
+  expect(screen.queryByRole('button', { name: /^Accept AI suggestion:/ })).toBeNull()
+  fireEvent.click(pool().getByText('Unsure one'))
+  expect(screen.queryByRole('button', { name: /^Accept AI suggestion:/ })).toBeNull()
 })
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
@@ -954,7 +989,7 @@ test('a failed accept shows the error', async () => {
   vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [suggested], next_cursor: null })
   vi.spyOn(api, 'acceptSuggestions').mockRejectedValue(new Error('Accept failed'))
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  fireEvent.click(await pool().findByRole('button', { name: 'Accept AI suggestion: Sleep trial' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept AI suggestion: Sleep trial' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Accept failed')
 })
 
@@ -1206,6 +1241,6 @@ test('clearing old results refreshes the ranked list too', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('Top ranked')
   ranked.mockResolvedValue(hinted({ items: [], total_unscreened: 0, show_stop_hint: false }))
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  fireEvent.click(await clearOld())
   await waitFor(() => expect(pool().queryByText('Top ranked')).not.toBeInTheDocument())
 })

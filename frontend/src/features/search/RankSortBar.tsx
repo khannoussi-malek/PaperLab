@@ -2,52 +2,43 @@ import { Info } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import type { RankedHits } from '@/entities'
 import type { HitSort } from '@/features/search/hitSort'
+import { unratedText } from '@/features/search/searchSetupText'
 import { SpotCheckLine } from '@/features/search/SpotCheckLine'
 
-/** The hit pool's sort choice and, in ranked order, what the ranking knows so far (M31a). Text only: the stop hint
- * never stops, hides or decides anything (spec §3.2). */
-export function RankSortBar({
+const SELECT = 'h-7 max-lg:max-w-36 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+
+/** The results' order, in the toolbar. The score filter belongs to the AI's scores, so it shows with that order, and
+ * while it is at work in another one; ranked order ignores it. */
+export function SortSelect({
   sort,
   onSortChange,
-  ranked,
   minRelevance = null,
   onMinRelevanceChange,
-  spotCheck,
 }: {
   sort: HitSort
   onSortChange: (sort: HitSort) => void
-  ranked?: RankedHits
   minRelevance?: number | null
   onMinRelevanceChange?: (value: number | null) => void
-  /** Absent where the list isn't the whole pool (a saved search's inbox). */
-  spotCheck?: Omit<ComponentProps<typeof SpotCheckLine>, 'left'>
 }) {
-  const checking = spotCheck?.check != null
   return (
-    <div className="flex flex-col gap-1.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
-      <div className="flex flex-wrap items-center gap-3">
-      <label className="flex items-center gap-2">
-        <span>Sort results</span>
-        <select
-          aria-label="Sort results"
-          value={sort}
-          onChange={(event) => onSortChange(event.target.value as HitSort)}
-          className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
+    <>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span>Sort</span>
+        <select aria-label="Sort results" value={sort} onChange={(event) => onSortChange(event.target.value as HitSort)} className={SELECT}>
           <option value="found">Found order</option>
           <option value="ranked">Most likely relevant first</option>
           <option value="year">Newest publication first</option>
           <option value="ai">AI score, highest first</option>
         </select>
       </label>
-      {onMinRelevanceChange && sort !== 'ranked' && (
-        <label className="flex items-center gap-2">
+      {onMinRelevanceChange && (sort === 'ai' || (sort !== 'ranked' && minRelevance != null)) && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Score ≥</span>
           <select
             aria-label="Score ≥"
             value={minRelevance ?? ''}
             onChange={(event) => onMinRelevanceChange(event.target.value ? Number(event.target.value) : null)}
-            className="h-7 rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className={SELECT}
           >
             <option value="">Any</option>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -58,7 +49,30 @@ export function RankSortBar({
           </select>
         </label>
       )}
-      </div>
+    </>
+  )
+}
+
+/** What the chosen order has to say, if anything: in ranked order what the ranking knows so far (M31a), in AI order
+ * how many results have no score. Text only: the stop hint never stops, hides or decides anything (spec §3.2). */
+export function RankNotes({
+  sort,
+  ranked,
+  spotCheck,
+  unrated = 0,
+}: {
+  sort: HitSort
+  ranked?: RankedHits
+  /** Absent where the list isn't the whole pool (a saved search's inbox). */
+  spotCheck?: Omit<ComponentProps<typeof SpotCheckLine>, 'left'>
+  unrated?: number
+}) {
+  const aiNote = sort === 'ai' && unrated > 0
+  if (!aiNote && !(sort === 'ranked' && ranked)) return null
+  const checking = spotCheck?.check != null
+  return (
+    <div className="flex flex-col gap-1.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
+      {aiNote && <p>{unratedText(unrated)}</p>}
       {sort === 'ranked' && ranked && !ranked.trained && (
         <p className="flex items-center gap-1.5">
           <Info aria-hidden className="size-3.5 shrink-0" />

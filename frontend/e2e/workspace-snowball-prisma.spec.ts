@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, test } from './fixtures'
+import { expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, resultsLoaded, test } from './fixtures'
 
 // Same helper as workspace-search.spec.ts's own (not exported there, so duplicated here rather than reaching into
 // a sibling spec file) — polls the run's own status via the API instead of sleeping.
@@ -46,7 +46,7 @@ test('snowball from an imported paper, screen it stage-2, see it in the PRISMA e
   const { id: runId } = await startResponse.json()
   await waitForRunToFinish(request, workspaceId, runId)
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
 
   // "fixture 2" (not "fixture 1"): deterministically has no free PDF, so it always needs manual acquisition —
   // see workspace-search.spec.ts's own comment on why fixture 1 is avoided.

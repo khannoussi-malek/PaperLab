@@ -64,3 +64,9 @@ test('Snowball is gone from the menu; Find citing & cited papers replaces it', a
   await screen.findByRole('menuitem', { name: 'Find citing & cited papers' })
   expect(screen.queryByText('Snowball')).toBeNull()
 })
+
+test('the menu says where the result was found: below lg there is no side panel to say it', async () => {
+  render(<HitMenu hit={{ ...hit, sources: ['crossref', 'arxiv'] }} onReview={vi.fn()} onSnowball={vi.fn()} />)
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Result actions' }))
+  expect(await screen.findByText('Found via Crossref, arXiv')).toHaveClass('lg:hidden')
+})
