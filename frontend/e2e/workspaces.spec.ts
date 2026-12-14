@@ -239,8 +239,9 @@ test('a long list shows the recent workspaces; one picked from the full list bec
   await expect(sidebar(page).getByRole('link')).toHaveCount(6)
   await expect(oldest).toBeVisible()
 
-  // The phone's drawer shows the same short list.
+  // The phone's drawer shows the same short list. Once the page is in: until then its stand-in shell holds the button.
   await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('searchbox', { name: 'Search papers' })).toBeVisible()
   await page.getByRole('button', { name: 'Open navigation' }).click()
   await expect(page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: /^All \d+ workspaces$/ })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: `${workspaceName} 1`, exact: true })).toBeVisible()
