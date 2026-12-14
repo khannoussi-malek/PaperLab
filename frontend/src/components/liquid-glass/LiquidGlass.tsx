@@ -34,10 +34,10 @@ const LIQUID_CLASS = 'liquid'
 type Lens = { key: string; shape: LensShape; map: string }
 
 /** One colour channel bent by `scale`: three of these at different strengths make the colour split. */
-export function Channel({ name, scale, matrix }: { name: string; scale: number; matrix: string }) {
+export function Channel({ name, scale, matrix, source = 'SourceGraphic' }: { name: string; scale: number; matrix: string; source?: string }) {
   return (
     <>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale={scale} xChannelSelector="R" yChannelSelector="B" result={`${name}-moved`} />
+      <feDisplacementMap in={source} in2="map" scale={scale} xChannelSelector="R" yChannelSelector="B" result={`${name}-moved`} />
       <feColorMatrix in={`${name}-moved`} type="matrix" values={matrix} result={name} />
     </>
   )
@@ -48,11 +48,30 @@ function LensFilter({ lens, scales }: { lens: Lens; scales: ReturnType<typeof ch
   return (
     <filter id={`lg-${lens.key}`} x="0" y="0" width={width} height={height} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
       {lens.map && <feImage href={lens.map} x="0" y="0" width={width} height={height} preserveAspectRatio="none" result="map" />}
-      <Channel name="red" scale={scales.red} matrix="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
-      <Channel name="green" scale={scales.green} matrix="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" />
-      <Channel name="blue" scale={scales.blue} matrix="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+      {/* On a glass panel there is nothing solid behind (glass in glass sees only the outer glass). Blending the three
+          channels adds up their opacity but not their colour, which turned white glass grey: so start from solid. */}
+      <feFlood style={{ floodColor: 'var(--card)' }} result="base" />
+      <feComposite in="SourceGraphic" in2="base" operator="over" result="solid" />
+      <Channel source="solid" name="red" scale={scales.red} matrix="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+      <Channel source="solid" name="green" scale={scales.green} matrix="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+      <Channel source="solid" name="blue" scale={scales.blue} matrix="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" />
       <feBlend in="red" in2="green" mode="screen" result="red-green" />
       <feBlend in="red-green" in2="blue" mode="screen" />
+    </filter>
+  )
+}
+
+/** The dark theme's cap on what shows through (--lg-tone, index.css): dark stays as it is, and white (a PDF page) comes
+ * down to a quarter, so light text on the glass keeps 4.5:1. */
+function DarkTone() {
+  const curve = '0 0.2 0.23 0.24 0.25'
+  return (
+    <filter id="lg-dark-tone" colorInterpolationFilters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues={curve} />
+        <feFuncG type="table" tableValues={curve} />
+        <feFuncB type="table" tableValues={curve} />
+      </feComponentTransfer>
     </filter>
   )
 }
@@ -222,6 +241,7 @@ export function LiquidGlassProvider({ children }: { children: ReactNode }) {
     <GlassContext.Provider value={context}>
       {children}
       <svg aria-hidden width="0" height="0" className="pointer-events-none absolute">
+        <DarkTone />
         {lenses.map((lens) => (
           <LensFilter key={lens.key} lens={lens} scales={scales} />
         ))}
