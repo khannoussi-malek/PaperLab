@@ -30,6 +30,10 @@ test('what is switched on is switched off from the bar, and the keyboard goes ba
   await expect(tools).toBeFocused()
 
   await pickTool(page, 'Note on figure')
+  // Esc closes the menu that is open, and only then the mode.
+  await tools.click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await page.getByRole('button', { name: 'Note on figure', pressed: true }).click()
   await expect(page.getByRole('button', { name: 'Note on figure' })).toHaveCount(0)
   await expect(tools).toBeFocused()
@@ -39,6 +43,16 @@ test('what is switched on is switched off from the bar, and the keyboard goes ba
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Edit details' })).toHaveCount(0)
   await expect(tools).toBeFocused()
+})
+
+test('a phone shows what is unusual about the paper too, on a line of its own', async ({ page, request, paperId }) => {
+  expect((await request.patch(`/api/papers/${paperId}`, { data: { source_type: 'preprint', peer_reviewed: 'false' } })).ok()).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openReader(page, paperId)
+  const label = page.locator('header').getByText('Preprint', { exact: true })
+  await expect(label).toBeInViewport({ ratio: 1 })
+  const [labelBox, toolsBox] = [await label.boundingBox(), await page.getByRole('button', { name: 'Tools' }).boundingBox()]
+  expect(labelBox!.y).toBeGreaterThan(toolsBox!.y + toolsBox!.height - 1)
 })
 
 test("the paper's tags are in the Tools menu, each leading to its workspace's papers", async ({ page, request, paperId, workspaceId, workspaceName }) => {

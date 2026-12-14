@@ -67,7 +67,8 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
         {title ?? 'Loading…'}
       </h1>
       {paper && (
-        <div className="hidden shrink-0 items-center gap-1 whitespace-nowrap md:flex">
+        // A phone has no room beside the title: there they take the second line. Nothing to say takes no line.
+        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap empty:hidden max-md:order-last max-md:w-full max-md:px-1.5 max-md:pb-1.5">
           <UnusualBadges paper={paper} />
         </div>
       )}

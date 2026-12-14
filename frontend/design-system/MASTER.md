@@ -861,7 +861,7 @@ Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Act
   holds what is needed now and then: Show sections ▸, Capture table, Note on figure, Edit details…, Tags (n) ▸ (by
   workspace). Without a PDF only the last two. Whatever is switched on there shows in the toolbar until it is off, and
   switching it off, or closing the dialog, puts the keyboard on Tools. Below `md` the words "Library", "Reading: …" and
-  "Tools" are for screen readers only, and the percentage and labels hide. The title keeps at least 7 rem: a lens and a drawing mode both on
+  "Tools" are for screen readers only, the percentage hides, and the labels take a second line. The title keeps at least 7 rem: a lens and a drawing mode both on
   take a second line.
 - **Why this paper is here:** a plain muted line under the toolbar (`.reading-context-banner`), only for workspaces that
   gave the paper a priority or a note.
