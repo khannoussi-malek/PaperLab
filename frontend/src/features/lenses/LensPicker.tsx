@@ -5,15 +5,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { lensNotice } from './lenses'
 import type { LensReader } from './useLensReader'
 
-/** The toolbar's lens: a Select of the API's lenses, then ◀ n/N ▶ over the lens's runs (spec §5). */
-export function LensPicker({ reader }: { reader: LensReader }) {
+/** The toolbar's lens while one is on: a Select of the API's lenses, then ◀ n/N ▶ over the lens's runs (spec §5). Full
+ * paper is the normal state, so it shows nothing; `onFull` says this just went, with the keyboard that was in it. */
+export function LensPicker({ reader, onFull }: { reader: LensReader; onFull?: () => void }) {
   const { lensId, lens, lenses, runCount, runIndex } = reader
+  if (lensId === 'full') return null
   const notice = lens && lensNotice(lens, true, reader.headed)
   return (
     <div className="flex items-center gap-1">
-      <Select value={lensId} onValueChange={(value) => reader.pick(value as LensId)} disabled={lenses.length === 0}>
+      <Select value={lensId} onValueChange={(value) => {
+          reader.pick(value as LensId)
+          if (value === 'full') onFull?.()
+        }}>
         {/* "Show:" so it reads as a filter on the pages, not a mode. */}
-        <SelectTrigger size="sm" aria-label="Show sections" className="w-48">
+        <SelectTrigger size="sm" aria-label="Show sections" className="w-48 max-md:w-32">
           <span className="text-muted-foreground">Show:</span>
           <SelectValue placeholder="Full paper">{lens?.label}</SelectValue>
         </SelectTrigger>
@@ -25,7 +30,7 @@ export function LensPicker({ reader }: { reader: LensReader }) {
           ))}
         </SelectContent>
       </Select>
-      {lensId !== 'full' && runCount > 0 && (
+      {runCount > 0 && (
         <>
           <Button
             variant="ghost"

@@ -63,7 +63,7 @@ vi.mock('@/features/discovery/SimilarTab', () => ({ SimilarTab: () => null }))
 vi.mock('@/features/references/ReferencesTab', () => ({ ReferencesTab: () => null }))
 vi.mock('@/features/evidence/EvidencePanel', () => ({ EvidencePanel: () => null }))
 vi.mock('@/features/library/GetPdfActions', () => ({ GetPdfActions: () => null }))
-vi.mock('@/features/reader/PaperTagChips', () => ({ PaperTagChips: () => null }))
+vi.mock('@/features/reader/PaperTagMenu', () => ({ PaperTagMenu: () => null }))
 vi.mock('@/features/reader/ReadingContextBanner', () => ({ ReadingContextBanner: () => null }))
 // The self check's Write it sits at the end of passes 1 and 2 in the Read tab.
 vi.mock('@/features/triage/PassFooter', () => ({

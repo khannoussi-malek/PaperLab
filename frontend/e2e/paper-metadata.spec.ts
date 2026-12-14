@@ -1,4 +1,4 @@
-import { FIXTURE_TITLE, expect, openReader, test } from './fixtures'
+import { FIXTURE_TITLE, expect, openReader, test, pickTool } from './fixtures'
 
 test('a retracted paper shows a banner above the pages, and only while it is retracted', async ({
   page,
@@ -39,7 +39,7 @@ test('corrected details persist across a reload, and marking the paper retracted
   paperId,
 }) => {
   const line = await openReader(page, paperId)
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   const dialog = page.getByRole('dialog', { name: 'Edit details' })
   await dialog.getByLabel('Title').fill('Corrected Fixture Title')
   await dialog.getByLabel('Authors').fill('Ada Lovelace\nAlan Turing')
@@ -58,7 +58,7 @@ test('corrected details persist across a reload, and marking the paper retracted
   await expect(line).toBeVisible()
   await expect(heading).toBeVisible()
   await expect(page.locator('.retraction-banner')).toBeVisible()
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   await expect(dialog.getByLabel('Authors')).toHaveValue('Ada Lovelace\nAlan Turing')
   await expect(dialog.getByLabel('Year')).toHaveValue('1843')
   await expect(dialog.getByLabel('Abstract')).toHaveValue('A corrected abstract for the fixture paper.')
@@ -67,7 +67,7 @@ test('corrected details persist across a reload, and marking the paper retracted
 
 test('a correction the server refuses keeps the dialog open to fix it', async ({ page, request, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   const dialog = page.getByRole('dialog', { name: 'Edit details' })
   await dialog.getByLabel('DOI').fill('not a doi')
   await dialog.getByRole('button', { name: 'Save' }).click()
@@ -83,7 +83,7 @@ test('a correction the server refuses keeps the dialog open to fix it', async ({
 
 test('a 10,000-character abstract keeps Save and Cancel reachable, and still saves', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   const dialog = page.getByRole('dialog', { name: 'Edit details' })
   const longAbstract = 'a '.repeat(5000) // exactly 10,000 chars, the field's maxLength
   await dialog.getByLabel('Abstract').fill(longAbstract)
@@ -98,13 +98,13 @@ test('a 10,000-character abstract keeps Save and Cancel reachable, and still sav
   await expect(dialog).toBeHidden()
 
   await page.reload()
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   await expect(dialog.getByLabel('Abstract')).toHaveValue(longAbstract.trim())
 })
 
 test('a whitespace-only title disables Save', async ({ page, paperId }) => {
   await openReader(page, paperId)
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   const dialog = page.getByRole('dialog', { name: 'Edit details' })
   await dialog.getByLabel('Title').fill('   ')
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()

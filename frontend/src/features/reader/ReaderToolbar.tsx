@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Paper } from '@/entities'
-import { Frame, Table2, ZoomIn, ZoomOut } from 'lucide-react'
+import { Frame, Table2, X, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
 import { glass } from '@/components/glass'
 import { ModeToggle } from '@/components/mode-toggle'
 import { delayedIn } from '@/components/motion'
@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ReadingChip } from '@/features/triage/ReadingChip'
 import { PaperDetailsDialog } from './PaperDetailsDialog'
-import { SourceBadges } from './SourceBadges'
+import { focusReaderTools, ReaderTools } from './ReaderTools'
+import { UnusualBadges } from './SourceBadges'
 import { ZOOM_STEPS } from './zoom'
 
 type Props = {
@@ -19,61 +20,61 @@ type Props = {
   capturing: boolean
   onCaptureChange: (on: boolean) => void
   /** Whether dragging on the pages draws a box on a figure to note. */
-  drawingFigure?: boolean
-  onDrawingFigureChange?: (on: boolean) => void
+  drawingFigure: boolean
+  onDrawingFigureChange: (on: boolean) => void
   /** Opens the Read tab on the reader's next pass (the reading chip). */
   onOpenReading: () => void
-  /** The paper's tag chips; the page supplies them so the toolbar stays free of data hooks. */
-  tags?: React.ReactNode
-  /** The reading lens picker and its steps (M16), after the reading chip and before Capture table; shown only with a PDF. */
+  /** The lens that is on, with its steps (M16); nothing on Full paper. Shown only with a PDF, like the lens menu. */
   lensControl?: ReactNode
+  lensItems?: ReactNode
+  /** The paper's tags for the Tools menu; the page supplies them so the toolbar stays free of data hooks. */
+  tagItems?: ReactNode
 }
 
-export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCaptureChange, drawingFigure = false, onDrawingFigureChange, onOpenReading, tags, lensControl }: Props) {
+/** A drawing mode that is on: pressed, and one press switches it off (as Esc does). */
+function ModeOn({ icon: Icon, label, onOff }: { icon: LucideIcon; label: string; onOff: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-pressed
+      title="Draw a box on the page. Esc or a click here stops."
+      className="shrink-0 border-primary bg-primary/10 text-primary"
+      onClick={() => {
+        onOff()
+        focusReaderTools()
+      }}
+    >
+      <Icon aria-hidden />
+      {label}
+      <X aria-hidden />
+    </Button>
+  )
+}
+
+export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCaptureChange, drawingFigure, onDrawingFigureChange, onOpenReading, lensControl, lensItems, tagItems }: Props) {
+  const [editing, setEditing] = useState(false)
   const title = paper?.title
   // A paper saved without its PDF has no pages to zoom or capture from; while it loads, the controls show as usual.
   const pages = paper?.has_pdf !== false
   return (
-    <>
-    <header data-glass-area="reader" className={cn('col-span-full flex h-11 items-center gap-1 border-b border-glass-border px-2', glass)}>
+    // Where a lens or a drawing mode that is on leaves the title no room, the bar takes a second line.
+    <header data-glass-area="reader" className={cn('col-span-full flex min-h-11 flex-wrap items-center gap-1 border-b border-glass-border px-2', glass)}>
       <Button variant="ghost" size="sm" asChild className="shrink-0 text-muted-foreground">
-        <a href="#/">← Library</a>
+        <a href="#/">← <span className="max-md:sr-only">Library</span></a>
       </Button>
-      <h1 className={cn('mx-1.5 min-w-0 flex-1 truncate font-heading text-base leading-none font-semibold', title === undefined && delayedIn)} title={title}>
+      <h1 className={cn('mx-1.5 min-w-28 flex-1 truncate font-heading text-base leading-none font-semibold', title === undefined && delayedIn)} title={title}>
         {title ?? 'Loading…'}
       </h1>
       {paper && (
         <div className="hidden shrink-0 items-center gap-1 whitespace-nowrap md:flex">
-          <SourceBadges paper={paper} />
+          <UnusualBadges paper={paper} />
         </div>
       )}
       {paper && <ReadingChip paper={paper} onOpen={onOpenReading} />}
       {pages && lensControl}
-      {pages && (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={capturing}
-          className="aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
-          onClick={() => onCaptureChange(!capturing)}
-        >
-          <Table2 aria-hidden />
-          Capture table
-        </Button>
-      )}
-      {pages && onDrawingFigureChange && (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={drawingFigure}
-          className="aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
-          onClick={() => onDrawingFigureChange(!drawingFigure)}
-        >
-          <Frame aria-hidden />
-          Note on figure
-        </Button>
-      )}
-      {paper && <PaperDetailsDialog paper={paper} />}
+      {pages && capturing && <ModeOn icon={Table2} label="Capture table" onOff={() => onCaptureChange(false)} />}
+      {pages && drawingFigure && <ModeOn icon={Frame} label="Note on figure" onOff={() => onDrawingFigureChange(false)} />}
       {pages && (
         <>
           <Button
@@ -85,7 +86,7 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
           >
             <ZoomOut aria-hidden />
           </Button>
-          <span className="zoom-level min-w-12 text-center text-sm tabular-nums">
+          <span className="zoom-level min-w-12 text-center text-sm tabular-nums max-md:hidden">
             {Math.round(ZOOM_STEPS[zoomIndex] * 100)}%
           </span>
           <Button
@@ -99,17 +100,25 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
           </Button>
         </>
       )}
+      {paper && (
+        <ReaderTools
+          onCapture={pages ? () => onCaptureChange(true) : undefined}
+          onDrawFigure={pages ? () => onDrawingFigureChange(true) : undefined}
+          onEditDetails={() => setEditing(true)}
+          lensItems={pages && lensItems}
+          tagItems={tagItems}
+        />
+      )}
       <ModeToggle />
+      {paper && editing && (
+        <PaperDetailsDialog
+          paper={paper}
+          onClose={() => {
+            setEditing(false)
+            focusReaderTools()
+          }}
+        />
+      )}
     </header>
-    {paper && (
-      /* Tags wrap in their own row so they never squeeze the title; on wide screens the row only shows when there are tag chips (links). */
-      <div className={cn('flex flex-wrap items-center gap-1 border-b border-glass-border px-3 py-1.5 md:hidden md:has-[a]:flex', glass)}>
-        <span className="flex gap-1 md:hidden">
-          <SourceBadges paper={paper} />
-        </span>
-        {tags}
-      </div>
-    )}
-    </>
   )
 }

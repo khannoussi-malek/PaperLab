@@ -357,7 +357,7 @@ fields validation" --domain ux`: mark required fields, show loading then success
   "This paper has been retracted", then "Check the retraction notice before relying on its findings." and the DOI link
   when there is one. `text-destructive` on `card`, full opacity for both the title and the description (the banner's
   own class overrides `alert.tsx`'s `/90` description, which measures 4.32:1 here -- under AA): 4.8:1 light, 5.3:1 dark.
-- **Edit details:** an outline "Edit details" button (`PencilLine`) in the reader toolbar opens a shadcn `Dialog`:
+- **Edit details:** "Edit details…" (`PencilLine`) in the reader's Tools menu opens a shadcn `Dialog`:
   Title (required), Authors (`Textarea`, one per line), Year and Venue side by side, DOI, Abstract (`Textarea`), and
   a "Retracted" `Checkbox`. Save is disabled until something changed and reads "Saving…" while it runs. A refusal
   shows a destructive `Alert` inside the dialog, which stays open with the draft. Only changed fields are sent: the
@@ -599,7 +599,8 @@ shadcn `Select`, never a native select) and the dataviz skill (below).
   `Hash` (numbers) icon, the name (truncated, full text in `title`), "p. 7 · 3 rows × 4 columns" or "5 numbers", then
   ghost buttons "Show in paper" (`Crosshair`, tables only), "Open" (a link to the dataset page) and "Quick chart"
   (`ChartColumn`).
-- **Capture table:** an outline toggle "Capture table" (`Table2`, `aria-pressed`) in the reader toolbar. While on, the
+- **Capture table:** "Capture table" (`Table2`) in the reader's Tools menu; while on, a pressed button of that name in
+  the toolbar, with an `X`. While on, the
   pages show a crosshair, text can't be selected, and dragging draws a `.capture-box` (2 px `primary` outline,
   `primary/10` fill, never glass). Escape or the toggle leaves the mode. Releasing opens the "Capture table" dialog
   (`max-w-5xl`, strong glass): the PDF crop rendered with PDF.js at 2× (`.capture-crop`), a "Table name" field
@@ -855,6 +856,15 @@ submit.
 
 Patterns from ui-ux-pro-max (`--domain ux`): *Deep Linking*, *Back Button*, *Active State*, *Disabled States* (§10, References).
 
+- **The reader's toolbar:** back to the Library, the title (it takes all the room left), labels only for something unusual
+  (`UnusualBadges`), the reading chip, what is switched on, zoom, **Tools** (`ReaderTools`, `Wrench`) and the theme. Tools
+  holds what is needed now and then: Show sections ▸, Capture table, Note on figure, Edit details…, Tags (n) ▸ (by
+  workspace). Without a PDF only the last two. Whatever is switched on there shows in the toolbar until it is off, and
+  switching it off, or closing the dialog, puts the keyboard on Tools. Below `md` the words "Library", "Reading: …" and
+  "Tools" are for screen readers only, and the percentage and labels hide. The title keeps at least 7 rem: a lens and a drawing mode both on
+  take a second line.
+- **Why this paper is here:** a plain muted line under the toolbar (`.reading-context-banner`), only for workspaces that
+  gave the paper a priority or a note.
 - **The reader's control (since #298):** a ghost `sm` chip in `ReaderToolbar` named "Reading: <state>" ("Not started"
   when nothing is set). It opens the side panel's **Read** tab on the next pass (`nextStep`). Each pass ends with a
   footer (`PassFooter`): "Mark pass n done" (or "Pass n done ✓" + Undo), at pass 1 the **Decision** group (Keep /
@@ -1206,8 +1216,8 @@ unfocused content reading focus mode"; *Active State* (Medium) and *Smooth Scrol
 navigation counter"; *Disclaimer* (High) and *Feedback Loop* (Low) for "AI generated summary card label";
 "overflowing tabs narrow panel" returned nothing.
 
-- **Lens picker:** in `ReaderToolbar`, after the Reading chip and before Capture table: a `w-48` `sm` shadcn `Select`
-  named "Show sections" (a "Show:" prefix before the value),
+- **Lens picker:** **Show sections ▸** in the reader's Tools menu (radio items). While a lens other than Full paper is on,
+  the toolbar shows a `w-48` `sm` shadcn `Select` named "Show sections" (a "Show:" prefix before the value), both
   listing the API's lenses in its order (Full paper, Key ideas, Critical check, How they did it, Related work). The
   reader always opens on Full paper; the pick isn't remembered.
 - **Steps:** when the lens isn't Full paper and has sections, ghost icon buttons "Previous lens section" /

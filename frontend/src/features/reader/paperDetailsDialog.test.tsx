@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Paper } from '@/entities'
 import { PaperDetailsDialog } from './PaperDetailsDialog'
@@ -12,10 +12,9 @@ const open =  (over: Partial<Paper>) => {
   const paper = { id: 'p1', title: 'T', authors: [], abstract: '', manual_fields: [], field_sources: {}, has_pdf: true, ...over } as unknown as Paper
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PaperDetailsDialog paper={paper} />
+      <PaperDetailsDialog paper={paper} onClose={() => {}} />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: /edit details/i }))
 }
 
 describe('PaperDetailsDialog', () => {

@@ -10,14 +10,16 @@ import { cn } from '@/lib/utils'
 import { AddNumberDialog } from '@/features/datasets/AddNumberDialog'
 import { CaptureTableDialog } from '@/features/datasets/CaptureTableDialog'
 import { useCaptureDrag } from '@/features/datasets/useCaptureDrag'
+import { LensMenu } from '@/features/lenses/LensMenu'
 import { LensPicker } from '@/features/lenses/LensPicker'
 import { useLensReader } from '@/features/lenses/useLensReader'
 import { browserStorage } from '@/components/highlightColors'
 import { loadPanelWidth, panelTrack, savePanelWidth } from '@/components/panelWidth'
 import { READER_PANEL } from '@/features/reader/panelWidth'
 import { ReaderContextMenu } from '@/features/reader/ReaderContextMenu'
-import { PaperTagChips } from '@/features/reader/PaperTagChips'
+import { PaperTagMenu } from '@/features/reader/PaperTagMenu'
 import { ReaderToolbar } from '@/features/reader/ReaderToolbar'
+import { focusReaderTools } from '@/features/reader/ReaderTools'
 import { ReadingContextBanner } from '@/features/reader/ReadingContextBanner'
 import { PublishedVersionBanner } from '@/features/reader/PublishedVersionBanner'
 import { RetractionBanner } from '@/features/reader/RetractionBanner'
@@ -142,8 +144,9 @@ export function ReaderPage({ paperId, tab, target }: Props) {
           drawingFigure={captureDrag.drawingFigure}
           onDrawingFigureChange={captureDrag.setDrawingFigure}
           onOpenReading={() => showTab(nextStep(paper.data?.reading_pass ?? 0))}
-          tags={paper.data && <PaperTagChips paperId={paper.data.id} />}
-          lensControl={<LensPicker reader={lensReader} />}
+          lensControl={<LensPicker reader={lensReader} onFull={focusReaderTools} />}
+          lensItems={<LensMenu reader={lensReader} />}
+          tagItems={<PaperTagMenu paperId={paperId} />}
         />
         {paper.data?.is_retracted && <RetractionBanner paper={paper.data} />}
         {paper.data?.published_doi && <PublishedVersionBanner paper={paper.data} />}

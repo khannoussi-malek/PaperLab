@@ -26,7 +26,13 @@ it('drops the role-fix hint for a paper with no headings', () => {
   expect(document.querySelector('.lens-empty')).toHaveTextContent(/^This paper has no sections for Related work\.$/)
 })
 
-it('says nothing for a lens with sections or for Full paper', () => {
+it('shows nothing at all on Full paper, the normal state', () => {
+  picker(lens({ id: 'full', label: 'Full paper' }))
+  expect(screen.queryByRole('combobox')).toBeNull()
+  expect(document.querySelector('.lens-empty')).toBeNull()
+})
+
+it('says nothing for a lens with sections', () => {
   picker(lens({ chunk_ids: ['c1'] }))
   expect(document.querySelector('.lens-empty')).toHaveTextContent(/^$/)
   expect(screen.queryByText(/no sections/)).toBeNull()

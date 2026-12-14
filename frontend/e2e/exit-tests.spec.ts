@@ -10,7 +10,7 @@ import {
   removePaperAndNotes,
   selectAllOf,
   test,
-  uploadAndWaitUntilReady, openView } from './fixtures'
+  uploadAndWaitUntilReady, openView, pickTool } from './fixtures'
 
 // citation-paper.pdf (fixtures/make_citation_paper.py): page 2 has "Figure 1: A figure caption." at (316, 400).
 const CITATION_FILE = fileURLToPath(new URL('./fixtures/citation-paper.pdf', import.meta.url))
@@ -66,7 +66,7 @@ test('a figure note survives a reload as an unfilled outline, with the caption a
   try {
     await openReader(page, id, 'Fixtures cite fixtures')
     const toggle = page.getByRole('button', { name: 'Note on figure' })
-    await toggle.click()
+    await pickTool(page, 'Note on figure')
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await page.locator('.pdf-page[data-page="2"]').scrollIntoViewIfNeeded()
     await dragBox(page, 2, FIGURE_BOX)
@@ -92,11 +92,11 @@ test('a figure note survives a reload as an unfilled outline, with the caption a
     expect(rect!.y - pageBox!.y).toBeCloseTo(FIGURE_BOX[1] * scale, -1)
 
     const capture = page.getByRole('button', { name: 'Capture table' })
-    await capture.click()
+    await pickTool(page, 'Capture table')
     await expect(capture).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('section.cursor-crosshair')).toHaveCount(1)
     await page.keyboard.press('Escape')
-    await expect(capture).toHaveAttribute('aria-pressed', 'false')
+    await expect(capture).toHaveCount(0)
   } finally {
     await removePaperAndNotes(request, id)
   }
