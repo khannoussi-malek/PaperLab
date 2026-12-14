@@ -321,10 +321,19 @@ export async function openSectionBriefs(page: Page): Promise<Locator> {
   return page.getByRole('region', { name: 'Section by section' })
 }
 
-/** Picks a reading lens in the reader's toolbar. */
+/** Picks an item of the reader's Tools menu: "Capture table", "Note on figure" or "Edit details…". */
+export async function pickTool(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('menuitem', { name }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0) // fading out, it takes focus back and would eat the next key
+}
+
+/** Picks a reading lens in the reader's Tools menu. */
 export async function pickLens(page: Page, label: string) {
-  await page.getByRole('combobox', { name: 'Show sections' }).click()
-  await page.getByRole('option', { name: label }).click()
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('menuitem', { name: 'Show sections' }).click()
+  await page.getByRole('menuitemradio', { name: label }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
 }
 
 /** Drags a box over `region` (PDF points, top-left origin) on a page, at whatever zoom the reader shows. */

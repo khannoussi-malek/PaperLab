@@ -37,7 +37,8 @@ export function useCaptureDrag(scale: number, onFigure: (page: number, region: P
 
   useEffect(() => {
     if (!capturing) return
-    const leave = (event: KeyboardEvent) => event.key === 'Escape' && setModeTo(null)
+    // An open menu takes Esc for itself (Radix marks it handled); only the next one leaves the mode.
+    const leave = (event: KeyboardEvent) => event.key === 'Escape' && !event.defaultPrevented && setModeTo(null)
     window.addEventListener('keydown', leave)
     return () => window.removeEventListener('keydown', leave)
   }, [capturing, setModeTo])

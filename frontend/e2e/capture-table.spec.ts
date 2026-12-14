@@ -1,9 +1,9 @@
-import { dragBox, expect, openReader, TABLE_LINE, test } from './fixtures'
+import { dragBox, expect, openReader, TABLE_LINE, test, pickTool } from './fixtures'
 
 test('drawing a box over a table previews its grid; fixing it and saving outlines the table and lists it', async ({ page, request, tablePaperId }) => {
   await openReader(page, tablePaperId, TABLE_LINE)
   const toggle = page.getByRole('button', { name: 'Capture table' })
-  await toggle.click()
+  await pickTool(page, 'Capture table')
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await dragBox(page, 1, [60, 145, 420, 200])
 
@@ -34,19 +34,20 @@ test('drawing a box over a table previews its grid; fixing it and saving outline
 
 test('capture mode stops text selection, a click-sized drag does nothing, and Escape leaves the mode', async ({ page, tablePaperId }) => {
   await openReader(page, tablePaperId, TABLE_LINE)
-  await page.getByRole('button', { name: 'Capture table' }).click()
+  await pickTool(page, 'Capture table')
   await expect(page.locator('section.cursor-crosshair')).toHaveCount(1)
   await dragBox(page, 1, [100, 150, 104, 153])
   await expect(page.getByRole('dialog', { name: 'Capture table' })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Note' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Capture table' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Capture table' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tools' })).toBeFocused()
 })
 
 test('Escape in the middle of a drag leaves the mode and removes the box', async ({ page, tablePaperId }) => {
   await openReader(page, tablePaperId, TABLE_LINE)
   const toggle = page.getByRole('button', { name: 'Capture table' })
-  await toggle.click()
+  await pickTool(page, 'Capture table')
   const box = await page.locator('.pdf-page[data-page="1"]').boundingBox()
   if (!box) throw new Error('page 1 is not rendered')
   const scale = box.width / 612
@@ -57,13 +58,13 @@ test('Escape in the middle of a drag leaves the mode and removes the box', async
 
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle).toHaveCount(0)
   await expect(page.locator('.capture-box')).toHaveCount(0)
 })
 
 test('adding rows and columns in the capture dialog grows the grid without saving it', async ({ page, request, tablePaperId }) => {
   await openReader(page, tablePaperId, TABLE_LINE)
-  await page.getByRole('button', { name: 'Capture table' }).click()
+  await pickTool(page, 'Capture table')
   await dragBox(page, 1, [60, 145, 420, 200])
   const dialog = page.getByRole('dialog', { name: 'Capture table' })
   await expect(dialog.getByRole('textbox', { name: 'Row 1, column 2' })).toHaveValue('88.5')
@@ -77,7 +78,7 @@ test('adding rows and columns in the capture dialog grows the grid without savin
 test('a long table scrolls inside its grid, keeping the crop, name and Save button in view', async ({ page, tablePaperId }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openReader(page, tablePaperId, TABLE_LINE)
-  await page.getByRole('button', { name: 'Capture table' }).click()
+  await pickTool(page, 'Capture table')
   await dragBox(page, 1, [60, 145, 420, 200])
   const dialog = page.getByRole('dialog', { name: 'Capture table' })
   await expect(dialog.getByRole('textbox', { name: 'Row 1, column 2' })).toHaveValue('88.5')

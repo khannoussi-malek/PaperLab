@@ -8,9 +8,9 @@ export function ReadingChip({ paper, onOpen }: { paper: Paper; onOpen: () => voi
   const text = readingChip(paper.reading_pass, paper.triage) ?? 'Not started'
   return (
     // The word "Reading" shows too: "Not started" alone didn't say what hadn't started.
-    <Button variant="ghost" size="sm" onClick={onOpen}>
+    <Button variant="ghost" size="sm" className="shrink-0" onClick={onOpen}>
       <BookOpenCheck aria-hidden />
-      Reading: {text}
+      <span className="max-md:sr-only">Reading: {text}</span>
     </Button>
   )
 }

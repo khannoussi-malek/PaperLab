@@ -1,4 +1,4 @@
-import { dragBox, expect, openReader, selectSubstring, TABLE_LINE, test, openView } from './fixtures'
+import { dragBox, expect, openReader, selectSubstring, TABLE_LINE, test, openView, pickTool } from './fixtures'
 
 test('capture, add a number, add own data, chart all three, fix a cell, open the source, note it, rename, duplicate, edit, dark mode', async ({
   page,
@@ -10,7 +10,7 @@ test('capture, add a number, add own data, chart all three, fix a cell, open the
 
   // 1. Draw a box over the table, fix one cell, save.
   const line = await openReader(page, tablePaperId, TABLE_LINE)
-  await page.getByRole('button', { name: 'Capture table' }).click()
+  await pickTool(page, 'Capture table')
   await dragBox(page, 1, [60, 145, 420, 200])
   const capture = page.getByRole('dialog', { name: 'Capture table' })
   await capture.getByRole('textbox', { name: 'Table name' }).fill(`${dataName} table`)

@@ -1,4 +1,3 @@
-import { PencilLine } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Paper } from '@/entities'
 import { useUpdatePaper } from '@/services/queries'
@@ -13,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -37,27 +35,19 @@ function Field({ id, label, children }: { id: string; label: ReactNode; children
   )
 }
 
-/** The manual correction escape hatch: whatever is saved here, extraction and enrichment never overwrite. */
-export function PaperDetailsDialog({ paper }: { paper: Paper }) {
-  const [open, setOpen] = useState(false)
+/** The manual correction escape hatch: whatever is saved here, extraction and enrichment never overwrite. Mounted while
+ * open, so it always starts from the saved paper, not from an abandoned draft. */
+export function PaperDetailsDialog({ paper, onClose }: { paper: Paper; onClose: () => void }) {
   const [form, setForm] = useState<PaperForm>(() => toForm(paper))
   const save = useUpdatePaper(paper.id)
   const update = toUpdate(paper, form)
   const set = (patch: Partial<PaperForm>) => setForm((current) => ({ ...current, ...patch }))
 
-  function openChange(next: boolean) {
-    if (next) {
-      setForm(toForm(paper)) // start from the saved paper, not an abandoned draft
-      save.reset()
-    }
-    setOpen(next)
-  }
-
   async function submit(event: FormEvent) {
     event.preventDefault()
     try {
       await save.mutateAsync(update)
-      setOpen(false)
+      onClose()
     } catch {
       // shown in the alert below from save.error
     }
@@ -65,13 +55,7 @@ export function PaperDetailsDialog({ paper }: { paper: Paper }) {
 
   const error = save.error?.message
   return (
-    <Dialog open={open} onOpenChange={openChange}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <PencilLine aria-hidden />
-          Edit details
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>

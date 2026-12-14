@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { addPapersVia, expect, FIXTURE_FILE, removePaperAndNotes, test } from './fixtures'
+import { addPapersVia, expect, FIXTURE_FILE, removePaperAndNotes, test, pickTool } from './fixtures'
 import { FREE_SOURCES_ON, MOVES_PAPER_SOURCES, readSourceSettings, setSourceSettings, type SourceSettings } from './paperSources'
 
 // The weekly re-check switch, and the Details dialog's provenance and history (PR 4). API runs with DISCOVERY_PROVIDER=fake.
@@ -58,7 +58,7 @@ async function saveLandingWithoutPdf(page: Page): Promise<string> {
 }
 
 async function openDetails(page: Page) {
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await pickTool(page, 'Edit details…')
   return page.getByRole('dialog', { name: 'Edit details' })
 }
 

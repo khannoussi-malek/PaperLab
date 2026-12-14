@@ -1,26 +1,95 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import type { ComponentProps } from 'react'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import type { Paper } from '@/entities'
 import { ReaderToolbar } from './ReaderToolbar'
 
-vi.mock('./PaperDetailsDialog', () => ({ PaperDetailsDialog: () => null }))
+vi.mock('./PaperDetailsDialog', () => ({
+  PaperDetailsDialog: ({ onClose }: { onClose: () => void }) => <div role="dialog" aria-label="Edit details"><button onClick={onClose}>Cancel</button></div>,
+}))
 vi.mock('@/components/mode-toggle', () => ({ ModeToggle: () => null }))
 
-it('shows the source chips in a row of their own on small screens, and in the header from md up', () => {
-  const paper = { title: 'T', source_type: 'preprint', peer_reviewed: 'false', evidence_access: 'full_text' } as Paper
-  render(<ReaderToolbar paper={paper} zoomIndex={0} onZoomChange={vi.fn()} capturing={false} onCaptureChange={vi.fn()} onOpenReading={vi.fn()} />)
-  const chips = screen.getAllByText('Full text')
-  expect(chips).toHaveLength(2)
-  expect(chips.some((c) => c.closest('.md\\:hidden'))).toBe(true)
-  expect(chips.some((c) => c.closest('header'))).toBe(true)
-  expect(screen.getAllByText('Preprint · not peer-reviewed')).toHaveLength(2)
+const paper = (extra: Partial<Paper> = {}) =>
+  ({ title: 'T', source_type: 'journal_article', peer_reviewed: 'true', evidence_access: 'full_text', ...extra }) as Paper
+
+function toolbar(props: Partial<ComponentProps<typeof ReaderToolbar>> = {}) {
+  const calls = { onCaptureChange: vi.fn(), onDrawingFigureChange: vi.fn(), onOpenReading: vi.fn() }
+  render(
+    <ReaderToolbar paper={paper()} zoomIndex={0} onZoomChange={vi.fn()} capturing={false} drawingFigure={false} {...calls}
+      lensItems={<DropdownMenuItem>Show sections</DropdownMenuItem>} tagItems={<DropdownMenuItem>Tags (2)</DropdownMenuItem>} {...props} />,
+  )
+  return calls
+}
+const tools = () => screen.getByRole('button', { name: 'Tools' })
+async function openTools() {
+  fireEvent.pointerDown(tools())
+  return within(await screen.findByRole('menu'))
+}
+
+it('keeps the bar to the title, the reading state, zoom and one Tools menu', () => {
+  toolbar()
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+    'Reading: Not started', 'Zoom out', 'Zoom in', 'Tools',
+  ])
+})
+
+it('holds the tools in the menu, in order', async () => {
+  toolbar()
+  const menu = await openTools()
+  expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+    'Show sections', 'Capture table', 'Note on figure', 'Edit details…', 'Tags (2)',
+  ])
+})
+
+it('offers only what works without a PDF', async () => {
+  toolbar({ paper: paper({ has_pdf: false }) })
+  expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
+  const menu = await openTools()
+  expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit details…', 'Tags (2)'])
+})
+
+it.each([
+  ['Capture table', 'onCaptureChange', { capturing: true }],
+  ['Note on figure', 'onDrawingFigureChange', { drawingFigure: true }],
+] as const)('%s is switched on from the menu, and off from the bar, which hands the keyboard to Tools', async (name, call, on) => {
+  const off = toolbar()
+  fireEvent.click((await openTools()).getByRole('menuitem', { name }))
+  expect(off[call]).toHaveBeenCalledWith(true)
+  document.body.innerHTML = ''
+
+  const calls = toolbar(on)
+  const pressed = screen.getByRole('button', { name, pressed: true })
+  fireEvent.click(pressed)
+  expect(calls[call]).toHaveBeenCalledWith(false)
+  await waitFor(() => expect(tools()).toHaveFocus())
+})
+
+it('Edit details opens the dialog, and closing it hands the keyboard back to Tools', async () => {
+  toolbar()
+  fireEvent.click((await openTools()).getByRole('menuitem', { name: 'Edit details…' }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Edit details' })).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog', { name: 'Edit details' })).toBeNull()
+  await waitFor(() => expect(tools()).toHaveFocus())
+})
+
+it('a lens that is on shows in the bar', () => {
+  toolbar({ lensControl: <span>lens picker</span> })
+  expect(screen.getByText('lens picker').closest('header')).not.toBeNull()
+})
+
+it('labels only an unusual paper, and lets the title take the room that is left', () => {
+  toolbar()
+  expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(0)
+  expect(screen.getByRole('heading', { level: 1 }).className).toContain('flex-1')
+  document.body.innerHTML = ''
+  toolbar({ paper: paper({ source_type: 'preprint', peer_reviewed: 'false' }) })
+  expect([...document.querySelectorAll('[data-slot="badge"]')].map((b) => b.textContent)).toEqual(['Preprint'])
 })
 
 it('the reading chip says where the reader is and opens the Read tab', () => {
-  const onOpenReading = vi.fn()
-  const paper = { title: 'T', reading_pass: 1, triage: 'later' } as Paper
-  render(<ReaderToolbar paper={paper} zoomIndex={0} onZoomChange={vi.fn()} capturing={false} onCaptureChange={vi.fn()} onOpenReading={onOpenReading} />)
+  const calls = toolbar({ paper: paper({ reading_pass: 1, triage: 'later' }) })
   screen.getByRole('button', { name: 'Reading: Pass 1 · Later' }).click()
-  expect(onOpenReading).toHaveBeenCalled()
+  expect(calls.onOpenReading).toHaveBeenCalled()
 })
