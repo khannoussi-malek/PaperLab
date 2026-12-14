@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, FIXTURE_FILE, openReader, removePaperAndNotes, test, openView } from './fixtures'
+import { expect, FIXTURE_FILE, openReader, openView, removePaperAndNotes, resultsLoaded, test } from './fixtures'
 
 // Same helper as workspace-search.spec.ts/workspace-snowball-prisma.spec.ts's own (not exported there, so
 // duplicated here rather than reaching into a sibling spec file) — polls the run's own status via the API.
@@ -47,7 +47,7 @@ test('shows why a paper is here, its reading queue, and never a not-yet-imported
   const { id: runId } = await startResponse.json()
   await waitForRunToFinish(request, workspaceId, runId)
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
 
   const title = 'paperlab pagination fixture 2'
   const row = page.locator('[data-slot="context-menu-trigger"]', { hasText: title })

@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, test } from './fixtures'
+import { expect, FIXTURE_FILE, openWorkspaceView, removePaperAndNotes, resultsLoaded, test } from './fixtures'
 
 // search_batch's per-source page size (workspace_search.py's PAGE_SIZE_BY_SOURCE) is far bigger than the 3-item
 // pagination fixture (discovery_fake.py's PAGE_PAPERS), so the run's very first batch already stores every hit
@@ -44,7 +44,7 @@ test('search, screen, import a hit, then upload its PDF manually', async ({ page
   // is a belt-and-suspenders check that the pool is actually populated by the time this test looks — not a
   // required workaround for missing invalidation, the way it used to be.
   await page.reload()
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
   // Step 1 counts what is left to screen, from the real API (a mock can't catch a filter the server refuses).
   const stepOne = page.getByRole('tab', { name: /^Search & screen/ })
   await expect(stepOne).toHaveAccessibleName(/, \d+ to screen$/)

@@ -309,6 +309,11 @@ export async function openSearchSetup(page: Page) {
   await openFold(page.locator('main'), 'Search setup')
 }
 
+/** The results list has loaded and has something in it. */
+export async function resultsLoaded(page: Page) {
+  await expect(page.getByText(/[1-9]\d*\+? results? from all searches/)).toBeVisible()
+}
+
 /** The section briefs, now under First pass's fold. */
 export async function openSectionBriefs(page: Page): Promise<Locator> {
   await openView(page, 'First pass')

@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, openFold, openSearchSetup, test } from './fixtures'
+import { expect, openFold, openSearchSetup, resultsLoaded, test } from './fixtures'
 
 async function searchAndWait(page: Page, request: APIRequestContext, workspaceId: string) {
   // arxiv only: the fake stack has no fixtures for bioRxiv/medRxiv, so a run over every source never exhausts.
@@ -14,7 +14,7 @@ async function searchAndWait(page: Page, request: APIRequestContext, workspaceId
     })
     .toBe('exhausted')
   await page.goto(`/#/workspaces/${workspaceId}?tab=search`)
-  await expect(page.getByText(/[1-9]\d* results \(after filters\)/)).toBeVisible()
+  await resultsLoaded(page)
 }
 
 function row(page: Page, title: string) {
@@ -45,7 +45,7 @@ test('the ranked sort learns from decisions and keeps only unscreened hits', asy
   expect(prisma.automation[0]).toContain('prioritised with active learning')
 })
 
-test('criteria and the fake model give suggestion chips, and the reader still decides', async ({
+test('criteria and the fake model give suggestions, and the reader still decides', async ({
   page, request, workspaceId,
 }) => {
   await searchAndWait(page, request, workspaceId)
@@ -53,13 +53,15 @@ test('criteria and the fake model give suggestion chips, and the reader still de
   await openFold(page.locator('main'), 'Screening criteria')
   await page.getByLabel('Include when…').fill('Primary studies on pagination fixtures')
   await page.getByRole('button', { name: 'Save criteria' }).click()
-  await page.getByRole('button', { name: 'Suggest for unscreened results' }).click()
+  await page.getByRole('button', { name: 'Suggest with AI' }).click()
 
   await expect(page.getByText('Suggestions stopped')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Suggest for unscreened results' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Suggest with AI' })).toBeVisible({ timeout: 30_000 })
   const target = row(page, 'paperlab pagination fixture 2')
-  await expect(target.getByText('Suggests: exclude · wrong topic')).toBeVisible()
-  await expect(target.getByRole('button', { name: /Suggests/ })).toHaveCount(0)
+  await expect(target.getByText(/^AI: exclude/)).toBeVisible()
+  await expect(target.getByRole('button')).toHaveCount(1) // its menu: the row offers no verdict to press by mistake
+  await target.click()
+  await expect(page.getByLabel('Result preview').getByText('Suggests: exclude · wrong topic')).toBeVisible()
 
   // The suggestion said exclude; the reader marks it relevant, and that is what sticks.
   await target.getByRole('button', { name: 'Result actions' }).click()
