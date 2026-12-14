@@ -499,6 +499,9 @@ Input with a custom dropdown; Dialog for modal content, High).
   "Add to workspace…" submenu (`DropdownMenuCheckboxItem`s that stay open while ticking), the Reading submenu, on a
   workspace home "Remove from workspace", and last, after a separator, the destructive "Delete from library…" (asks with
   `window.confirm` first). Rows have no trash icon of their own (#299). The right-click menu shows the same items.
+  A row is the title, the byline and, only when there is something unusual to say, a line of labels (`UnusualBadges`):
+  "Retracted", "No PDF yet", "Abstract only" / "Metadata only", "Preprint", "Not peer-reviewed". A published, full-text
+  paper shows none. The side panel (`PaperPreview`) keeps the full set (`SourceBadges`) and the page count.
 - **Paper search:** `PaperList` opens with a search bar (`PaperSearch`), so the library and every workspace's Papers tab
   get it. A shadcn `InputGroup` on glass (`h-10 rounded-xl border-glass-border`): a `Search` icon that turns `primary` while
   the field has focus, the `type="search"` field "Search papers" (placeholder "Search by title, author, year or venue";
@@ -1273,6 +1276,8 @@ The studio's fourth column, "Papers": the workspace's papers as a 3D deck of car
 
 The library and a workspace's Papers tab can show their papers as the studio's deck instead of the list.
 
+- **Place:** the switch, and in a workspace the tag filter on small screens, sit at the end of the search row
+  (`PaperList`'s `controls`) and wrap under it when the column is narrow.
 - **Switch:** a "Show papers as" group of toggle buttons, List and Deck (`aria-pressed`), then an outline **Sort papers (N)**
   button (`data-view-switch="triage"`, N = ready papers still undecided) that opens the triage desk. List is the
   default; the choice is remembered per page and browser (`paperlab-library-view`, `paperlab-workspace-papers-view`).

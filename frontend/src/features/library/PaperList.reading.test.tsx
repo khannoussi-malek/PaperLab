@@ -27,3 +27,16 @@ it('a reading change from the row menu is sent with the library source', async (
   fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Later' }))
   await waitFor(() => expect(put).toHaveBeenCalledWith('p1', { triage: 'later' }, 'library'))
 })
+
+it('a row shows its title and byline, no page count and no label for a normal paper; its controls share the search row', () => {
+  const normal = { ...paper, authors: ['Ada Lee'], year: 2020, venue: 'Sleep', page_count: 13, source_type: 'journal_article', peer_reviewed: 'true', evidence_access: 'full_text' } as Paper
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PaperList papers={[normal]} controls={<button type="button">Deck</button>} />
+    </QueryClientProvider>
+  )
+  const row = document.querySelector('.paper-row')!
+  expect(row).toHaveTextContent('Ada Lee · 2020 · Sleep')
+  expect(row).not.toHaveTextContent(/13 pages|Journal article|Peer-reviewed|Full text/)
+  expect(screen.getByRole('button', { name: 'Deck' }).parentElement).toContainElement(screen.getByRole('searchbox', { name: 'Search papers' }))
+})

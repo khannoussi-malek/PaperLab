@@ -46,14 +46,36 @@ function PublishedChip({ paper }: { paper: Paper }) {
   )
 }
 
-/** Where a paper comes from and how much of it the library can read; one set of chips for the list rows and the reader. */
-export function SourceBadges({ paper }: { paper: Paper }) {
+/** A list row's chips: only what sets a paper apart from a normal one (peer-reviewed, with its PDF read), so a chip in
+ * the list always means something. The preview and the reader show the whole set. */
+export function UnusualBadges({ paper }: { paper: Paper }) {
+  const review = isPublishedCopy(paper) ? null : peerReviewLabel(paper)
+  const preprint = paper.source_type === 'preprint' && paper.peer_reviewed !== 'true' && !isPublishedCopy(paper)
+  return (
+    <>
+      {paper.is_retracted && <Badge variant="destructive" className="retracted font-normal">Retracted</Badge>}
+      {paper.has_pdf === false && <NoPdfBadge />}
+      {paper.has_pdf !== false && paper.evidence_access && paper.evidence_access !== 'full_text' && (
+        <Badge variant="outline" className="evidence-access font-normal">{EVIDENCE[paper.evidence_access]}</Badge>
+      )}
+      {preprint ? (
+        <Badge variant="outline" title={review ?? undefined} className="peer-review font-normal">Preprint</Badge>
+      ) : (
+        paper.peer_reviewed === 'false' && review && <Badge variant="outline" className="peer-review font-normal">{review}</Badge>
+      )}
+    </>
+  )
+}
+
+/** Where a paper comes from and how much of it the library can read: the preview's, the reader's and the sorting desk's
+ * chips. `noPdf` off where "No PDF yet" already shows. */
+export function SourceBadges({ paper, noPdf = true }: { paper: Paper; noPdf?: boolean }) {
   const published = isPublishedCopy(paper)
   const type = SOURCE_TYPES.find((t) => t.value === paper.source_type)?.label
   const review = peerReviewLabel(paper)
   return (
     <>
-      {paper.has_pdf === false && <NoPdfBadge />}
+      {noPdf && paper.has_pdf === false && <NoPdfBadge />}
       {published && <PublishedChip paper={paper} />}
       {!published && type && <Badge variant="secondary" className="source-type font-normal">{type}</Badge>}
       {!published && review && <Badge variant="outline" className="peer-review font-normal">{review}</Badge>}

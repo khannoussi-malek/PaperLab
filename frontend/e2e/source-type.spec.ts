@@ -2,14 +2,16 @@ import { FIXTURE_TITLE, expect, openReader, test } from './fixtures'
 
 // The published-preprint banner is covered in vitest: published_doi is set only by enrichment, so it can't be seeded here.
 
-test('a fixture paper shows its evidence chip in the library and the reader, and a source type set in the dialog sticks', async ({
+test('a fixture paper shows its evidence chip in the side panel and the reader, not on its row, and a source type set in the dialog sticks', async ({
   page,
   request,
   paperId,
 }) => {
   await page.goto('/')
   const row = page.locator('.paper-row').filter({ has: page.locator(`a[href="#/papers/${paperId}"]`) })
-  await expect(row.locator('.evidence-access')).toHaveText('Full text')
+  await row.hover()
+  await expect(page.locator('.paper-preview .evidence-access')).toHaveText('Full text')
+  await expect(row.locator('.evidence-access')).toHaveCount(0) // a row only says what's unusual
 
   const line = await openReader(page, paperId)
   await expect(page.getByRole('heading', { name: FIXTURE_TITLE })).toBeVisible()

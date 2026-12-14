@@ -72,10 +72,6 @@ export function WorkspacePapers({
         <div className="flex items-start gap-6">
           <TagSidebar {...filterProps} />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <TagFilterMenu {...filterProps} />
-              <ViewSwitch view={view} onChange={setView} papers={all} />
-            </div>
             {view === 'list' && selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span role="status" className="text-sm">{selectedIds.length} selected</span>
@@ -86,6 +82,7 @@ export function WorkspacePapers({
               </div>
             )}
             <PaperList
+              controls={<><TagFilterMenu {...filterProps} /><ViewSwitch view={view} onChange={setView} papers={all} /></>}
               selection={view === 'list' ? { selected: new Set(selectedIds), onToggle: toggle } : undefined}
               view={view}
               triage={{ scope: `workspace:${workspaceId}`, sourceLabel: 'this workspace', libraryPapers: all, onExit: exitTriage, onShowKept: () => setView('list') }}
