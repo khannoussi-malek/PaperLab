@@ -75,3 +75,10 @@ test('what you read to decide comes before where it came from', () => {
   follows(screen.getByText('We ran a trial.'), screen.getByText('Found via arXiv'))
   follows(screen.getByText('We ran a trial.'), screen.getByRole('button', { name: 'Find citing & cited papers' }))
 })
+
+test('a rating that failed says so once, with nothing to accept', () => {
+  mount({ ...hit, suggestion: 'unsure', suggestion_note: 'model error', suggestion_flags: ['model_error'] } as unknown as Hit)
+  expect(screen.getByText("The AI couldn't rate this one.")).toBeInTheDocument()
+  expect(screen.queryByText(/model error/)).toBeNull()
+  expect(screen.queryByText('Unsure')).toBeNull()
+})

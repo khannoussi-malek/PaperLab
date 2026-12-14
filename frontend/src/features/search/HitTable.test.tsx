@@ -152,7 +152,7 @@ test('typing in the search box filters the pool by title, client-side, with no n
 
   await waitFor(() => expect(pool().queryByText('Attention Is All You Need')).not.toBeInTheDocument())
   expect(pool().getByText('BERT: Pre-training')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'results' }).parentElement).toHaveTextContent('1 of 2 results (after filters)')
+  expect(screen.getByText('1 of 2 results')).toBeInTheDocument()
   expect(api.listSearchHits).toHaveBeenCalledTimes(callsBeforeTyping)
 })
 
@@ -625,28 +625,28 @@ test('at the bottom with no known next page, real new progress triggers exactly 
   expect(api.listSearchHits).toHaveBeenCalledTimes(2)
 })
 
-test('shows the live raw found count from the run, separate from the deduped "in pool" count', async () => {
-  const run = {
-    id: 'run-1', workspace_id: 'ws-1', query_text: 'q', filters_json: {}, sources_json: ['arxiv', 'openalex'],
-    status: 'running', started_at: '2026-09-24T00:00:00Z', stopped_at: null,
-    stats_json: { per_source_raw_count: { arxiv: 80, openalex: 47 } },
-  }
-
-  renderWithClient(<HitTable workspaceId="ws-1" run={run as never} />)
-  await pool().findByText('a paper about llms')
-
-  // the list's own count first, then where the bigger number comes from, so the two never read as rivals
-  expect(screen.getByRole('button', { name: 'results' }).parentElement).toHaveTextContent(
-    '1 results (after filters) · 127 found before duplicates merged',
-  )
-  expect(screen.getByRole('button', { name: 'How this differs from PRISMA' })).toBeInTheDocument()
-})
-
-test('with no run yet, only the "in pool" count shows — no "found so far" claim with nothing to back it', async () => {
+test('the count says how many results there are and that they come from every search', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
+  expect(screen.getByText('1 result from all searches')).toBeInTheDocument()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search results' }), { target: { value: 'llms' } })
+  expect(screen.getByText('1 of 1 result')).toBeInTheDocument()
+})
 
-  expect(screen.queryByText(/found before duplicates/)).not.toBeInTheDocument()
+test('with more pages to load the count has a plus, so it never reads as the total', async () => {
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [baseHit], next_cursor: 'c2' })
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  expect(await screen.findByText(/^\d+\+ results? from all searches$/)).toBeInTheDocument()
+})
+
+test('in AI score order it says how many results the AI has not rated', async () => {
+  renderWithClient(<HitTable workspaceId="ws-1" unrated={12741} />)
+  await pool().findByText('a paper about llms')
+  expect(screen.queryByText(/have no AI rating/)).toBeNull()
+  expect(screen.queryByLabelText('Score ≥')).toBeNull() // it belongs to the AI's scores, so it shows with them
+  fireEvent.change(screen.getByLabelText('Sort results'), { target: { value: 'ai' } })
+  expect(screen.getByText('12,741 results have no AI rating.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Score ≥')).toBeInTheDocument()
 })
 
 test('a failed import shows an error message', async () => {
@@ -770,13 +770,19 @@ test('a failed bulk import shows an error message', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Bulk import failed')
 })
 
-test('"Clear old results" asks for confirmation before deleting anything', async () => {
+const clearOld = async () => {
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), { button: 0, ctrlKey: false })
+  return screen.findByRole('menuitem', { name: 'Clear old results' })
+}
+
+test('"Clear old results" sits behind More and asks for confirmation before deleting anything', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(false)
   vi.spyOn(api, 'clearSearchHits').mockResolvedValue({ deleted: 5 })
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
+  expect(screen.queryByRole('button', { name: 'Clear old results' })).toBeNull()
 
-  const clear = screen.getByRole('button', { name: 'Clear old results' })
+  const clear = await clearOld()
   // it reaches past this view, so an empty list here does not make it look broken
   expect(clear).toHaveAttribute('title', 'Clears results not yet imported, from every run')
   fireEvent.click(clear)
@@ -790,7 +796,7 @@ test('confirming "Clear old results" deletes the not-yet-imported hits', async (
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  fireEvent.click(await clearOld())
 
   await waitFor(() => expect(api.clearSearchHits).toHaveBeenCalledWith('ws-1'))
 })
@@ -800,7 +806,7 @@ test('a failed clear shows an error message', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('a paper about llms')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  fireEvent.click(await clearOld())
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Clear failed')
 })
@@ -1233,6 +1239,6 @@ test('clearing old results refreshes the ranked list too', async () => {
   renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('Top ranked')
   ranked.mockResolvedValue(hinted({ items: [], total_unscreened: 0, show_stop_hint: false }))
-  fireEvent.click(screen.getByRole('button', { name: 'Clear old results' }))
+  fireEvent.click(await clearOld())
   await waitFor(() => expect(pool().queryByText('Top ranked')).not.toBeInTheDocument())
 })

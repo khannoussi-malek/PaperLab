@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { pageLink } from '@/entities/candidateMeta'
 import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
-import { EXCLUDE_REASONS, canAccept, reasonLabel, sourceLabel } from '@/features/search/hitReview'
+import { EXCLUDE_REASONS, RATING_FAILED, canAccept, failedRating, reasonLabel, sourceLabel } from '@/features/search/hitReview'
 import { WhyTrail } from '@/features/snowball-tree/WhyTrail'
 import { HitSnowball } from '@/features/search/HitSnowball'
 import { SuggestionChip, SuggestionWhy } from '@/features/search/SuggestionChip'
@@ -130,7 +130,9 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
       {list && <HitSnowball key={hit.id} workspaceId={workspaceId} hitId={hit.id} />}
     </>
   )
-  const suggestion = hit.suggestion && (
+  const suggestion = failedRating(hit) ? (
+    <p className="text-xs text-muted-foreground">{RATING_FAILED}.</p>
+  ) : hit.suggestion && (
     <div className="grid gap-1.5 text-xs text-muted-foreground">
       <div className="flex flex-wrap items-center gap-2">
         <SuggestionChip hit={hit} />

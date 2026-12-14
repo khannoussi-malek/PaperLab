@@ -63,7 +63,11 @@ const FLAG_WORDS: Record<string, string> = {
 export const flagWords = (flag: string): string => FLAG_WORDS[flag] ?? flag
 
 const SUGGESTION_WORDS: Record<string, string> = { include: 'include', exclude: 'exclude', unsure: 'unsure' }
-const failedRating = (hit: Hit) => (hit.suggestion_flags ?? []).includes('model_error')
+
+export const RATING_FAILED = "The AI couldn't rate this one"
+
+/** The AI looked and could not rate it: no suggestion, whatever the stored value says. */
+export const failedRating = (hit: Hit) => (hit.suggestion_flags ?? []).includes('model_error')
 
 /** A result row's one status: the reader's decision, else what the AI suggests, else "Unreviewed". "check" stands for
  * any warning on the suggestion (low confidence, a quote that isn't there); the side panel and the row menu say which. */
@@ -77,7 +81,7 @@ export function rowStatus(hit: Hit): string {
 /** The AI's whole suggestion on one line, warnings in words; null without one. */
 export function suggestionDetail(hit: Hit): string | null {
   if (!hit.suggestion) return null
-  if (failedRating(hit)) return "The AI couldn't rate this one"
+  if (failedRating(hit)) return RATING_FAILED
   return [
     `AI suggests: ${SUGGESTION_WORDS[hit.suggestion] ?? hit.suggestion}`,
     hit.suggestion === 'exclude' && reasonLabel(hit.suggestion_reason ?? 'other').toLowerCase(),

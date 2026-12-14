@@ -135,7 +135,7 @@ test('a 409 from Stop (the run already finished naturally) is swallowed, not sho
 
   // The mutation resolves (via a re-fetch of the run) instead of erroring, so the UI catches up to "exhausted"
   // and no alert ever appears.
-  await waitFor(() => expect(screen.getByText(/Finished ·/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/· Finished/)).toBeInTheDocument())
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -162,7 +162,7 @@ test('a run stopped by its time limit says so and how many sources were not fini
   } as never
   vi.mocked(api.getSearchRun).mockResolvedValue(cutRun)
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-2" onRunIdChange={vi.fn()} />)
-  await waitFor(() => expect(screen.getByText('Stopped early after 29 min — 4 sources not finished')).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText('Stopped early after 29 min, 4 sources not finished.')).toBeInTheDocument())
 })
 
 test('a source that failed is named with its reason, even when the run was not cut short', async () => {
@@ -173,7 +173,9 @@ test('a source that failed is named with its reason, even when the run was not c
   } as never
   vi.mocked(api.getSearchRun).mockResolvedValue(failedRun)
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-3" onRunIdChange={vi.fn()} />)
-  await waitFor(() => expect(screen.getByText(/Partial search/)).toBeInTheDocument())
+  expect(await screen.findByText(/Semantic Scholar gave up\. Results may be missing\./)).toBeInTheDocument()
+  expect(screen.queryByRole('listitem')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   expect(screen.getByRole('listitem')).toHaveTextContent('Semantic Scholar: gave up · 0 results, 0 new · Gave up: HTTP 429')
 })
 
@@ -186,7 +188,7 @@ const statsRun = (stats_json: unknown) =>
 test('malformed failure stats do not crash the tab or render a line', async () => {
   vi.mocked(api.getSearchRun).mockResolvedValue(statsRun({ failed_sources: 'arxiv', per_source_error: 'x' }))
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-4" onRunIdChange={vi.fn()} />)
-  await waitFor(() => expect(screen.getByText(/Finished ·/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/· Finished/)).toBeInTheDocument())
   expect(screen.queryByText(/didn't answer/)).toBeNull()
 })
 
@@ -200,9 +202,7 @@ test('a paused run says so in plain words and offers Continue, which calls the A
   vi.mocked(api.getSearchRun).mockResolvedValue(pausedPanelRun as never)
   vi.mocked(api.continueSearchRun).mockResolvedValue({ ...pausedPanelRun, status: 'running', can_continue: false } as never)
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-5" onRunIdChange={vi.fn()} />)
-  await waitFor(() =>
-    expect(screen.getByText(/Paused at 200 results per source per pass; Continue fetches more from 2 sources/)).toBeInTheDocument(),
-  )
+  expect(await screen.findByText(/· Paused/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Continue: fetch the next results from 2 sources' }))
   await waitFor(() => expect(api.continueSearchRun).toHaveBeenCalledWith('ws-1', 'run-5'))
 })
@@ -210,7 +210,7 @@ test('a paused run says so in plain words and offers Continue, which calls the A
 test('no Continue button when the run cannot continue', async () => {
   vi.mocked(api.getSearchRun).mockResolvedValue({ ...pausedPanelRun, can_continue: false, paused_sources: [] } as never)
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-5" onRunIdChange={vi.fn()} />)
-  await waitFor(() => expect(screen.getByText(/Finished ·/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/· Finished/)).toBeInTheDocument())
   expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull()
 })
 
@@ -243,21 +243,20 @@ const summary = {
   sources_json: ['arxiv'], per_source_raw_count: {}, failed_sources: [], hit_count: 12, can_continue: false, sources_left: [], paused_sources: [],
 }
 
-test('the active run is named above the results', async () => {
+test('the open run is one line: its search, its state and what it added', async () => {
   vi.mocked(api.getSearchRun).mockResolvedValue(activeRun)
   vi.spyOn(api, 'listSearchRuns').mockResolvedValue([summary] as never)
   renderWithClient(<SearchTab workspaceId="ws-1" runId="run-1" onRunIdChange={vi.fn()} />)
-  const line = await screen.findByText(/Active run: sleep and memory/)
-  expect(line).toHaveTextContent(/run on Sep 24, 2026/)
-  await waitFor(() => expect(line).toHaveTextContent('12 new results'))
-  // One line for the run: its state leads the same line, so no second status row stacks above the results.
-  expect(line).toHaveTextContent(/^Finished · Active run: sleep and memory/)
-  expect(screen.queryByText(/new in last batch/)).toBeNull() // only while it searches
+  const line = (await screen.findByText('sleep and memory', { selector: 'p > span' })).parentElement!
+  await waitFor(() => expect(line).toHaveTextContent(/^Search: sleep and memory · Finished · 12 new results$/))
+  expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('with no active run it says results come from every run', () => {
+test('with no run open there is no run line; Search setup still says how many runs there are', async () => {
+  vi.spyOn(api, 'listSearchRuns').mockResolvedValue([summary] as never)
   renderWithClient(<SearchTab workspaceId="ws-1" runId={null} onRunIdChange={vi.fn()} />)
-  expect(screen.getByText('Showing results from every run')).toBeInTheDocument()
+  expect(await screen.findByText(/1 run/)).toBeInTheDocument()
+  for (const name of ['Change run', 'Details']) expect(screen.queryByRole('button', { name })).toBeNull()
 })
 
 Element.prototype.scrollIntoView ??= () => {}
@@ -281,13 +280,6 @@ test('Change run scrolls the Runs toggle into view and focuses it', async () => 
   expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
   expect(scroll.mock.contexts[0]).toBe(toggle)
   expect(toggle).toHaveFocus()
-})
-
-test('Change run is hidden when the workspace has no runs', async () => {
-  vi.spyOn(api, 'listSearchRuns').mockResolvedValue([] as never)
-  renderWithClient(<SearchTab workspaceId="ws-1" runId={null} onRunIdChange={vi.fn()} />)
-  await screen.findByText('Showing results from every run')
-  expect(screen.queryByRole('button', { name: 'Change run' })).not.toBeInTheDocument()
 })
 
 test('the run summary line wraps instead of truncating the result count', async () => {

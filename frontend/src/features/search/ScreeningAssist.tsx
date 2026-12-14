@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Sparkles } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
-import { keys, useSaveScreening, useScreeningState, useStartSuggestions, useStopSuggestions } from '@/services/queries'
+import { useEffect, useState } from 'react'
+import { useSaveScreening, useScreeningState } from '@/services/queries'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Term } from '@/components/Term'
 import { Label } from '@/components/ui/label'
-import { Progress } from '@/components/ui/progress'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { errorText } from '@/features/search/schedule'
@@ -115,101 +112,23 @@ export function ScreeningCriteria({ workspaceId, open, onOpenChange, onUnsavedCh
             </select>
           </div>
           <p className="text-xs text-muted-foreground">Off by default. Only free PDFs are imported; your decisions stay yours.</p>
+          {data.capped && (
+            <p className="text-xs text-muted-foreground">
+              Auto pre-screen scored {data.capped} new results, best first; {data.capped_left} wait for Suggest.
+            </p>
+          )}
+          {(data.judged ?? 0) + (data.not_judged ?? 0) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              The model judged {(data.judged ?? 0).toLocaleString('en')}; {(data.not_judged ?? 0).toLocaleString('en')} got no
+              rating because there was no usable abstract or the model failed.
+            </p>
+          )}
         </div>
         </div>
       </details>
       {save.error && (
         <Alert variant="destructive" className="border-glass-border">
           <AlertDescription>{errorText(save.error.message) ?? save.error.message}</AlertDescription>
-        </Alert>
-      )}
-    </div>
-  )
-}
-
-/** Suggest for unscreened results, its progress and its errors: an action, so it stays outside the Search setup fold. */
-export function ScreeningSuggest({ workspaceId, onAddCriteria }: { workspaceId: string; onAddCriteria: () => void }) {
-  const state = useScreeningState(workspaceId)
-  const start = useStartSuggestions(workspaceId)
-  const stop = useStopSuggestions(workspaceId)
-  const client = useQueryClient()
-  const status = state.data?.suggest_status
-  const previous = useRef(status)
-  useEffect(() => {
-    if (previous.current && previous.current !== 'idle' && status === 'idle') {
-      client.invalidateQueries({ queryKey: keys.searchHitsRoot(workspaceId) })
-      client.invalidateQueries({ queryKey: keys.rankedHits(workspaceId) })
-    }
-    previous.current = status
-  }, [status, client, workspaceId])
-
-  if (!state.data) return null
-  const data = state.data
-  const hasCriteria = criteriaSet(data)
-  const running = status !== 'idle'
-  const noModel = data.model_label === null
-  const percent = data.suggest_total > 0 ? Math.round((data.suggest_done / data.suggest_total) * 100) : null
-
-  function onSuggest() {
-    const remote = data.model_is_local === false
-    if (remote && !window.confirm(`Abstracts will be sent to ${data.model_host} and may cost money. Continue?`)) return
-    start.mutate(remote)
-  }
-
-  return (
-    <div className="flex shrink-0 flex-col gap-2 border-b px-3 py-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        {!running && (
-          // Outline, not primary: Start is the step's one primary action. Sparkles marks it as AI.
-          <Button type="button" size="sm" variant="outline" disabled={noModel || !hasCriteria || start.isPending} onClick={onSuggest}>
-            <Sparkles aria-hidden />
-            Suggest for unscreened results
-          </Button>
-        )}
-        {noModel && (
-          <span className="text-xs text-muted-foreground">Set up a chat model in Settings to get suggestions.</span>
-        )}
-        {!noModel && !hasCriteria && !running && (
-          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onAddCriteria}>
-            Add a research question or inclusion criteria first.
-          </Button>
-        )}
-      </div>
-      {data.capped && (
-        <p className="text-xs text-muted-foreground">
-          Auto pre-screen scored {data.capped} new results, best first; {data.capped_left} wait for Suggest.
-        </p>
-      )}
-      {(data.judged ?? 0) + (data.not_judged ?? 0) > 0 && (
-        <p className="text-xs text-muted-foreground">
-          The model judged {data.judged ?? 0}; {data.not_judged ?? 0} got no rating because there was no usable abstract or
-          the model failed.
-        </p>
-      )}
-      {running && (
-        <div className="flex flex-col gap-1.5">
-          <Progress aria-label="Suggesting" value={percent} />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs tabular-nums text-muted-foreground">
-              Suggesting… {data.suggest_done} / {data.suggest_total}
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={status === 'stopping'}
-              onClick={() => stop.mutate()}
-            >
-              Stop
-            </Button>
-          </div>
-        </div>
-      )}
-      {(data.suggest_error || start.error) && (
-        <Alert variant="destructive" className="border-glass-border">
-          <AlertDescription>
-            {data.suggest_error ?? (start.error && (errorText(start.error.message) ?? start.error.message))}
-          </AlertDescription>
         </Alert>
       )}
     </div>
