@@ -65,5 +65,13 @@ test('deciding comes first: Relevant sits above Find citing & cited papers', () 
   const relevant = screen.getByRole('button', { name: 'Relevant' })
   const snowball = screen.getByRole('button', { name: 'Find citing & cited papers' })
   expect(relevant.compareDocumentPosition(snowball) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(screen.getByText('On the list: R relevant · M maybe · N not relevant (pick a reason, Enter) · ↑↓ next')).toBeInTheDocument()
+})
+
+test('what you read to decide comes before where it came from', () => {
+  mount({ ...hit, abstract: 'We ran a trial.', sources: ['arxiv'] } as unknown as Hit)
+  const follows = (first: Element, second: Element) =>
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  follows(screen.getByRole('button', { name: 'Not relevant' }), screen.getByText('We ran a trial.'))
+  follows(screen.getByText('We ran a trial.'), screen.getByText('Found via arXiv'))
+  follows(screen.getByText('We ran a trial.'), screen.getByRole('button', { name: 'Find citing & cited papers' }))
 })

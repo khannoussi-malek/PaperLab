@@ -81,18 +81,17 @@ test('a hit with a linked ExternalRef shows its real title and a compact byline 
   expect(pool().queryByText('a paper about llms')).not.toBeInTheDocument()
 })
 
-test('the row shows a label for the hit\'s first (most-trusted) source; a hit with none shows no label', async () => {
-  const hits: Hit[] = [
-    { ...baseHit, id: 'h1', title: 'Has Sources', normalized_title: 'has sources', sources: ['arxiv', 'openalex'] },
-    { ...baseHit, id: 'h2', title: 'No Sources', normalized_title: 'no sources', sources: [] },
-  ]
-  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: hits, next_cursor: null })
-
+test('a row is a title, a byline and one status: no source name, no score chip, no Accept button', async () => {
+  const hit = { ...baseHit, title: 'Sleep trial', sources: ['arxiv'], suggestion: 'include', suggestion_relevance: 5, suggestion_confidence: 'low' } as Hit
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [hit], next_cursor: null })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  await pool().findByText('Has Sources')
+  await pool().findByText('Sleep trial')
 
-  expect(pool().getByText('arXiv')).toBeInTheDocument()
-  expect(pool().queryByText('OpenAlex')).not.toBeInTheDocument() // only the first (most-trusted) source shows
+  expect(pool().getByText('AI: include 5/5 · check')).toBeInTheDocument()
+  expect(pool().queryByText('arXiv')).toBeNull()
+  expect(pool().queryByText('Unreviewed')).toBeNull()
+  expect(pool().getAllByRole('button')).toEqual([pool().getByRole('button', { name: 'Result actions' })])
+  expect((await preview()).getByRole('button', { name: 'low confidence' })).toBeInTheDocument()
 })
 
 test('the preview panel lists every source that matched the hit, not just the first', async () => {
@@ -876,19 +875,45 @@ test('the AI score order asks the server for sort=ai, and Score ≥ sends min_re
   )
 })
 
-test('a suggested undecided row has an Accept button named after the paper that accepts just that hit', async () => {
+test('the side panel accepts the AI suggestion for just that hit', async () => {
   vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [suggested], next_cursor: null })
   vi.spyOn(api, 'acceptSuggestions').mockResolvedValue({ accepted: 1, skipped: [] })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  fireEvent.click(await pool().findByRole('button', { name: 'Accept AI suggestion: Sleep trial' }))
+  const button = (await preview()).getByRole('button', { name: 'Accept AI suggestion: Sleep trial' })
+  expect(button).toHaveTextContent(/^Accept$/)
+  fireEvent.click(button)
   await waitFor(() => expect(api.acceptSuggestions).toHaveBeenCalledWith('ws-1', ['h1']))
 })
 
-test('the row Accept button names what it accepts', async () => {
-  vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [suggested], next_cursor: null })
+test('the row menu says what the AI suggests, warnings included, and accepts it', async () => {
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({
+    items: [{ ...suggested, suggestion_relevance: 5, suggestion_confidence: 'low' } as Hit], next_cursor: null,
+  })
+  vi.spyOn(api, 'acceptSuggestions').mockResolvedValue({ accepted: 1, skipped: [] })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  const button = await pool().findByRole('button', { name: 'Accept AI suggestion: Sleep trial' })
-  expect(button).toHaveTextContent(/^Accept$/)
+  fireEvent.pointerDown(await pool().findByRole('button', { name: 'Result actions' }), { button: 0, ctrlKey: false })
+  const menu = within(await screen.findByRole('menu'))
+  expect(menu.getByText('AI suggests: include · 5/5 · low confidence')).toBeInTheDocument()
+  fireEvent.click(menu.getByRole('menuitem', { name: 'Accept AI suggestion' }))
+  await waitFor(() => expect(api.acceptSuggestions).toHaveBeenCalledWith('ws-1', ['h1']))
+})
+
+test('A accepts the previewed suggestion once: not with a shortcut, a held key, or nothing to accept', async () => {
+  vi.spyOn(api, 'listSearchHits').mockResolvedValue({
+    items: [suggested, { ...suggested, id: 'h2', title: 'Unsure one', suggestion: 'unsure' }], next_cursor: null,
+  })
+  vi.spyOn(api, 'acceptSuggestions').mockResolvedValue({ accepted: 1, skipped: [] })
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Sleep trial')
+  const list = screen.getByLabelText('Result list')
+  fireEvent.keyDown(list, { key: 'a', metaKey: true }) // select all, the browser's
+  fireEvent.keyDown(list, { key: 'a', repeat: true })
+  fireEvent.keyDown(list, { key: 'a' })
+  await waitFor(() => expect(api.acceptSuggestions).toHaveBeenCalledWith('ws-1', ['h1']))
+  fireEvent.click(pool().getByText('Unsure one'))
+  fireEvent.keyDown(list, { key: 'a' })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(api.acceptSuggestions).toHaveBeenCalledTimes(1)
 })
 
 test('no raw reason code renders in the bulk bar or the preview select', async () => {
@@ -924,8 +949,10 @@ test('no Accept button on a decided row or an unsure suggestion', async () => {
     next_cursor: null,
   })
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  await pool().findByText('Decided')
-  expect(pool().queryByRole('button', { name: /^Accept AI suggestion:/ })).toBeNull()
+  fireEvent.click(await pool().findByText('Decided'))
+  expect(screen.queryByRole('button', { name: /^Accept AI suggestion:/ })).toBeNull()
+  fireEvent.click(pool().getByText('Unsure one'))
+  expect(screen.queryByRole('button', { name: /^Accept AI suggestion:/ })).toBeNull()
 })
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
@@ -954,7 +981,7 @@ test('a failed accept shows the error', async () => {
   vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [suggested], next_cursor: null })
   vi.spyOn(api, 'acceptSuggestions').mockRejectedValue(new Error('Accept failed'))
   renderWithClient(<HitTable workspaceId="ws-1" />)
-  fireEvent.click(await pool().findByRole('button', { name: 'Accept AI suggestion: Sleep trial' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept AI suggestion: Sleep trial' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Accept failed')
 })
 

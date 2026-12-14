@@ -54,3 +54,39 @@ export function reasonLabel(code: string | null | undefined): string {
   if (code == null || code === '') return REASON_LABELS.unspecified
   return REASON_LABELS[code] ?? code
 }
+
+const FLAG_WORDS: Record<string, string> = {
+  no_abstract: 'no abstract',
+  quote_dropped: "a quote didn't match",
+  model_error: 'model error',
+}
+export const flagWords = (flag: string): string => FLAG_WORDS[flag] ?? flag
+
+const SUGGESTION_WORDS: Record<string, string> = { include: 'include', exclude: 'exclude', unsure: 'unsure' }
+const failedRating = (hit: Hit) => (hit.suggestion_flags ?? []).includes('model_error')
+
+/** A result row's one status: the reader's decision, else what the AI suggests, else "Unreviewed". "check" stands for
+ * any warning on the suggestion (low confidence, a quote that isn't there); the side panel and the row menu say which. */
+export function rowStatus(hit: Hit): string {
+  if (hit.stage1_status || !hit.suggestion || failedRating(hit)) return statusLabel(hit.stage1_status)
+  const score = hit.suggestion_relevance == null ? '' : ` ${hit.suggestion_relevance}/5`
+  const warned = hit.suggestion_confidence === 'low' || (hit.suggestion_flags ?? []).length > 0
+  return `AI: ${SUGGESTION_WORDS[hit.suggestion] ?? hit.suggestion}${score}${warned ? ' · check' : ''}`
+}
+
+/** The AI's whole suggestion on one line, warnings in words; null without one. */
+export function suggestionDetail(hit: Hit): string | null {
+  if (!hit.suggestion) return null
+  if (failedRating(hit)) return "The AI couldn't rate this one"
+  return [
+    `AI suggests: ${SUGGESTION_WORDS[hit.suggestion] ?? hit.suggestion}`,
+    hit.suggestion === 'exclude' && reasonLabel(hit.suggestion_reason ?? 'other').toLowerCase(),
+    hit.suggestion_relevance != null && `${hit.suggestion_relevance}/5`,
+    hit.suggestion_confidence === 'low' && 'low confidence',
+    ...(hit.suggestion_flags ?? []).map(flagWords),
+  ].filter(Boolean).join(' · ')
+}
+
+/** Whether Accept has something to turn into a decision: an include or exclude on a result nobody has decided. */
+export const canAccept = (hit: Hit): boolean =>
+  !hit.stage1_status && (hit.suggestion === 'include' || hit.suggestion === 'exclude')
