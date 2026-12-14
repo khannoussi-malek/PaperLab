@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sileo } from 'sileo'
 import type { PackageImportResult, Workspace } from '@/entities'
@@ -72,4 +73,41 @@ test('an import still says how it ended when the list folds meanwhile', async ()
   goTo('w1')
   fail(new Error('no'))
   await waitFor(() => expect(toast).toHaveBeenCalled())
+})
+
+test('the list has folded by the time the rail measures where its highlight goes', async () => {
+  vi.spyOn(api, 'listWorkspaces').mockResolvedValue(many(9))
+  const measured: string[] = []
+  // Stands in for NavRail, which measures the current row in a layout effect when the current page changes.
+  function Rail({ id }: { id: string | null }) {
+    useLayoutEffect(() => {
+      measured.push([...document.querySelectorAll('a')].map((link) => link.textContent).join(''))
+    }, [id])
+    return <WorkspaceSidebar activeId={id} />
+  }
+  const client = new QueryClient()
+  const ui = (id: string | null) => <QueryClientProvider client={client}><Rail id={id} /></QueryClientProvider>
+  const { rerender } = render(ui(null))
+  fireEvent.click(await screen.findByRole('button', { name: 'All 9 workspaces' }))
+  rerender(ui('w1'))
+  expect(measured.at(-1)).toBe('BEFGHI')
+})
+
+test('picking the workspace already open folds the list too', async () => {
+  await open(9, 'w1')
+  fireEvent.click(screen.getByRole('button', { name: 'All 9 workspaces' }))
+  fireEvent.click(screen.getByRole('link', { name: 'B' }))
+  expect(shown()).toBe('BEFGHI')
+})
+
+test('a rename left half typed when the list folds is over, not waiting for the next time it opens', async () => {
+  const { goTo } = await open(9)
+  fireEvent.click(screen.getByRole('button', { name: 'All 9 workspaces' }))
+  fireEvent.pointerDown(screen.getAllByRole('button', { name: 'Workspace actions' })[0])
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Workspace name' }), { target: { value: 'A new' } })
+  goTo('w8')
+  fireEvent.click(screen.getByRole('button', { name: 'All 9 workspaces' }))
+  expect(screen.queryByRole('textbox', { name: 'Workspace name' })).toBeNull()
+  expect(shown()).toBe('ABCDEFGHI')
 })

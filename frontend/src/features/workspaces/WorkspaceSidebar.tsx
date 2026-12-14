@@ -98,12 +98,24 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
   const folds = recent.length < all.length
   const shown = expanded ? all : recent
 
-  // Going to a workspace makes it a recent one, and closes the full list it was picked from.
+  // Going to a workspace makes it a recent one...
   useEffect(() => {
-    if (!activeId) return
-    setOpened(recordOpened(activeId))
-    setExpanded(false)
+    if (activeId) setOpened(recordOpened(activeId))
   }, [activeId])
+
+  // ...and folds the full list it was picked from. While rendering, not in an effect: the rail measures where its
+  // highlight glides to as soon as this is on the page.
+  const [drawnFor, setDrawnFor] = useState(activeId)
+  if (activeId !== drawnFor) {
+    setDrawnFor(activeId)
+    if (activeId && expanded) fold()
+  }
+
+  /** A rename in a row that folds away is over too, or its field would be back the next time the list opens. */
+  function fold() {
+    setExpanded(false)
+    setRenamingId(null)
+  }
 
   const newWorkspaceButtonRef = useRef<HTMLButtonElement>(null)
   const triggerRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -203,6 +215,8 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
                   title={workspace.name}
                   aria-current={workspace.id === activeId ? 'page' : undefined}
                   className={railItem(workspace.id === activeId, true)}
+                  // No page change will fold the list when this is the page already open.
+                  onClick={expanded && workspace.id === activeId ? fold : undefined}
                 >
                   <span className="truncate">{workspace.name}</span>
                 </a>
@@ -260,7 +274,7 @@ export function WorkspaceSidebar({ activeId }: { activeId: string | null }) {
           size="sm"
           aria-expanded={expanded}
           className="justify-start text-muted-foreground"
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => (expanded ? fold() : setExpanded(true))}
         >
           <ChevronDown aria-hidden className={cn('transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-180')} />
           {expanded ? 'Show fewer' : `All ${all.length} workspaces`}
