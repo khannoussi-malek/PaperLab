@@ -486,8 +486,11 @@ confirmation" --domain ux` (highlight the active nav item; confirm before delete
 command searchable list dropdown submenu checkbox" --stack shadcn` (Command for a searchable list rather than an
 Input with a custom dropdown; Dialog for modal content, High).
 - **Sidebar:** the workspaces section of the shell's rail (see Shell): a nested `nav` ("Workspaces") under an
-  uppercase `text-xs` label, the workspaces alphabetically, then a ghost "New workspace" (`Plus`). It is the one part
-  of the rail that can outgrow it, so it takes the rail's scroll. Rows share the rail's own style (`railItem` in
+  uppercase `text-xs` label, then a ghost "New workspace" (`Plus`). With more than 7 workspaces it shows the 6 most
+  recent (last opened in this browser, else newest; the current one always) in alphabetical order, so opening a listed one
+  moves nothing. **All N workspaces** (`ChevronDown`, `aria-expanded`) opens the full list in place, with "Import
+  package…" under it; **Show fewer**, or picking a workspace, folds it. It is the one part of the rail that can outgrow
+  it, so it takes the rail's scroll. Rows share the rail's own style (`railItem` in
   `@/components/nav`): the active one has `aria-current="page"`, `bg-primary/10` and the same 3 px `primary` inset bar
   as the previewed paper row. Each workspace's `EllipsisVertical` "Workspace actions" button stays invisible until its row is hovered
   or focused, like the rows' delete icon.

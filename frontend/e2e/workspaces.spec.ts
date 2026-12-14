@@ -213,3 +213,35 @@ test('right-clicking a paper row opens its menu where the pointer is', async ({
   // The right-click didn't also follow the row's link to the reader.
   await expect(page).not.toHaveURL(/#\/papers\//)
 })
+
+test('a long list shows the recent workspaces; one picked from the full list becomes recent and stays so after a reload', async ({
+  page,
+  request,
+  workspaceName,
+}) => {
+  for (let i = 1; i <= 8; i++) {
+    expect((await request.post('/api/workspaces', { data: { name: `${workspaceName} ${i}` } })).status()).toBe(201)
+  }
+  const oldest = sidebar(page).getByRole('link', { name: `${workspaceName} 1`, exact: true })
+  await page.goto('/')
+  await expect(sidebar(page).getByRole('link')).toHaveCount(6)
+  await expect(oldest).toHaveCount(0)
+
+  await sidebar(page).getByRole('button', { name: /^All \d+ workspaces$/ }).click()
+  await expect(sidebar(page).getByRole('button', { name: 'Import package…' })).toBeVisible()
+  await oldest.click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${workspaceName} 1`)
+  await expect(sidebar(page).getByRole('link')).toHaveCount(6)
+  await expect(oldest).toHaveAttribute('aria-current', 'page')
+
+  await page.goto('/')
+  await page.reload()
+  await expect(sidebar(page).getByRole('link')).toHaveCount(6)
+  await expect(oldest).toBeVisible()
+
+  // The phone's drawer shows the same short list.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: /^All \d+ workspaces$/ })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: `${workspaceName} 1`, exact: true })).toBeVisible()
+})
