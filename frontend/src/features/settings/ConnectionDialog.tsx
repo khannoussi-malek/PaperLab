@@ -195,9 +195,13 @@ export function ConnectionDialog({ open, onOpenChange, connection, preset: start
                 id="connection-base-url"
                 type="url"
                 required
+                aria-describedby="connection-base-url-help"
                 value={form.baseUrl}
                 onChange={(e) => set({ baseUrl: e.target.value })}
               />
+              <p id="connection-base-url-help" className="text-xs text-muted-foreground">
+                For a program on this computer, use localhost, as in http://localhost:11434 for Ollama.
+              </p>
             </div>
           )}
 
