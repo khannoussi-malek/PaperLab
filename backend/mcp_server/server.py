@@ -452,7 +452,8 @@ async def set_paper_doi(paper_id: uuid.UUID, doi: str) -> pipeline.PaperOut:
     nothing, say). The DOI is saved as the owner's own correction, so enrichment never replaces it, and a paper with a
     PDF is re-ingested: it is `uploaded` again and reaches `ready` in a minute or so with the year, venue, source type
     and peer review that DOI gives (get_paper shows them). The paper keeps its id, notes and workspaces. Errors:
-    not_found, invalid_input (not a DOI), doi_taken (another paper holds it: that paper may be this one's copy)."""
+    not_found, gone (merged into another paper), invalid_input (not a DOI), doi_taken (another paper holds it: that
+    paper may be this one's copy)."""
     async with sessions() as session:
         return await pipeline.set_paper_doi(session, paper_id, doi)
 
