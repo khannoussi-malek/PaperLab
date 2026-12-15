@@ -1,7 +1,8 @@
 /**
  * paperlab://papers/<uuid>[?page=N][&chunk=<uuid>] -> the reader's hash route;
  * paperlab://workspaces/<uuid>[?tab=chat|search] -> that workspace's chat (Quick Capture's Ask answer) or search
- * (its Inbox's new results); any other tab is chat.
+ * (its Inbox's new results); any other tab is chat;
+ * paperlab://settings/voice -> Settings → Voice, where a browser sends the reader to turn voice on.
  * Strict: anything else is null.
  */
 const WORKSPACE_TABS = ['chat', 'search'] as const
@@ -15,6 +16,7 @@ export function linkHash(url: string): string | null {
     return null
   }
   const id = u.pathname.slice(1)
+  if (u.href === 'paperlab://settings/voice') return '#/settings/voice'
   if (u.protocol !== 'paperlab:' || !UUID.test(id)) return null
   if (u.hostname === 'workspaces') {
     const tab = WORKSPACE_TABS.find((t) => t === u.searchParams.get('tab')) ?? 'chat'

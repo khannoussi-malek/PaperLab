@@ -32,10 +32,14 @@ export function updateBody(form: ConnectionForm) {
 const ANTHROPIC_HOST = 'api.anthropic.com'
 
 /** The host shown for a connection: Anthropic's own, or the base URL's host (the raw string if it doesn't parse). */
+/** Ways of writing this computer; the API saves each as Docker's name for it, so they are one host. */
+const THIS_COMPUTER = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0', 'host.docker.internal'])
+
 export function hostOf(kind: string, baseUrl: string | null): string {
   if (kind === 'anthropic' || baseUrl === null) return ANTHROPIC_HOST
   try {
-    return new URL(baseUrl).hostname || baseUrl
+    const host = new URL(baseUrl).hostname || baseUrl
+    return THIS_COMPUTER.has(host) ? 'localhost' : host
   } catch {
     return baseUrl
   }

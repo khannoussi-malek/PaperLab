@@ -132,14 +132,18 @@ test('with a voice bridge it shows the switch with its label and help', async ()
   const sw = await screen.findByRole('switch', { name: 'Ask questions out loud' })
   expect(sw).toHaveAttribute('aria-checked', 'false')
   expect(screen.getByText(/Turns your speech into text and reads answers aloud, all on this computer\./)).toBeInTheDocument()
-  expect(screen.queryByText(/docker compose --profile voice/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Open in the PaperLab app' })).not.toBeInTheDocument()
 })
 
-test('without a voice bridge it shows the compose line instead of a switch', async () => {
+test('without a voice bridge it sends the reader to the desktop app, with no command to run', async () => {
   show(off)
-  const line = await screen.findByText(/To use voice, run/)
-  expect(line).toHaveTextContent('To use voice, run docker compose --profile voice up -d in your PaperLab folder.')
-  expect(line.querySelector('code')).toHaveTextContent('docker compose --profile voice up -d')
+  expect(await screen.findByText('Voice is turned on in the PaperLab app, in Settings → Voice.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Open in the PaperLab app' })).toHaveAttribute('href', 'paperlab://settings/voice')
+  expect(screen.getByRole('link', { name: 'Get the app' })).toHaveAttribute(
+    'href',
+    'https://github.com/khannoussi-malek/PaperLab/releases/latest',
+  )
+  expect(screen.queryByText(/docker/i)).not.toBeInTheDocument()
   expect(screen.queryByRole('switch')).not.toBeInTheDocument()
 })
 

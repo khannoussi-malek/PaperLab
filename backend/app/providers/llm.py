@@ -32,7 +32,11 @@ PROVIDER_MESSAGE_CHARS = 300
 
 
 def host_of(base_url: str | None) -> str:
-    return ANTHROPIC_HOST if base_url is None else (urlsplit(base_url).hostname or base_url)
+    """The host a message names. Docker's name for this computer reads as localhost, as the reader typed it."""
+    if base_url is None:
+        return ANTHROPIC_HOST
+    host = urlsplit(base_url).hostname or base_url
+    return "localhost" if host == "host.docker.internal" else host
 
 
 def masked(text: str, api_key: str | None) -> str:

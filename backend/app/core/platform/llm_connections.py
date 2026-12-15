@@ -10,7 +10,8 @@ import logging
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -25,7 +26,12 @@ logger = logging.getLogger(__name__)
 # A hint is the key's last 4 characters, and only for keys of 8 or more, so it never shows most of a key.
 KEY_HINT_CHARS = 4
 KEY_HINT_MIN_LENGTH = 8
-LOCAL_HOSTS = {"localhost", "host.docker.internal"}
+DOCKER_HOST = "host.docker.internal"
+LOCAL_HOSTS = {"localhost", DOCKER_HOST}
+# Inside Docker, localhost is the api's own container, so "Ollama on this computer" is Docker's name for the host.
+# Readers type and see localhost; the saved address is the one Docker reaches. Outside Docker, nothing is swapped.
+IN_DOCKER = Path("/.dockerenv").exists()
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 OLLAMA_CLOUD_HOST = "ollama.com"
 SEED_LABELS = {"ollama": "Ollama", "anthropic": "Anthropic"}
 
@@ -97,6 +103,19 @@ def is_local(kind: str, base_url: str | None, cloud_proxy: bool = False, model: 
     return address.is_loopback or address.is_private
 
 
+def _with_host(url: str, hosts: set[str], host: str) -> str:
+    """`url` with `host` in place of any of `hosts`, port and path kept; unchanged outside Docker."""
+    parts = urlsplit(url)
+    if not IN_DOCKER or parts.hostname not in hosts:
+        return url
+    return urlunsplit(parts._replace(netloc=host + (f":{parts.port}" if parts.port else "")))
+
+
+def shown_url(base_url: str | None) -> str | None:
+    """The address as the reader knows it: Docker's name for this computer reads as localhost."""
+    return None if base_url is None else _with_host(base_url, {DOCKER_HOST}, "localhost")
+
+
 def _check_url(kind: str, base_url: str | None) -> str | None:
     """The address without a trailing slash. Required (http or https) except for anthropic, where it must be empty.
 
@@ -121,7 +140,7 @@ def _check_url(kind: str, base_url: str | None) -> str | None:
         valid = False
     if not valid:
         raise InvalidInput("base_url must be an http:// or https:// address")
-    return url
+    return _with_host(url, LOOPBACK_HOSTS, DOCKER_HOST)
 
 
 def _check_key(kind: str, api_key: str | None) -> str | None:
@@ -150,7 +169,7 @@ async def _views(session: AsyncSession, *where) -> list[ConnectionView]:
             id=c.id,
             kind=c.kind,
             label=c.label,
-            base_url=c.base_url,
+            base_url=shown_url(c.base_url),
             has_key=c.api_key is not None,
             key_hint=key_hint(c.api_key),
             is_local=is_local(c.kind, c.base_url, c.cloud_proxy),

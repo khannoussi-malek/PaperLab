@@ -205,8 +205,9 @@ the newest answer until you press ×.
 - Ask for notes ("create notes to help me understand the method") and each note the answer suggests shows as a card
 with **Save**. A saved note is marked AI, keeps the answer's exact words, and belongs to the papers it cites.
 - Press the microphone to **ask out loud** and hear the answer. Speak over it and it stops, and only the part you heard
-is saved. Turn it on in **Settings → Voice** in the desktop app, on macOS, Windows or Linux. With the two-command
-install, run `docker compose --profile voice up -d` in your PaperLab folder instead. The first time, it downloads two
+is saved. Turn it on in **Settings → Voice** in the desktop app, on macOS, Windows or Linux; in a browser, that page
+opens the app for you. With the two-command install, run `docker compose --profile voice up -d` in your PaperLab
+folder instead. The first time, it downloads two
 speech models, about 600 MB (keep 3 GB of disk free), and Docker needs about 2 GB more memory while voice is on. Your
 speech is turned into text on your computer and never leaves it. The answer still comes from the model you picked in
 the chat panel. **Settings → Voice** also shows how fast each step has been. Wear headphones if your speakers feed back
@@ -670,8 +671,9 @@ Settings live in an optional `.env` beside `docker-compose.yml`: every one has a
 | `EMBED_THREADS`                                             | `4` (or fewer cores)                | Most threads the built-in search model uses while embedding; set it in `docker-compose.yml` under the worker's environment          |
 | `POSTGRES_PASSWORD`, `DATABASE_URL`, `REDIS_URL`, `PDF_DIR` | see `.env.example`                  | Database, queue and PDF storage                                                                                                     |
 
-Ollama listens on IPv4 only by default. If you type `localhost` into a connection's base URL, some systems resolve
-that to `::1` first and the connection fails even though Ollama is running; use `127.0.0.1` instead.
+For a model server on your own computer, type `localhost` in the connection's base URL, as in
+`http://localhost:11434` for Ollama. PaperLab runs in Docker, where `localhost` would mean its own container, so it saves
+the address as `host.docker.internal`, Docker's name for your computer, and still shows `localhost`.
 
 ## How it works
 

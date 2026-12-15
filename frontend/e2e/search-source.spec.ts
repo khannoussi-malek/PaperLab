@@ -177,7 +177,7 @@ test('switching to Ollama without nomic-embed-text offers its pull, which stays 
   const section = page.getByRole('region', { name: 'Search' })
   await section.getByRole('combobox', { name: 'Search source' }).click()
   await page.getByRole('option', { name: 'Ollama', exact: true }).click()
-  await expect(section).toContainText('Runs on host.docker.internal. Nothing leaves your network.')
+  await expect(section).toContainText('Runs on localhost. Nothing leaves your network.')
   await section.getByRole('button', { name: 'Switch search to Ollama' }).click()
   const dialog = page.getByRole('dialog', { name: 'Switch search to Ollama?' })
   await expect(dialog).toContainText("Every paper's passages are embedded again with nomic-embed-text on Ollama, on this computer.")

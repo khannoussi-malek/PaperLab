@@ -379,7 +379,7 @@ class Row:
 @pytest.mark.parametrize(
     ("row", "expected", "host"),
     [
-        (Row("ollama", "Ollama", "http://host.docker.internal:11434"), llm.OllamaLLM, "host.docker.internal"),
+        (Row("ollama", "Ollama", "http://host.docker.internal:11434"), llm.OllamaLLM, "localhost"),
         (Row("openai_compatible", "LM Studio", "http://192.168.1.5:1234/v1"), llm.OpenAICompatibleLLM, "192.168.1.5"),
         (Row("anthropic", "Claude", None, KEY), llm.AnthropicLLM, "api.anthropic.com"),
     ],

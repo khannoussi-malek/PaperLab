@@ -3,7 +3,7 @@ import type { ConnectionForm } from './connectionForm'
 /** A place an OpenAI-compatible connection can point at. Chat POSTs `{baseUrl}/chat/completions`. */
 export type Preset = { name: string; baseUrl: string }
 
-// The API runs in Docker, so servers on this machine (LM Studio, Ollama) are reached through host.docker.internal.
+// Servers on this computer (LM Studio, Ollama) are typed as localhost; the API saves Docker's name for this computer.
 export const PRESETS: Preset[] = [
   { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1' },
   { name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
@@ -11,11 +11,11 @@ export const PRESETS: Preset[] = [
   { name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1' },
   { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1' },
   { name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-  { name: 'LM Studio', baseUrl: 'http://host.docker.internal:1234/v1' },
+  { name: 'LM Studio', baseUrl: 'http://localhost:1234/v1' },
   { name: 'Custom', baseUrl: '' },
 ]
 
-export const OLLAMA_BASE_URL = 'http://host.docker.internal:11434'
+export const OLLAMA_BASE_URL = 'http://localhost:11434'
 
 /**
  * The dialog's name and address after picking a preset: its address, and its name unless the owner typed their own

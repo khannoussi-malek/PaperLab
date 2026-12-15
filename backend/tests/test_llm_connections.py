@@ -32,7 +32,8 @@ async def connection_with_model(session, name="model-a") -> tuple[connections.Co
     return connection, await connections.add_model(session, connection.id, name)
 
 
-async def test_each_kind_is_created_with_its_address_and_key_rules(session):
+async def test_each_kind_is_created_with_its_address_and_key_rules(session, monkeypatch):
+    monkeypatch.setattr(connections, "IN_DOCKER", True)
     ollama = await connections.create_connection(
         session, "ollama", unique_label(), "http://host.docker.internal:11434/", None
     )
@@ -40,7 +41,7 @@ async def test_each_kind_is_created_with_its_address_and_key_rules(session):
     compatible = await openai_connection(session, base_url=" https://openrouter.ai/api/v1/ ")
 
     assert (ollama.kind, ollama.base_url, ollama.has_key, ollama.key_hint, ollama.is_local, ollama.models) == (
-        "ollama", "http://host.docker.internal:11434", False, None, True, []
+        "ollama", "http://localhost:11434", False, None, True, []
     )
     assert (anthropic.base_url, anthropic.has_key, anthropic.key_hint, anthropic.is_local) == (
         None, True, "T123", False
@@ -112,6 +113,33 @@ def test_the_key_hint_is_the_last_four_characters_and_never_most_of_a_short_key(
 )
 def test_is_local_goes_by_host_only(kind, base_url, local):
     assert connections.is_local(kind, base_url) is local
+
+
+@pytest.mark.parametrize("typed", ["http://localhost:11434", "http://127.0.0.1:11434/", "http://[::1]:11434"])
+async def test_this_computer_is_shown_as_localhost_but_saved_as_dockers_name(session, monkeypatch, typed):
+    monkeypatch.setattr(connections, "IN_DOCKER", True)
+
+    created = await connections.create_connection(session, "ollama", unique_label(), typed, None)
+
+    assert created.base_url == "http://localhost:11434"
+    assert (await session.get(LLMConnection, created.id)).base_url == "http://host.docker.internal:11434"
+
+
+async def test_outside_docker_localhost_is_kept_as_typed(session, monkeypatch):
+    monkeypatch.setattr(connections, "IN_DOCKER", False)
+
+    created = await openai_connection(session, base_url="http://localhost:1234/v1")
+
+    assert (await session.get(LLMConnection, created.id)).base_url == "http://localhost:1234/v1"
+
+
+async def test_a_typed_localhost_is_the_same_server_so_the_key_stays(session, monkeypatch):
+    monkeypatch.setattr(connections, "IN_DOCKER", True)
+    connection = await openai_connection(session, base_url="http://host.docker.internal:1234/v1")
+
+    moved = await connections.update_connection(session, connection.id, {"base_url": "http://localhost:1234/v1"})
+
+    assert (moved.base_url, moved.has_key) == ("http://localhost:1234/v1", True)
 
 
 async def test_a_new_address_forgets_that_the_old_server_was_a_cloud_router(session):
@@ -363,3 +391,10 @@ async def test_the_question_for_a_cloud_tag_names_ollama_not_localhost(session):
     with pytest.raises(Conflict) as refused:
         await connections.refuse_unconfirmed_remote(session, False, model.id)
     assert refused.value.details["host"] == "ollama.com"
+
+
+def test_messages_name_this_computer_localhost_not_dockers_name_for_it():
+    from app.providers.llm import host_of
+
+    assert host_of("http://host.docker.internal:11434") == "localhost"
+    assert host_of("https://openrouter.ai/api/v1") == "openrouter.ai"

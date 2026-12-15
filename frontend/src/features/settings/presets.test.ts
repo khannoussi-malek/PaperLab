@@ -11,7 +11,7 @@ describe('applyPreset', () => {
     ['Mistral', 'https://api.mistral.ai/v1'],
     ['DeepSeek', 'https://api.deepseek.com/v1'],
     ['Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'],
-    ['LM Studio', 'http://host.docker.internal:1234/v1'],
+    ['LM Studio', 'http://localhost:1234/v1'],
   ])('%s fills its base URL and names the connection after it', (name, baseUrl) => {
     expect(applyPreset(name, blank)).toEqual({ label: name, baseUrl })
   })
@@ -40,7 +40,7 @@ describe('presetForm', () => {
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
       ...fresh,
     })
-    expect(presetForm('Ollama')).toEqual({ kind: 'ollama', label: 'Ollama', baseUrl: 'http://host.docker.internal:11434', ...fresh })
+    expect(presetForm('Ollama')).toEqual({ kind: 'ollama', label: 'Ollama', baseUrl: 'http://localhost:11434', ...fresh })
     expect(presetForm()).toEqual({ kind: 'openai_compatible', label: '', baseUrl: '', ...fresh })
   })
 })
