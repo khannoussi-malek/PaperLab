@@ -78,6 +78,7 @@ TOOLS = [
     "search_library",
     "set_eligibility",
     "set_manuscript_checklist",
+    "set_paper_doi",
     "set_saved_search_enabled",
     "set_screening_criteria",
     "snowball",

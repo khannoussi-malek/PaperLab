@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.chat import claims, claims_batch
 from app.core.citations import citations_export
 from app.core.notes import evidence_card_views, evidence_cards, notes
-from app.core.papers import papers
+from app.core.papers import enrichment, papers
+from app.core.platform import queue
 from app.core.search import (
     saved_searches,
     schedules,
@@ -103,6 +104,17 @@ async def add_paper_to_workspace(session: AsyncSession, workspace: str, paper_id
 async def remove_paper_from_workspace(session: AsyncSession, workspace: str, paper_id: uuid.UUID) -> Removed:
     await workspaces.remove_paper(session, await workspace_id(session, workspace), paper_id)
     return Removed(workspace=workspace.strip(), paper_id=paper_id)
+
+
+async def set_paper_doi(session: AsyncSession, paper_id: uuid.UUID, doi: str) -> PaperOut:
+    """The app's Edit details DOI (locked against enrichment), then a reingest: ingest trusts a hand-set DOI and fills
+    year, venue, source type and peer review from it. A paper without a PDF only gets the DOI."""
+    paper = await enrichment.correct_metadata(session, paper_id, {"doi": doi})
+    if paper.file_path is not None:
+        await papers.queue_for_reingest(session, paper)
+        await queue.enqueue("ingest_paper", str(paper.id))
+        await session.refresh(paper)
+    return PaperOut.model_validate(paper)
 
 
 async def _refuse_remote(session: AsyncSession, allow_remote: bool) -> None:

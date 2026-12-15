@@ -572,6 +572,7 @@ Adding papers:
 - `import_citations`: a Zotero export (BibTeX, RIS, CSL-JSON, or an "export with files" zip) by path or as text, without duplicates; free copies are fetched like `add_paper` unless `fetch_free_pdfs` is off, entries left without a PDF come back whole in `needs_pdf`, and a big import runs in the background (call again with its `job_id`);
 - `add_paper_to_workspace`: files a library paper in a workspace;
 - `remove_paper_from_workspace`: takes a paper out of a workspace (it stays in the library).
+- `set_paper_doi`: attaches the right DOI to a paper and re-reads its year, venue and peer review from it.
 
 Systematic search and screening:
 - `start_search_run`: searches the chosen sources for a query, for a workspace;
