@@ -269,6 +269,16 @@ async def test_get_paper_shows_reading_pass_and_triage(session, tmp_path):
     assert (card["reading_pass"], card["triage"]) == (3, "drop")
 
 
+async def test_get_paper_shows_volume_issue_and_pages(session, tmp_path):
+    paper, _, _ = await chunked_paper(session, tmp_path, title="Journal paper")
+    paper.volume, paper.issue, paper.pages = "35", "4", "634-639"
+    await session.commit()
+
+    card = (await call("get_paper", paper_id=str(paper.id))).structured_content
+
+    assert (card["volume"], card["issue"], card["pages"]) == ("35", "4", "634-639")
+
+
 async def test_related_papers_respects_hops(session):
     # Bare papers, no chunks: since M7 `related()` shares the graph's edge set, where `similar` is a library-wide
     # top-3 over embeddings. A chunked paper here would also link to whatever else the test database holds, and

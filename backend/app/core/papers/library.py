@@ -76,6 +76,9 @@ class PaperCard:
     authors: list[str]
     year: int | None
     venue: str | None
+    volume: str | None
+    issue: str | None
+    pages: str | None  # a page range ("634-639"), for a citation; page_count is the PDF's length
     doi: str | None
     abstract: str | None
     status: str
@@ -301,6 +304,9 @@ async def paper_card(session: AsyncSession, paper_id: uuid.UUID) -> PaperCard:
         authors=paper.authors,
         year=paper.year,
         venue=paper.venue,
+        volume=paper.volume,
+        issue=paper.issue,
+        pages=paper.pages,
         doi=paper.doi,
         abstract=paper.abstract,
         status=paper.status,
