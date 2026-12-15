@@ -83,3 +83,16 @@ def test_missing_metadata_gives_empty_hints():
 def test_a_publisher_pdf_link_gives_the_doi_without_its_extension():
     link = "https://link.springer.com/content/pdf/10.1007/s10869-023-09910-x.pdf"
     assert normalize_doi(link) == "10.1007/s10869-023-09910-x"
+
+
+def test_a_copyright_line_on_page_one_gives_its_year_but_cited_years_do_not():
+    # An older publisher scan (Behavior Research Methods 2003) has no creation date: only page 1 dates it.
+    page = (
+        "Copyright 2003 Psychonomic Society, Inc.\n634\nBehavior Research Methods, Instruments, & Computers\n"
+        "2003, 35 (4), 634-639\npatterned after the Remote Associates Test (RAT) developed by Mednick (1962)."
+    )
+
+    assert pdf_hints(page, {}).years == {2003}
+    assert pdf_hints("© 2019 Elsevier Ltd. All rights reserved.", {}).years == {2019}
+    assert pdf_hints("(c) 2015 IEEE", {}).years == {2015}
+    assert pdf_hints("as Mednick (1962) and Smith, 2001 found", {}).years == frozenset()

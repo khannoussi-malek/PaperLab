@@ -198,7 +198,7 @@ mcp = PaperLabMCP(
         "by DOI, arXiv ID or PDF link with add_paper (free copies only; add_papers takes up to 50 at once), "
         "or upload_paper for a PDF you already hold, "
         "file them with add_paper_to_workspace and "
-        "take them out with remove_paper_from_workspace. "
+        "take them out with remove_paper_from_workspace; set_paper_doi fixes a paper's DOI and re-reads its metadata. "
         "Systematic search: start_search_run, then get_search_run until it finishes "
         "(stop_search_run ends one early; continue_search_run fetches the next results of a run that "
         "stopped, was cut short or paused; "
@@ -443,6 +443,19 @@ async def remove_paper_from_workspace(workspace: str, paper_id: uuid.UUID) -> pi
     """Use to take a paper out of a workspace. The paper and its notes stay in the library."""
     async with sessions() as session:
         return await pipeline.remove_paper_from_workspace(session, workspace, paper_id)
+
+
+@mcp.tool()
+@recoverable
+async def set_paper_doi(paper_id: uuid.UUID, doi: str) -> pipeline.PaperOut:
+    """Use to attach the right DOI to a library paper that has none or a wrong one (an uploaded PDF whose lookup found
+    nothing, say). The DOI is saved as the owner's own correction, so enrichment never replaces it, and a paper with a
+    PDF is re-ingested: it is `uploaded` again and reaches `ready` in a minute or so with the year, venue, source type
+    and peer review that DOI gives (get_paper shows them). The paper keeps its id, notes and workspaces. Errors:
+    not_found, gone (merged into another paper), invalid_input (not a DOI), doi_taken (another paper holds it: that
+    paper may be this one's copy)."""
+    async with sessions() as session:
+        return await pipeline.set_paper_doi(session, paper_id, doi)
 
 
 @mcp.tool()

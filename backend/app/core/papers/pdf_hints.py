@@ -12,6 +12,8 @@ YEAR_TOLERANCE = 1  # an arXiv preprint and its published version are often date
 # New-style ("1810.04805") or old-style, pre-2007 ("hep-th/9901001", "math.GT/0309136") IDs, an optional "vN" dropped.
 _ARXIV_ID = re.compile(r"arXiv:(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})(?:v\d+)?", re.IGNORECASE)
 _PDF_DATE_YEAR = re.compile(r"D:(\d{4})")
+# ponytail: only a copyright line dates page 1; its cited years ("Mednick (1962)") would let older works match.
+_COPYRIGHT_YEAR = re.compile(r"(?:copyright|©|\(c\))\s*((?:19|20)\d{2})\b", re.IGNORECASE)
 # ponytail: splits "A; B and C" and "A, B". A "Family, Given" author field becomes two names; the user can correct it.
 _AUTHOR_SEPARATORS = re.compile(r"\s*(?:;|,|\band\b)\s*")
 _KEYWORD_SEPARATORS = re.compile(r"\s*[;,]\s*")
@@ -21,7 +23,7 @@ _KEYWORD_SEPARATORS = re.compile(r"\s*[;,]\s*")
 class PdfHints:
     doi: str | None
     arxiv_id: str | None
-    years: frozenset[int]  # years the PDF suggests: its arXiv ID's year and its creation date's year
+    years: frozenset[int]  # years the PDF suggests: its arXiv ID's, its creation date's and page 1's copyright year
     text: str  # the embedded author field and page 1's text, where a match's first author must appear
     authors: list[str]  # the embedded author field, split into names
     keywords: list[str]  # the embedded keywords: the author's own topic labels
@@ -35,6 +37,7 @@ def pdf_hints(first_page_text: str, metadata: dict[str, str]) -> PdfHints:
     arxiv = _ARXIV_ID.search(first_page_text)
     created = _PDF_DATE_YEAR.match(metadata.get("creationDate", ""))
     years = {int(created.group(1))} if created else set()
+    years |= {int(year) for year in _COPYRIGHT_YEAR.findall(first_page_text)}  # an older scan has no creation date
     if arxiv and "/" not in arxiv.group(1):
         years.add(2000 + int(arxiv.group(1)[:2]))  # new-style arXiv IDs start with yymm
     # ponytail: old-style IDs (archive/YYMMNNN) span 1991-2007, so a bare "2000 + yy" would misread them; skip.
