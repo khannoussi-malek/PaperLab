@@ -46,7 +46,12 @@ describe('hostOf', () => {
 
   it("is the base URL's host for the other kinds", () => {
     expect(hostOf('openai_compatible', 'https://openrouter.ai/api/v1')).toBe('openrouter.ai')
-    expect(hostOf('ollama', 'http://host.docker.internal:11434')).toBe('host.docker.internal')
+  })
+
+  it('names this computer localhost however it is written, as the server saves them all as one host', () => {
+    for (const url of ['http://localhost:1', 'http://127.0.0.1:1', 'http://[::1]:1', 'http://0.0.0.0:1', 'http://host.docker.internal:1']) {
+      expect(hostOf('ollama', url)).toBe('localhost')
+    }
   })
 
   it("falls back to the raw string when it doesn't parse as a URL", () => {

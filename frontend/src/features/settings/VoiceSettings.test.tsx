@@ -139,6 +139,10 @@ test('without a voice bridge it sends the reader to the desktop app, with no com
   show(off)
   expect(await screen.findByText('Voice is turned on in the PaperLab app, in Settings → Voice.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Open in the PaperLab app' })).toHaveAttribute('href', 'paperlab://settings/voice')
+  expect(screen.getByRole('link', { name: 'Get the app' })).toHaveAttribute(
+    'href',
+    'https://github.com/khannoussi-malek/PaperLab/releases/latest',
+  )
   expect(screen.queryByText(/docker/i)).not.toBeInTheDocument()
   expect(screen.queryByRole('switch')).not.toBeInTheDocument()
 })

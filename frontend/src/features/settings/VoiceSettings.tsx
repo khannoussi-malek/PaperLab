@@ -114,9 +114,19 @@ export function VoiceSettings() {
         // A browser can't start the voice program; the desktop app can, from its own Settings → Voice.
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm">Voice is turned on in the PaperLab app, in Settings → Voice.</p>
-          <Button asChild variant="outline" size="sm">
-            <a href="paperlab://settings/voice">Open in the PaperLab app</a>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild variant="outline" size="sm">
+              <a href="paperlab://settings/voice">Open in the PaperLab app</a>
+            </Button>
+            <a
+              href="https://github.com/khannoussi-malek/PaperLab/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm underline underline-offset-4"
+            >
+              Get the app
+            </a>
+          </div>
         </div>
       )}
 

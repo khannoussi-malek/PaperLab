@@ -197,7 +197,7 @@ describe('what the picker says', () => {
 
   it('says where the picked source runs', () => {
     expect(whereLine('builtin')).toBe('Runs on this computer. Nothing leaves it.')
-    expect(whereLine('ollama', OLLAMA)).toBe('Runs on host.docker.internal. Nothing leaves your network.')
+    expect(whereLine('ollama', OLLAMA)).toBe('Runs on localhost. Nothing leaves your network.')
     expect(whereLine('openai', OPENAI)).toBe(
       'Cloud: every passage of every paper, and every search question, goes to api.openai.com.',
     )
