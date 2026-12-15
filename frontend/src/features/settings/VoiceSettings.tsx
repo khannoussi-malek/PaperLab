@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useVoiceLatency, useVoiceStatus } from '@/services/queries'
 import type { VoiceLatencyGroup, VoicePercentiles, VoiceStatus } from '@/entities'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { INTERRUPT_SUSTAIN_MS } from '@/lib/voiceConstants'
 import { useVoiceBridge } from './desktop'
 import { VoiceSwitch } from './VoiceSwitch'
@@ -110,10 +111,13 @@ export function VoiceSettings() {
       {voice ? (
         <VoiceSwitch voice={voice} stage={status.data?.stage} enabled={switchOn} onEnabledChange={setSwitchOn} />
       ) : (
-        <p className="text-sm">
-          To use voice, run <code className="rounded bg-muted px-1 py-0.5 text-xs">docker compose --profile voice up -d</code> in
-          your PaperLab folder.
-        </p>
+        // A browser can't start the voice program; the desktop app can, from its own Settings → Voice.
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm">Voice is turned on in the PaperLab app, in Settings → Voice.</p>
+          <Button asChild variant="outline" size="sm">
+            <a href="paperlab://settings/voice">Open in the PaperLab app</a>
+          </Button>
+        </div>
       )}
 
       {status.data && (

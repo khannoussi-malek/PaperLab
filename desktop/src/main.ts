@@ -244,7 +244,7 @@ function openPendingLink() {
 function openLink(url: string | undefined) {
   if (url === undefined) return
   const hash = linkHash(url)
-  if (hash === null) return log('ignored a paperlab:// link that is not a paper or workspace link')
+  if (hash === null) return log('ignored a paperlab:// link PaperLab does not open')
   pendingHash = hash
   showWindow()
   openPendingLink()

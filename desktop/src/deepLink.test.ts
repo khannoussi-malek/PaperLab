@@ -27,6 +27,11 @@ describe('linkHash', () => {
     }
   })
 
+  it("maps the voice settings link to Settings → Voice, the browser's way to turn voice on", () => {
+    expect(linkHash('paperlab://settings/voice')).toBe('#/settings/voice')
+    expect(linkHash('paperlab://settings/models')).toBeNull()
+  })
+
   it('refuses anything else', () => {
     for (const url of [
       'paperlab://papers/not-a-uuid',
