@@ -51,3 +51,11 @@ test("a page's own shell opens closed, even after a stand-in's drawer was closed
   rerender(<AppShell key="next-page" title="Graph">x</AppShell>)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+test('a stand-in left with its drawer open, before its page arrived, opens no drawer on the next page', () => {
+  const first = render(<AppShell title={null} loading>x</AppShell>)
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+  first.unmount() // a back gesture: the stand-in goes without the page it stood in for
+  render(<AppShell title="Library">x</AppShell>)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

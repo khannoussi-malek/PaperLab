@@ -50,9 +50,13 @@ let standInDrawerOpen = false
 
 export function AppShell({ title, back, actions, status, fills = false, loading = false, children }: Props) {
   const [navOpen, setNavOpenState] = useState(() => !loading && standInDrawerOpen)
-  // Taken once: the next page's shell opens closed.
+  // Taken once: the next page's shell opens closed. A stand-in clears it as it goes too, so one left before its page
+  // arrived (a back gesture) opens no drawer elsewhere; the page that replaces it has already read it by then.
   useEffect(() => {
     if (!loading) standInDrawerOpen = false
+    return () => {
+      if (loading) standInDrawerOpen = false
+    }
   }, [loading])
   const setNavOpen = (open: boolean) => {
     if (loading) standInDrawerOpen = open

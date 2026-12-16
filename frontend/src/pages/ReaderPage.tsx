@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import type { NoteKind } from '@/entities'
 import { glass } from '@/components/glass'
 import { fadeIn } from '@/components/motion'
@@ -128,7 +129,8 @@ export function ReaderPage({ paperId, tab, target }: Props) {
 
   /** The skip link's target: the side panel's tab list, or its first focusable element (the active tab). */
   function focusSidePanel() {
-    setPanelOpen(true)
+    // At once, not on the next render: a phone's closed panel is hidden, and a hidden tab takes no focus.
+    flushSync(() => setPanelOpen(true))
     document.querySelector<HTMLElement>('#reader-panel-tabs [role="tab"]')?.focus()
   }
 
