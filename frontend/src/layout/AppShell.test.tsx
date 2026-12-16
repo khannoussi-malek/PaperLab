@@ -34,3 +34,20 @@ test('while a page loads only the theme menu waits: the way to another view stay
   rerender(<AppShell title="Library">x</AppShell>)
   expect(screen.getByText('theme').closest('[inert]')).toBeNull()
 })
+
+test("a drawer opened while the page's code loads stays open when the page's own shell takes over", () => {
+  const { rerender } = render(<AppShell key="stand-in" title={null} loading>x</AppShell>)
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+  rerender(<AppShell key="page" title="Library">x</AppShell>)
+  expect(screen.getByRole('dialog', { name: 'Navigation' })).toBeTruthy()
+})
+
+test("a page's own shell opens closed, even after a stand-in's drawer was closed again", () => {
+  const { rerender } = render(<AppShell key="stand-in" title={null} loading>x</AppShell>)
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  rerender(<AppShell key="page" title="Library">x</AppShell>)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  rerender(<AppShell key="next-page" title="Graph">x</AppShell>)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

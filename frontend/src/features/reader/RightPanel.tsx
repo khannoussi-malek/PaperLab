@@ -64,9 +64,12 @@ export function RightPanel({ tab, onTabChange, readDefault, width, onWidthChange
       data-glass-area="reader"
       value={group}
       onValueChange={pick}
-      className={cn('reader-panel relative min-h-0 gap-0 border-l border-glass-border', glass)}
+      className={cn('reader-panel relative min-h-0 gap-0 border-l border-glass-border max-md:flex-1 max-md:border-l-0', glass)}
     >
-      <PanelResizeHandle limits={READER_PANEL} width={width} onWidthChange={onWidthChange} />
+      {/* A phone's panel covers the whole window: nothing to resize. */}
+      <div className="max-md:hidden">
+        <PanelResizeHandle limits={READER_PANEL} width={width} onWidthChange={onWidthChange} />
+      </div>
       {/* One pill holds the tabs and, beside them, the More menu: a tablist holds only tabs, so More sits outside it. */}
       <div id="reader-panel-tabs" className="mx-4 mt-3 flex h-8 w-fit items-center rounded-lg bg-muted p-[3px] text-muted-foreground">
         <TabsList className="h-full bg-transparent p-0">

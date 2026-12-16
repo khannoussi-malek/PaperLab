@@ -93,3 +93,15 @@ it('the reading chip says where the reader is and opens the Read tab', () => {
   screen.getByRole('button', { name: 'Reading: Pass 1 · Later' }).click()
   expect(calls.onOpenReading).toHaveBeenCalled()
 })
+
+it('goes back to the page the reader came from, named after it', () => {
+  toolbar({ back: { href: '#/notes', label: 'Notes' } })
+  expect(screen.getByRole('link', { name: '← Notes' })).toHaveAttribute('href', '#/notes')
+})
+
+it('on a phone, a button opens the side panel', () => {
+  const onOpenPanel = vi.fn()
+  toolbar({ onOpenPanel })
+  fireEvent.click(screen.getByRole('button', { name: 'Notes, chat and more' }))
+  expect(onOpenPanel).toHaveBeenCalledOnce()
+})

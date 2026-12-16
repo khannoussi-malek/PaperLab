@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Paper } from '@/entities'
-import { Frame, Table2, X, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
+import { Frame, PanelRight, Table2, X, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
 import { glass } from '@/components/glass'
 import { ModeToggle } from '@/components/mode-toggle'
 import { delayedIn } from '@/components/motion'
@@ -29,6 +29,10 @@ type Props = {
   lensItems?: ReactNode
   /** The paper's tags for the Tools menu; the page supplies them so the toolbar stays free of data hooks. */
   tagItems?: ReactNode
+  /** Where the back link goes: the page the reader was opened from. */
+  back?: { href: string; label: string }
+  /** On a phone the side panel covers the pages, so it opens from here. */
+  onOpenPanel?: () => void
 }
 
 /** A drawing mode that is on: pressed, and one press switches it off (as Esc does). */
@@ -52,7 +56,9 @@ function ModeOn({ icon: Icon, label, onOff }: { icon: LucideIcon; label: string;
   )
 }
 
-export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCaptureChange, drawingFigure, onDrawingFigureChange, onOpenReading, lensControl, lensItems, tagItems }: Props) {
+const LIBRARY = { href: '#/', label: 'Library' }
+
+export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCaptureChange, drawingFigure, onDrawingFigureChange, onOpenReading, lensControl, lensItems, tagItems, back = LIBRARY, onOpenPanel }: Props) {
   const [editing, setEditing] = useState(false)
   const title = paper?.title
   // A paper saved without its PDF has no pages to zoom or capture from; while it loads, the controls show as usual.
@@ -61,7 +67,7 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
     // Where a lens or a drawing mode that is on leaves the title no room, the bar takes a second line.
     <header data-glass-area="reader" className={cn('col-span-full flex min-h-11 flex-wrap items-center gap-1 border-b border-glass-border px-2', glass)}>
       <Button variant="ghost" size="sm" asChild className="shrink-0 text-muted-foreground">
-        <a href="#/">← <span className="max-md:sr-only">Library</span></a>
+        <a href={back.href}>← <span className="max-md:sr-only">{back.label}</span></a>
       </Button>
       <h1 className={cn('mx-1.5 min-w-28 flex-1 truncate font-heading text-base leading-none font-semibold', title === undefined && delayedIn)} title={title}>
         {title ?? 'Loading…'}
@@ -109,6 +115,11 @@ export function ReaderToolbar({ paper, zoomIndex, onZoomChange, capturing, onCap
           lensItems={pages && lensItems}
           tagItems={tagItems}
         />
+      )}
+      {onOpenPanel && (
+        <Button variant="ghost" size="icon-sm" aria-label="Notes, chat and more" className="md:hidden" onClick={onOpenPanel}>
+          <PanelRight aria-hidden />
+        </Button>
       )}
       <ModeToggle />
       {paper && editing && (

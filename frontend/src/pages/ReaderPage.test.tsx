@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   reading: null as null | { onWriteNote?: (kind: string) => void; onOpenNote?: (id: string) => void },
 }))
 const getDocument = vi.hoisted(() => vi.fn(() => ({ promise: new Promise(() => {}), destroy: vi.fn() })))
+vi.mock('@/pages/reader/readerBack', () => ({ useReaderBack: () => ({ href: '#/', label: 'Library' }) }))
 vi.mock('@/features/reader/pdfjs', () => ({ getDocument, pdfWorker: null }))
 vi.mock('@/services/queries', () => {
   const idle = { data: undefined, error: null }
@@ -262,4 +263,19 @@ test('a note saved from a Write it composer closes it, with or without a PDF', a
     expect(state.notes!.wholePaperDraft).toBeNull()
     unmount()
   }
+})
+
+test("a phone's side panel opens from the toolbar or a tab change, and closes back to the paper, staying mounted", () => {
+  state.paper = paper({ has_pdf: true, evidence_access: 'full_text' })
+  render(<ReaderPage paperId={ID} tab="notes" target={null} />)
+  const layer = () => document.querySelector('[data-open]') as HTMLElement
+  expect(layer()).toHaveAttribute('data-open', 'false')
+  fireEvent.click(screen.getByRole('button', { name: 'Notes, chat and more' }))
+  expect(layer()).toHaveAttribute('data-open', 'true')
+  fireEvent.click(screen.getByRole('button', { name: '← Paper' }))
+  expect(layer()).toHaveAttribute('data-open', 'false')
+  expect(layer().querySelector('.reader-panel')).not.toBeNull() // hidden, not unmounted
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Chat' }))
+  expect(window.location.hash).toBe(`#/papers/${ID}?tab=chat`)
+  expect(layer()).toHaveAttribute('data-open', 'true')
 })
