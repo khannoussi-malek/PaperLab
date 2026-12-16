@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   createFigure: vi.fn(),
   onFigure: null as null | ((page: number, region: number[]) => void),
 }))
+vi.mock('@/pages/reader/readerBack', () => ({ useReaderBack: () => ({ href: '#/', label: 'Library' }) }))
 vi.mock('@/features/datasets/useCaptureDrag', () => ({
   useCaptureDrag: (_scale: number, onFigure: (page: number, region: number[]) => void) => {
     state.onFigure = onFigure

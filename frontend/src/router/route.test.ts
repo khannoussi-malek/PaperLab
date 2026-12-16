@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  noteReaderOrigin,
+  readerBackHref,
   chartHref,
   chartsHref,
   chunkHref,
@@ -317,5 +319,22 @@ describe('pageHref', () => {
 
   it('a page that is not a positive whole number opens the paper with no target', () => {
     expect(parseRoute(`#/papers/${id}?page=0`)).toEqual({ name: 'reader', paperId: id, tab: 'notes', target: null })
+  })
+})
+
+describe('readerBackHref', () => {
+  const paper = '#/papers/11111111-1111-4111-8111-111111111111'
+  const other = '#/papers/22222222-2222-4222-8222-222222222222?tab=chat'
+  const workspace = '#/workspaces/33333333-3333-4333-8333-333333333333?tab=screening'
+
+  it('is the page the reader was opened from, kept while the reader jumps between papers; else the Library', () => {
+    expect(readerBackHref()).toBe('#/') // opened from outside: nothing came before it
+    noteReaderOrigin(workspace, paper)
+    expect(readerBackHref()).toBe(workspace)
+    noteReaderOrigin(paper, other) // a citation jump inside the reader
+    expect(readerBackHref()).toBe(workspace)
+    noteReaderOrigin(other, '#/notes')
+    noteReaderOrigin('#/notes', paper)
+    expect(readerBackHref()).toBe('#/notes')
   })
 })

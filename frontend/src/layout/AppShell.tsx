@@ -1,5 +1,5 @@
 import { ArrowLeft, Menu } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { glass } from '@/components/glass'
 import { ModeToggle } from '@/components/mode-toggle'
 import { fadeIn } from '@/components/motion'
@@ -44,8 +44,24 @@ type Props = {
  * glass pill glides across pages and its scroll survives. Lift the whole shell into `App`, with views publishing
  * title/actions/status through a context, if the toolbar ever needs the same.
  */
+/** Whether the drawer is open in the stand-in shell, for the page's own shell that replaces it when the code arrives:
+ * the two are different elements, so the page's shell would otherwise close a drawer the reader just opened. */
+let standInDrawerOpen = false
+
 export function AppShell({ title, back, actions, status, fills = false, loading = false, children }: Props) {
-  const [navOpen, setNavOpen] = useState(false)
+  const [navOpen, setNavOpenState] = useState(() => !loading && standInDrawerOpen)
+  // Taken once: the next page's shell opens closed. A stand-in clears it as it goes too, so one left before its page
+  // arrived (a back gesture) opens no drawer elsewhere; the page that replaces it has already read it by then.
+  useEffect(() => {
+    if (!loading) standInDrawerOpen = false
+    return () => {
+      if (loading) standInDrawerOpen = false
+    }
+  }, [loading])
+  const setNavOpen = (open: boolean) => {
+    if (loading) standInDrawerOpen = open
+    setNavOpenState(open)
+  }
   return (
     <div className="grid h-dvh grid-cols-1 md:grid-cols-[14rem_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
       <header data-glass-area="chrome" className={cn('col-span-full flex h-11 items-center gap-1 border-b border-glass-border px-2', glass)}>

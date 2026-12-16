@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import type { NoteKind } from '@/entities'
 import { glass } from '@/components/glass'
 import { fadeIn } from '@/components/motion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/clipboard'
 import { readerHref, type ReaderTab, type ReaderTarget } from '@/router/route'
 import { nextStep } from '@/entities/passes'
@@ -26,6 +28,7 @@ import { RetractionBanner } from '@/features/reader/RetractionBanner'
 import { groupHighlights } from '@/features/reader/pageHighlights'
 import { ReaderPages } from '@/pages/reader/ReaderPages'
 import { ReaderSidePanel } from '@/pages/reader/ReaderSidePanel'
+import { useReaderBack } from '@/pages/reader/readerBack'
 import { useCitations } from '@/features/reader/useCitations'
 import { useFlash } from '@/features/reader/useFlash'
 import { usePaperMarkLayer } from '@/pages/reader/usePaperMarkLayer'
@@ -53,8 +56,14 @@ export function ReaderPage({ paperId, tab, target }: Props) {
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX)
   const scale = ZOOM_STEPS[zoomIndex]
   const [error, setError] = useState<string | null>(null)
+  // On a phone the side panel covers the pages: closed until the toolbar or anything that shows a tab opens it.
+  const [panelOpen, setPanelOpen] = useState(false)
+  const back = useReaderBack()
   // replace, not assign: switching tabs shouldn't add history entries for Back to walk through.
-  const showTab = (next: ReaderTab) => window.location.replace(readerHref(paperId, next))
+  const showTab = (next: ReaderTab) => {
+    setPanelOpen(true)
+    window.location.replace(readerHref(paperId, next))
+  }
 
   /** Runs a mutation; failures show in the alert instead of throwing. */
   async function attempt(action: () => Promise<unknown>): Promise<boolean> {
@@ -120,6 +129,8 @@ export function ReaderPage({ paperId, tab, target }: Props) {
 
   /** The skip link's target: the side panel's tab list, or its first focusable element (the active tab). */
   function focusSidePanel() {
+    // At once, not on the next render: a phone's closed panel is hidden, and a hidden tab takes no focus.
+    flushSync(() => setPanelOpen(true))
     document.querySelector<HTMLElement>('#reader-panel-tabs [role="tab"]')?.focus()
   }
 
@@ -129,9 +140,13 @@ export function ReaderPage({ paperId, tab, target }: Props) {
   const shownError = error ?? paper.error?.message ?? notesQuery.error?.message ?? pdfError
   return (
     <div
-      className={cn('reader grid h-dvh grid-rows-[auto_minmax(0,1fr)]', fadeIn)}
-      // CSS clamps too, so a stored width still fits after the window shrinks; the handle clamps as it drags.
-      style={{ gridTemplateColumns: `minmax(0,1fr) ${panelTrack(READER_PANEL, panelWidth)}` }}
+      className={cn(
+        'reader grid h-dvh grid-cols-[minmax(0,1fr)_var(--reader-panel)] grid-rows-[auto_minmax(0,1fr)] max-md:grid-cols-1',
+        fadeIn,
+      )}
+      // CSS clamps too, so a stored width still fits after the window shrinks; the handle clamps as it drags. A phone
+      // gives the pages the whole width: the panel's minimum would leave them a sliver.
+      style={{ '--reader-panel': panelTrack(READER_PANEL, panelWidth) } as CSSProperties}
     >
       {/* One grid row either way, so the pages and the panel keep their row whether or not the banner shows. */}
       <div className="col-span-full">
@@ -147,6 +162,8 @@ export function ReaderPage({ paperId, tab, target }: Props) {
           lensControl={<LensPicker reader={lensReader} onFull={focusReaderTools} />}
           lensItems={<LensMenu reader={lensReader} />}
           tagItems={<PaperTagMenu paperId={paperId} />}
+          back={back}
+          onOpenPanel={() => setPanelOpen(true)}
         />
         {paper.data?.is_retracted && <RetractionBanner paper={paper.data} />}
         {paper.data?.published_doi && <PublishedVersionBanner paper={paper.data} />}
@@ -217,39 +234,51 @@ export function ReaderPage({ paperId, tab, target }: Props) {
         }}
       />
 
-      <ReaderSidePanel
-        paperId={paperId}
-        paper={paper.data}
-        noPdf={noPdf}
-        tab={tab}
-        showTab={showTab}
-        panelWidth={panelWidth}
-        onWidthChange={setPanelWidth}
-        lensReader={lensReader}
-        notes={notes}
-        draft={draft}
-        draftColor={draftColor}
-        onDraftColorChange={setDraftColor}
-        activeNoteId={activeNoteId}
-        wholePaperDraft={wholePaperDraft}
-        movedToNotes={movedToNotes}
-        onMovedToNotesChange={setMovedToNotes}
-        onNewPaperNote={newPaperNote}
-        onWriteNote={writeNote}
-        onCancelPaperNote={() => setWholePaperDraft(null)}
-        onPaperNoteDirty={paperNoteDirty}
-        onSavePaperNote={savePaperNote}
-        onSaveDraft={saveDraft}
-        onCancelDraft={() => setDraft(null)}
-        onAddNumber={addNumberFromDraft}
-        onSelectNote={focusNote}
-        onShowPromotedNote={showPromotedNote}
-        onUpdateNote={updateNoteBody}
-        onColorNote={recolorNote}
-        onDeleteNote={deleteNote}
-        onFlashChunk={flashChunk}
-        paperMarks={paperMarks}
-      />
+      {/* Elsewhere this wrapper is no box at all. On a phone it covers the pages while open, and is only hidden while
+          closed, so a streaming answer, a note draft and each tab's scroll survive closing it. */}
+      <div
+        data-open={panelOpen}
+        className="contents max-md:fixed max-md:inset-0 max-md:z-30 max-md:flex max-md:flex-col max-md:bg-background max-md:data-[open=false]:hidden"
+      >
+        <div className={cn('flex h-11 shrink-0 items-center border-b border-glass-border px-2 md:hidden', glass)}>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setPanelOpen(false)}>
+            ← Paper
+          </Button>
+        </div>
+        <ReaderSidePanel
+          paperId={paperId}
+          paper={paper.data}
+          noPdf={noPdf}
+          tab={tab}
+          showTab={showTab}
+          panelWidth={panelWidth}
+          onWidthChange={setPanelWidth}
+          lensReader={lensReader}
+          notes={notes}
+          draft={draft}
+          draftColor={draftColor}
+          onDraftColorChange={setDraftColor}
+          activeNoteId={activeNoteId}
+          wholePaperDraft={wholePaperDraft}
+          movedToNotes={movedToNotes}
+          onMovedToNotesChange={setMovedToNotes}
+          onNewPaperNote={newPaperNote}
+          onWriteNote={writeNote}
+          onCancelPaperNote={() => setWholePaperDraft(null)}
+          onPaperNoteDirty={paperNoteDirty}
+          onSavePaperNote={savePaperNote}
+          onSaveDraft={saveDraft}
+          onCancelDraft={() => setDraft(null)}
+          onAddNumber={addNumberFromDraft}
+          onSelectNote={focusNote}
+          onShowPromotedNote={showPromotedNote}
+          onUpdateNote={updateNoteBody}
+          onColorNote={recolorNote}
+          onDeleteNote={deleteNote}
+          onFlashChunk={flashChunk}
+          paperMarks={paperMarks}
+        />
+      </div>
 
       {numberDraft && (
         <AddNumberDialog

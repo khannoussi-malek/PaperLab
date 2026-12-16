@@ -223,6 +223,17 @@ export const datasetHref = (datasetId: string, focus?: CellFocus) =>
 /** Whether two URLs show the same page: only the query (a tab, a target) differs, so the view needs no cross-fade. */
 export const samePage = (oldURL: string, newURL: string) => new URL(oldURL).hash.split('?')[0] === new URL(newURL).hash.split('?')[0]
 
+// Where the reader was opened from, for its back link. Null when the reader was the first page (a link from outside).
+let readerOrigin: string | null = null
+
+/** Remembers the page a navigation into the reader left; a jump from one paper to another keeps the first one. */
+export function noteReaderOrigin(oldHash: string, newHash: string) {
+  if (parseRoute(newHash).name === 'reader' && parseRoute(oldHash).name !== 'reader') readerOrigin = oldHash
+}
+
+/** The reader's way back: where it was opened from, else the Library. */
+export const readerBackHref = () => readerOrigin ?? '#/'
+
 // One hashchange listener for every useRoute, so a navigation is one cross-fade however many components read the route.
 // A new page cross-fades; a tab or a target within one swaps at once, since its panel fades in by itself and the page
 // takes no clicks while a transition runs.
@@ -231,6 +242,7 @@ export const samePage = (oldURL: string, newURL: string) => new URL(oldURL).hash
 // hash in the store if that ever shows.
 const listeners = new Set<() => void>()
 function notifyAll(event: HashChangeEvent) {
+  noteReaderOrigin(new URL(event.oldURL).hash, new URL(event.newURL).hash)
   const notify = () => listeners.forEach((listener) => listener())
   if (samePage(event.oldURL, event.newURL)) return notify()
   const hash = window.location.hash
