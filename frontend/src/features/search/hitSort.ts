@@ -1,17 +1,19 @@
-export type HitSort = 'found' | 'ranked' | 'year' | 'ai'
+export type HitSort = 'best' | 'found' | 'ranked' | 'year' | 'ai'
+const SORTS: readonly string[] = ['best', 'found', 'ranked', 'year', 'ai']
 // Widened to `| undefined` on top of the brief's own alias: `browserStorage()` (features/notes/highlightColors)
 // returns `ColorStorage | undefined`, not `| null`, and the two are structurally identical otherwise.
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'> | null | undefined
 
 const key = (workspaceId: string) => `paperlab-hit-sort:${workspaceId}`
 
-/** A per-viewer convenience (spec §3.4): a blocked or missing storage just means found order. */
+/** A per-viewer convenience (spec §3.4): a blocked or missing storage just means the default, best venues first
+ * (M91). */
 export function loadHitSort(storage: Storage, workspaceId: string): HitSort {
   try {
     const value = storage?.getItem(key(workspaceId))
-    return value === 'ranked' || value === 'year' || value === 'ai' ? value : 'found'
+    return value && SORTS.includes(value) ? (value as HitSort) : 'best'
   } catch {
-    return 'found'
+    return 'best'
   }
 }
 

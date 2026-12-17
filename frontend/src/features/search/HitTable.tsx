@@ -62,7 +62,7 @@ export function HitTable({
   const [sort, setSort] = useState<HitSort>(() => loadHitSort(browserStorage(), workspaceId))
   const [minRelevance, setMinRelevance] = useState<number | null>(null)
   const { data, isPending, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useSearchHits(workspaceId, undefined, undefined, {
-    sort: sort === 'ai' ? 'ai' : undefined,
+    sort: sort === 'ai' || sort === 'best' ? sort : 'found', // ranked and year read found-order pages
     minRelevance: sort === 'ranked' ? undefined : (minRelevance ?? undefined),
     inbox,
   })

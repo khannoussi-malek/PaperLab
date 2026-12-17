@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.search import ai_sort, batch_fetch
+from app.core.search import ai_sort, batch_fetch, best_sort
 from app.core.search.branches import default_branch_on_decision
 from app.core.workspaces import workspaces
 from app.domain.errors import InvalidInput, NotFound
@@ -57,6 +57,8 @@ def _hit_out_dict(
         published_doi=ref.published_doi if ref else None,
         published_venue=ref.published_venue if ref else None,
         peer_review=peer_reviewed_of(ref.source_type if ref else None),
+        venue_tier=ref.venue_tier if ref else None,
+        venue_rank=ref.venue_rank if ref else None,
         stage2_status=stage2_status,
         stage2_exclude_reason=stage2_exclude_reason,
     )
@@ -114,8 +116,12 @@ def _paged(query, limit: int, after: str | None, sort: str | None):
     """Keyset order and cursor: AI order (see ai_sort), or (first_seen_at, id). `tuple_()` on both sides makes
     SQLAlchemy emit a real SQL row-value comparison (`WHERE (first_seen_at, id) > (:seen_at, :id)`) instead of a
     no-op Python tuple comparison."""
-    if sort not in (None, "ai"):
-        raise InvalidInput("sort must be 'ai' or empty")
+    if sort not in (None, "ai", "best"):
+        raise InvalidInput("sort must be 'ai', 'best' or empty")
+    if sort == "best":
+        if after:
+            query = query.where(best_sort.after_cursor(after))
+        return query.order_by(*best_sort.BEST_ORDER).limit(limit)
     if sort == "ai":
         if after:
             query = query.where(ai_sort.after_cursor(after))
@@ -130,6 +136,8 @@ def _next_cursor(rows: list, limit: int, sort: str | None) -> str | None:
     if len(rows) < limit:
         return None
     last = rows[-1][0]
+    if sort == "best":
+        return best_sort.encode_cursor(last, rows[-1][1])
     return ai_sort.encode_cursor(last) if sort == "ai" else _encode_cursor(last.first_seen_at, last.id)
 
 

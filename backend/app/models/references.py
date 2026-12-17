@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Table, Text, text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, SmallInteger, Table, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -54,6 +54,9 @@ class ExternalRef(Base):
     published_venue: Mapped[str | None] = mapped_column(Text)
     # When enrich_hits last asked Semantic Scholar about this ref, whatever it answered: asked once only.
     triage_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # M91: how respected the venue is (core/search/venue_tier.py): 1 top … 5 unranked; null until ranked
+    venue_tier: Mapped[int | None] = mapped_column(SmallInteger)
+    venue_rank: Mapped[str | None] = mapped_column(Text)
 
 
 paper_references = Table(

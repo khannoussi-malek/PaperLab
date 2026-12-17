@@ -7,20 +7,22 @@ const memory = () => {
 }
 
 describe('hit sort choice', () => {
-  it('defaults to found order and remembers a choice per workspace', () => {
+  it('defaults to best venues first and remembers a choice per workspace', () => {
     const storage = memory()
-    expect(loadHitSort(storage, 'w1')).toBe('found')
+    expect(loadHitSort(storage, 'w1')).toBe('best')
     saveHitSort(storage, 'w1', 'ranked')
     expect(loadHitSort(storage, 'w1')).toBe('ranked')
-    expect(loadHitSort(storage, 'w2')).toBe('found')
+    saveHitSort(storage, 'w1', 'found')
+    expect(loadHitSort(storage, 'w1')).toBe('found')
+    expect(loadHitSort(storage, 'w2')).toBe('best')
   })
 
   it('survives storage that throws or holds junk', () => {
     const throwing = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
-    expect(loadHitSort(throwing, 'w1')).toBe('found')
+    expect(loadHitSort(throwing, 'w1')).toBe('best')
     expect(() => saveHitSort(throwing, 'w1', 'ranked')).not.toThrow()
     const junk = { getItem: () => 'sideways', setItem: () => {} }
-    expect(loadHitSort(junk, 'w1')).toBe('found')
-    expect(loadHitSort(null, 'w1')).toBe('found')
+    expect(loadHitSort(junk, 'w1')).toBe('best')
+    expect(loadHitSort(null, 'w1')).toBe('best')
   })
 })

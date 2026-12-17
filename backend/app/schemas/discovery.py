@@ -48,6 +48,9 @@ class CandidateOut(BaseModel):
     pdf_urls: list[str]
     sources: list[SourceId]
     paper_id: uuid.UUID | None
+    # M91: the venue's tier (1 top … 5 unranked) and the list behind it; None until the ranking lists are loaded
+    venue_tier: int | None = None
+    venue_rank: str | None = None
 
 
 class SearchOut(BaseModel):

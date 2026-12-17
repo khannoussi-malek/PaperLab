@@ -25,6 +25,7 @@ export function SortSelect({
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>Sort</span>
         <select aria-label="Sort results" value={sort} onChange={(event) => onSortChange(event.target.value as HitSort)} className={SELECT}>
+          <option value="best">Best venues first</option>
           <option value="found">Found order</option>
           <option value="ranked">Most likely relevant first</option>
           <option value="year">Newest publication first</option>

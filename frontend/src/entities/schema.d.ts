@@ -4928,6 +4928,10 @@ export interface components {
             sources: ("openalex" | "crossref" | "semantic_scholar" | "arxiv" | "core" | "unpaywall" | "pubmed" | "pmc" | "europe_pmc" | "zenodo" | "hal" | "acm_dl" | "ssrn" | "doaj" | "openaire" | "iacr_eprint" | "biorxiv" | "medrxiv" | "dblp" | "openreview" | "acl_anthology")[];
             /** Paper Id */
             paper_id: string | null;
+            /** Venue Tier */
+            venue_tier?: number | null;
+            /** Venue Rank */
+            venue_rank?: string | null;
         };
         /** CardOut */
         CardOut: {
@@ -6435,6 +6439,12 @@ export interface components {
              * @enum {string}
              */
             peer_review: "true" | "false" | "unknown";
+            /** Venue Tier */
+            venue_tier?: number | null;
+            /** Venue Rank */
+            venue_rank?: string | null;
+            /** Query Match */
+            query_match?: boolean | null;
             /** Stage2 Status */
             stage2_status?: string | null;
             /** Stage2 Exclude Reason */
@@ -14476,7 +14486,7 @@ export interface operations {
                 after?: string | null;
                 stage1_status?: ("relevant" | "not_relevant" | "maybe") | "undecided" | null;
                 acquisition_status?: ("not_attempted" | "queued" | "imported" | "failed" | "manual" | "awaiting_pdf") | null;
-                sort?: "ai" | null;
+                sort?: ("ai" | "best") | null;
                 min_relevance?: number | null;
                 saved_search_id?: string | null;
                 found_after?: string | null;

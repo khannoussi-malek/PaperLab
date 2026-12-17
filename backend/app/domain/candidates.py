@@ -33,3 +33,6 @@ class Candidate:
     published_venue: str | None = None
     # M86: Semantic Scholar's {"id", "name"} per author with an id, in byline order (only from_s2 fills it)
     s2_authors: list[dict[str, str]] = field(default_factory=list)
+    # M91: how respected the venue is (core/search/venue_tier.py), set where results are ordered best first
+    venue_tier: int | None = None
+    venue_rank: str | None = None

@@ -36,6 +36,7 @@ from app.models.setup import Setup
 from app.models.skill import Skill
 from app.models.tag import WorkspaceTag, hit_tags, paper_tags
 from app.models.triage_event import TriageEvent
+from app.models.venue_rank import VenueRank
 from app.models.voice_turn import VoiceTurn
 from app.models.workspace import Workspace, workspace_papers
 
@@ -84,6 +85,7 @@ __all__ = [
     "Skill",
     "Setup",
     "TriageEvent",
+    "VenueRank",
     "VoiceTurn",
     "Workspace",
     "WorkspaceBranchState",

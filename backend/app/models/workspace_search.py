@@ -68,6 +68,9 @@ class WorkspaceSearchHit(Base):
     suggestion_confidence: Mapped[str | None] = mapped_column(Text, default=None)
     suggestion_flags: Mapped[list | None] = mapped_column(JSONB, default=None)
     suggestion_prompt_version: Mapped[int | None] = mapped_column(SmallInteger, default=None)
+    # M91: the hit mentions every part of the search query (core/search/query_match.py); null: not checked, or
+    # not found by a query (snowball)
+    query_match: Mapped[bool | None] = mapped_column(default=None)
 
 
 class SearchRunEligibility(Base):

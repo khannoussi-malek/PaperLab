@@ -27,26 +27,31 @@ export const useSearchHits = (
   workspaceId: string,
   stage1Status?: string,
   acquisitionStatus?: string,
-  /** `sort: 'ai'` orders by the AI score (cursor is then an offset); `minRelevance` keeps scores at or above it. */
+  /** `sort: 'ai'` orders by the AI score; `minRelevance` keeps scores at or above it. The plain pool (no status
+   * filter) defaults to 'best' (M91: full matches, then venue tier, then AI score); filtered views to found order. */
   /** `inbox` narrows to what one saved search found after `since` (M7.6). */
-  options: { sort?: 'ai'; minRelevance?: number; inbox?: SavedSearchInbox } = {},
-) =>
-  useInfiniteQuery({
-    // The default key stays exactly the plain pool's (other code resets it by exact key); only AI/filtered views add a suffix.
+  options: { sort?: 'ai' | 'best' | 'found'; minRelevance?: number; inbox?: SavedSearchInbox } = {},
+) => {
+  const plainDefault = !stage1Status && !acquisitionStatus ? 'best' : 'found'
+  const sort = options.sort ?? plainDefault
+  return useInfiniteQuery({
+    // The default key stays exactly the plain pool's (other code resets it by exact key); only another order or a
+    // score filter adds a suffix.
     queryKey: [
       ...keys.searchHits(workspaceId, stage1Status ?? 'all', acquisitionStatus ?? 'all'),
-      ...(options.sort || options.minRelevance ? [options.sort ?? 'found', options.minRelevance ?? 0] : []),
+      ...(sort !== plainDefault || options.minRelevance ? [sort, options.minRelevance ?? 0] : []),
       ...(options.inbox ? ['inbox', options.inbox.savedSearchId, options.inbox.since] : []),
     ],
     queryFn: ({ pageParam }) =>
       api.listSearchHits(workspaceId, {
         after: pageParam, limit: 50, stage1_status: stage1Status, acquisition_status: acquisitionStatus,
-        sort: options.sort, min_relevance: options.minRelevance,
+        sort: sort === 'found' ? undefined : sort, min_relevance: options.minRelevance,
         saved_search_id: options.inbox?.savedSearchId, found_after: options.inbox?.since,
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   })
+}
 
 /** Unscreened hits, most likely relevant first (M31a); refetched after every decision, since each one retrains it. */
 export const useRankedHits = (workspaceId: string, enabled: boolean, inbox?: SavedSearchInbox) =>

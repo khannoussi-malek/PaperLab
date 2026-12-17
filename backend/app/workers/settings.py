@@ -41,6 +41,7 @@ from app.workers.pdf_recheck import RECHECK_JOB_TIMEOUT, recheck_free_pdfs, rech
 from app.workers.references import EMBED_NOTE_JOB_TIMEOUT, embed_note, fetch_references
 from app.workers.saved_searches import schedule_saved_searches
 from app.workers.screening_suggest import SUGGEST_JOB_TIMEOUT, suggest_screening
+from app.workers.search_quality import SEARCH_QUALITY_JOB_TIMEOUT, search_quality
 from app.workers.workspace_search import SEARCH_RUN_JOB_TIMEOUT, run_workspace_search
 
 logging.basicConfig(level=logging.INFO)
@@ -136,6 +137,14 @@ class WorkerSettings:
             timeout=RECHECK_JOB_TIMEOUT,
         ),
         cron(schedule_saved_searches, name="schedule_saved_searches", second=0, run_at_startup=True),
+        # M91: hourly, so references written outside a search run get their venue tier within the hour
+        cron(
+            search_quality,
+            name="search_quality",
+            minute={17},
+            run_at_startup=True,
+            timeout=SEARCH_QUALITY_JOB_TIMEOUT,
+        ),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
 

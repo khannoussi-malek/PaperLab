@@ -27,7 +27,7 @@ export const searchApi = {
   listSearchHits: (
     workspaceId: string,
     params: {
-      after?: string; limit?: number; stage1_status?: string; acquisition_status?: string; sort?: 'ai'; min_relevance?: number
+      after?: string; limit?: number; stage1_status?: string; acquisition_status?: string; sort?: 'ai' | 'best'; min_relevance?: number
       saved_search_id?: string; found_after?: string
     },
   ) => {
