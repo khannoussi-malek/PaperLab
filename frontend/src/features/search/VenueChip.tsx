@@ -19,10 +19,29 @@ const CHIP = 'shrink-0 rounded-full border px-1.5 py-px text-[11px] leading-4 wh
 
 /** The venue's rank, named by the list behind it ("CORE A*", "JUFO 2", "Preprint"), and "Partial match" when the
  * hit doesn't mention every part of its search. Nothing until the venue is ranked or the hit is checked. */
-export function VenueChip({ tier, rank, queryMatch }: { tier?: number | null; rank?: string | null; queryMatch?: boolean | null }) {
-  if (!(tier && rank) && queryMatch !== false) return null
+export function VenueChip({
+  tier,
+  rank,
+  queryMatch,
+  graphLinks,
+}: {
+  tier?: number | null
+  rank?: string | null
+  queryMatch?: boolean | null
+  /** M92: how many of the workspace's papers this hit links to by citation. */
+  graphLinks?: number | null
+}) {
+  if (!(tier && rank) && queryMatch !== false && !graphLinks) return null
   return (
     <>
+      {!!graphLinks && (
+        <span
+          title="Found through citations: papers in this workspace, or results you marked relevant, cite it or are cited by it"
+          className={cn(CHIP, 'border-emerald-600/40 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300')}
+        >
+          Linked to {graphLinks} of your papers
+        </span>
+      )}
       {tier && rank && (
         <span data-tier={tier} title={TIER_MEANING[tier]} className={cn(CHIP, TIER_STYLE[tier])}>
           {rank}

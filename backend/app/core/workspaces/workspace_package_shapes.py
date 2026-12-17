@@ -168,7 +168,7 @@ class AnswersDoc(_Shape):
 # ---- screening.json version 2 (M35c): the values the CHECK constraints allow, mirrored ----
 
 RunStatus = Literal["running", "stopped", "exhausted", "failed"]
-SourceMethod = Literal["database_search", "snowball_backward", "snowball_forward"]
+SourceMethod = Literal["database_search", "snowball_backward", "snowball_forward", "citation_graph"]
 Acquisition = Literal["not_attempted", "queued", "imported", "failed", "manual", "awaiting_pdf"]
 Stage1 = Literal["relevant", "not_relevant", "maybe"]
 ExcludeReason = Literal["wrong_topic", "wrong_study_type", "duplicate", "language", "inaccessible", "other"]

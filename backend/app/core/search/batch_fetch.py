@@ -313,8 +313,9 @@ async def _resolve_hit(
     """(the hit this candidate is, "existing" | "new" | "raced"). An existing hit, already in the pool (this run or an
     earlier one), keeps its screening decision."""
     ref = await _find_or_create_external_ref(session, candidate)
-    # M91: only a query search has a query to match; a snowball hit leaves it null
-    matched = venue_ranks.ref_verdict(query_match.parse(run.query_text), ref) if origin.kind == "search" else None
+    # M91: only a query search has a query to match; a snowball or citation-graph hit leaves it null
+    searched = origin.source_method == "database_search"
+    matched = venue_ranks.ref_verdict(query_match.parse(run.query_text), ref) if searched else None
     existing_id = await _pool_hit_id(session, run, ref)
     if existing_id is not None:
         if matched:  # this search's query fits it even if the one that first found it didn't
@@ -381,7 +382,7 @@ async def _insert_hit(
             normalized_title=normal_title(candidate.title),
             first_seen_at=datetime.now(timezone.utc),
             query_match=matched,
-            query_checked_at=datetime.now(timezone.utc) if origin.kind == "search" else None,
+            query_checked_at=datetime.now(timezone.utc) if origin.source_method == "database_search" else None,
         )
         .on_conflict_do_nothing(index_elements=["workspace_id", "external_ref_id"])
         .returning(WorkspaceSearchHit.id)

@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { SavedSearchInbox } from '@/entities'
-import { useContinueSearchRun, useSavedSearches, useSearchRun, useSearchRuns, useStartSearchRun, useStopSearchRun } from '@/services/queries'
+import {
+  useContinueSearchRun,
+  useFindThroughCitations,
+  useSavedSearches,
+  useSearchRun,
+  useSearchRuns,
+  useStartSearchRun,
+  useStopSearchRun,
+} from '@/services/queries'
 import { Scene3D } from '@/features/scene3d/Scene3D'
 import type { SearchRunStatus } from '@/features/scene3d/poses'
 import { SearchControls } from '@/features/search/SearchControls'
@@ -29,6 +37,7 @@ export function SearchTab({
   onRunIdChange: (runId: string) => void
 }) {
   const startRun = useStartSearchRun(workspaceId)
+  const fromPapers = useFindThroughCitations(workspaceId)
   const stopRun = useStopSearchRun(workspaceId)
   const continueRun = useContinueSearchRun(workspaceId)
   const run = useSearchRun(workspaceId, runId)
@@ -64,8 +73,16 @@ export function SearchTab({
       <SearchControls
         isRunning={run.data?.status === 'running'}
         onQueryChange={setQuery}
-        error={startRun.error?.message}
-        onStart={(args) => startRun.mutate(args, { onSuccess: (created) => onRunIdChange(created.id) })}
+        error={startRun.error?.message ?? fromPapers.error?.message}
+        // each clears the other's refusal, so the message shown is always the last action's
+        onStart={(args) => {
+          fromPapers.reset()
+          startRun.mutate(args, { onSuccess: (created) => onRunIdChange(created.id) })
+        }}
+        onFromPapers={() => {
+          startRun.reset()
+          fromPapers.mutate(undefined, { onSuccess: (created) => onRunIdChange(created.id) })
+        }}
         onStop={() => runId && stopRun.mutate(runId)}
       />
       <SearchSetup

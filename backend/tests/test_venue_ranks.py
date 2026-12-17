@@ -17,6 +17,7 @@ from app.domain.errors import InvalidInput
 from app.models.references import ExternalRef
 from app.models.venue_rank import VenueRank
 from app.models.workspace_search import WorkspaceSearchHit, WorkspaceSearchRun
+from app.providers import openalex
 from app.workers import search_quality as job_module
 from tests.screening_pool import make_pool
 
@@ -39,7 +40,7 @@ OPENALEX_SOURCES = [
 
 @pytest.fixture(autouse=True)
 def fresh_cache(monkeypatch):
-    monkeypatch.setattr(venue_ranks, "RETRY_WAITS", (0.0, 0.0, 0.0))
+    monkeypatch.setattr(openalex, "RETRY_WAITS", (0.0, 0.0, 0.0))
     venue_ranks.forget_index()
     yield
     venue_ranks.forget_index()

@@ -9,6 +9,7 @@ from app.core.papers.pipeline_upload import MAX_UPLOAD_PDF_BYTES
 from app.core.platform.queue import INGEST_QUEUE
 from app.core.search import (
     branches,
+    citation_graph,
     hit_import,
     hit_ranking,
     hit_suggest,
@@ -102,6 +103,14 @@ async def list_runs(
 ) -> list[SearchRunSummary]:
     return await workspace_search.run_summaries(
         session, await workspace_search.list_runs(session, workspace_id, limit))
+
+
+@router.post("/graph", status_code=201)
+async def find_through_citations(workspace_id: uuid.UUID, session: SessionDep, request: Request) -> SearchRunOut:
+    """M92: a citation-graph run from the workspace's papers and relevant hits, filled in the background."""
+    run = await citation_graph.start(session, workspace_id)
+    await request.app.state.arq.enqueue_job("citation_graph_search", str(run.id))
+    return await workspace_search.run_out(session, run)
 
 
 @router.get("/runs/{run_id}")

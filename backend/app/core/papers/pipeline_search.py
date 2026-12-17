@@ -11,6 +11,7 @@ from app.core.papers import paper_enrichment, paper_sources
 from app.core.papers.pipeline import _refuse_remote, workspace_id
 from app.core.platform import queue
 from app.core.search import (
+    citation_graph,
     hit_enrichment,
     hit_import,
     hit_ranking,
@@ -50,6 +51,13 @@ async def start_search_run(
     filters = {"year_from": year_from, "year_to": year_to}
     run = await workspace_search.start_run(session, ws, query.strip(), filters, await _sources(session, sources))
     await queue.enqueue("run_workspace_search", str(run.id))
+    return await workspace_search.run_out(session, run)
+
+
+async def find_through_citations(session: AsyncSession, workspace: str) -> SearchRunOut:
+    """M92: a citation-graph run from the workspace's papers and relevant hits, filled in the background."""
+    run = await citation_graph.start(session, await workspace_id(session, workspace))
+    await queue.enqueue("citation_graph_search", str(run.id))
     return await workspace_search.run_out(session, run)
 
 

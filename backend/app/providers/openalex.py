@@ -7,6 +7,7 @@ missing work answers 404 with an HTML body. Probed on 2026-09-17: a bad key, sen
 `Authorization: Bearer`, answers 401.
 """
 
+import asyncio
 import re
 from typing import Any
 from urllib.parse import quote
@@ -19,6 +20,9 @@ BASE_URL = "https://api.openalex.org"
 TIMEOUT = httpx.Timeout(10.0)
 SEARCH_RESULTS = 5
 AUTHOR_BATCH = 50
+PAGED_MAX = 10_000  # page × per_page limit; past it, and past page 1 with `cursor`, OpenAlex needs a key (2026)
+RETRY_WAITS = (2.0, 10.0, 30.0)  # seconds before each retry of one list page
+RETRY_STATUSES = {429, 500, 502, 503, 504}
 # `select` keeps responses small and costs nothing extra. These are the only fields enrichment reads.
 WORK_FIELDS = ",".join(
     [
@@ -148,3 +152,20 @@ async def search_page(
     results = body["results"]
     next_cursor = cursor + 1 if cursor * page_size < body["meta"]["count"] else None
     return results, next_cursor
+
+
+async def get_json_retrying(client: httpx.AsyncClient, url: str, params: dict) -> dict:
+    """One list page for a bulk read (M91 venue lists, M92 citation graph), tried again after a dropped connection,
+    a timeout, a 429 or a 5xx: ~155 pages in a row met each of those on a home network (2026-12-17), and one blip
+    used to throw the whole download away."""
+    for wait in (*RETRY_WAITS, None):
+        try:
+            response = await client.get(url, params=params)
+            if response.status_code not in RETRY_STATUSES or wait is None:
+                response.raise_for_status()
+                return response.json()
+        except httpx.TransportError:
+            if wait is None:
+                raise
+        await asyncio.sleep(wait)
+    raise AssertionError("unreachable")  # the last attempt returns or raises
