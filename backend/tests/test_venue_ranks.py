@@ -357,3 +357,29 @@ async def test_a_hit_without_an_abstract_is_unknown_until_one_arrives(session):
         pass
     await session.refresh(no_abstract)
     assert no_abstract.query_match is True
+
+
+async def test_best_order_is_links_then_match_known_unknown_partial_then_tier(session):
+    """M92b: citation links lead, most first; then a confirmed match, an unknown (no abstract to judge), a partial
+    match; tier only after both. Live showed top-venue unknowns crowding out confirmed matches when they tied."""
+    workspace, hits = await make_pool(session, [("x", None)] * 6)
+    confirmed, unknown, partial, two_links, five_links, snowballed = hits
+    now = datetime.now(timezone.utc)
+    for hit, match, tier in ((confirmed, True, 3), (unknown, None, 1), (partial, False, 1),
+                             (two_links, None, 5), (five_links, False, 5), (snowballed, None, 4)):  # fmt: skip
+        hit.query_match, hit.query_checked_at = match, now
+        (await session.get(ExternalRef, hit.external_ref_id)).venue_tier = tier
+    snowballed.query_checked_at, snowballed.source_method = None, "snowball_backward"  # no query: not unknown
+    two_links.graph_links, five_links.graph_links = 2, 5
+    await session.flush()
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    expected = [five_links, two_links, confirmed, snowballed, unknown, partial]  # same match bucket: tier 3 before 4
+    assert [i["id"] for i in items] == [h.id for h in expected]
+
+    seen, after = [], None
+    while True:
+        page, after = await search_hits.list_hits(session, workspace.id, limit=2, after=after, sort="best")
+        seen += [i["id"] for i in page]
+        if after is None:
+            break
+    assert seen == [h.id for h in expected]
