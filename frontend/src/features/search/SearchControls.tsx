@@ -120,7 +120,8 @@ export function SearchControls({
         <Button
           variant="outline"
           onClick={onFromPapers}
-          disabled={readOnly || !openalexOn}
+          // OpenAlex off: still clickable, so the server's "turn it on" answer shows (a disabled button's title doesn't)
+          disabled={readOnly}
           title={readOnly ? READ_ONLY_TEXT : openalexOn ? FROM_PAPERS_TITLE : OPENALEX_OFF_TITLE}
           className="shrink-0"
         >

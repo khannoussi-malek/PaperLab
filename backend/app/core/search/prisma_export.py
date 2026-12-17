@@ -74,12 +74,19 @@ _HIT_COLUMNS = (
 
 
 async def citation_searching(session: AsyncSession, workspace_id: uuid.UUID, hits) -> list[dict]:
-    """Snowball-reached hits (tree level >= 1) among `hits`, counted per level, from the tree's own BFS levels."""
+    """Snowball-reached hits (tree level >= 1) among `hits`, counted per level, from the tree's own BFS levels. A
+    citation-graph hit (M92) hangs under its own run's root, but it was reached by one citation step from the
+    owner's papers: level 1, never "identified from databases"."""
     by_id = {str(h.id): h for h in hits}
     per_level: dict[int, list] = {}
+    counted: set[str] = set()
     for node in (await provenance(session, workspace_id)).nodes:
         if node.level >= 1 and node.id in by_id:
             per_level.setdefault(node.level, []).append(by_id[node.id])
+            counted.add(node.id)
+    for hit_id, hit in by_id.items():
+        if hit.source_method == "citation_graph" and hit_id not in counted:
+            per_level.setdefault(1, []).append(hit)
     return [
         {"level": level, "identified": len(found), "relevant": sum(1 for h in found if h.stage1_status == "relevant")}
         for level, found in sorted(per_level.items())

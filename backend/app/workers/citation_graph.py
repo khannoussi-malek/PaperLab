@@ -1,5 +1,6 @@
-"""ARQ job citation_graph_search (M92): fills a "Find through citations" run from OpenAlex. A failure marks the run
-failed with the reason in stats_json["graph"]["error"]; nothing it stored before failing is lost."""
+"""ARQ job citation_graph_search (M92): fills a "Find through citations" run from OpenAlex. All or nothing: any error
+rolls back what the run stored and marks it failed, with the reason in plain words in stats_json["graph"]["error"].
+ponytail: a hard kill (the job timeout, a worker restart) still leaves it running, as with keyword runs."""
 
 import logging
 import uuid
@@ -21,6 +22,17 @@ CITATION_GRAPH_JOB_TIMEOUT = 1800
 _ERROR_MAX_CHARS = 200
 
 
+def _in_words(exc: Exception) -> str:
+    """What went wrong, for the run summary's "OpenAlex didn't answer: …"."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"it answered HTTP {exc.response.status_code}"
+    if isinstance(exc, httpx.TransportError):
+        return "the connection failed"
+    if isinstance(exc, (KeyError, ValueError, TypeError)):
+        return "its answer wasn't in the expected shape"
+    return redact(f"{type(exc).__name__}: {exc}")[:_ERROR_MAX_CHARS]
+
+
 async def citation_graph_search(ctx: dict, run_id: str) -> None:
     """ctx["transport"] is a test's MockTransport."""
     transport = ctx.get("transport")
@@ -38,11 +50,11 @@ async def citation_graph_search(ctx: dict, run_id: str) -> None:
             ) as http:
                 graph.update(await citation_graph.fill(session, http, run))
             run.status = "exhausted"
-        except (httpx.HTTPError, KeyError, ValueError) as exc:
+        except Exception as exc:  # any failure must end the run, or it shows as running forever
             logger.warning("citation graph run %s failed", run_id, exc_info=True)
             await session.rollback()
             run = await get_run(session, uuid.UUID(run_id))
-            graph["error"] = redact(str(exc))[:_ERROR_MAX_CHARS]
+            graph["error"] = _in_words(exc)
             run.status = "failed"
         run.stats_json = {**run.stats_json, "graph": graph}
         run.stopped_at = datetime.now(timezone.utc)

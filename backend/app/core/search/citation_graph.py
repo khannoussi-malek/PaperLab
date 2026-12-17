@@ -121,11 +121,13 @@ async def gather(http: httpx.AsyncClient, seeds: list[str]) -> Gathered:
         works, n = await _works(http, f"cites:{batch}", CITERS_PER_BATCH, sort="cited_by_count:desc")
         citers.extend(works)
         calls += n
-    return Gathered({seed: list(refs) for seed, refs in seed_refs.items()}, citers, calls)
+    unique = list({short_id(w["id"]): w for w in citers}.values())  # a work citing seeds in two batches counts once
+    return Gathered({seed: list(refs) for seed, refs in seed_refs.items()}, unique, calls)
 
 
 async def seed_ids(session: AsyncSession, workspace_id: uuid.UUID) -> list[str]:
-    """OpenAlex ids of the workspace's library papers and hits marked relevant, library first, at most SEED_CAP.
+    """OpenAlex ids of the hits marked relevant and the workspace's library papers, relevant first (the owner's own
+    judgement survives the cap), at most SEED_CAP.
     ponytail: a paper with only a DOI is left out; a /works/doi: lookup could add it."""
     library = await session.scalars(
         select(Paper.openalex_id)
@@ -141,7 +143,8 @@ async def seed_ids(session: AsyncSession, workspace_id: uuid.UUID) -> list[str]:
             ExternalRef.external_ids.has_key("openalex"),
         )
     )
-    return list(dict.fromkeys(short_id(i) for i in [*library, *relevant] if i))[:SEED_CAP]
+    relevant_ids, library_ids = list(relevant), list(library)
+    return list(dict.fromkeys(short_id(i) for i in [*relevant_ids, *library_ids] if i))[:SEED_CAP]
 
 
 async def start(session: AsyncSession, workspace_id: uuid.UUID) -> WorkspaceSearchRun:

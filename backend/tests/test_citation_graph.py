@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app.core.papers.paper_sources import SOURCES, SourceSettings
 from app.core.search import citation_graph, search_hits
+from app.core.search.prisma_export import prisma_export
 from app.domain.errors import Conflict
 from app.models import Paper, workspace_papers
 from app.models.references import ExternalRef
@@ -131,7 +132,8 @@ async def test_seeds_are_library_papers_and_hits_marked_relevant(session):
             normalized_title=oa, first_seen_at=datetime.now(timezone.utc), stage1_status=status,
         ))  # fmt: skip
     await session.flush()
-    assert sorted(await citation_graph.seed_ids(session, workspace.id)) == ["H1", "S1", "S2"]
+    seeds = await citation_graph.seed_ids(session, workspace.id)
+    assert seeds[0] == "H1" and sorted(seeds) == ["H1", "S1", "S2"]  # the owner's own judgement first
 
 
 async def test_start_needs_two_seeds_and_openalex_on(session, monkeypatch):
@@ -184,6 +186,10 @@ async def test_the_job_stores_linked_papers_as_hits_strongest_first(job_session)
     assert [i["title"] for i in items[:2]] == ["Paper A", "Paper C1"]  # two links: ahead of one
     assert items[0]["graph_links"] == 2
 
+    prisma = await prisma_export(session, workspace.id, None)
+    assert prisma.identified == 5 and prisma.identified_databases == 0  # citation searching, not databases
+    assert prisma.citation_searching == [{"level": 1, "identified": 5, "relevant": 0}]
+
 
 async def test_a_keyword_hit_the_graph_reaches_gains_its_links(job_session):
     session = job_session
@@ -209,6 +215,28 @@ async def test_a_keyword_hit_the_graph_reaches_gains_its_links(job_session):
     assert (found.graph_links, found.stage1_status, found.source_method) == (2, "maybe", "database_search")
 
 
+async def test_gather_counts_a_work_citing_seeds_in_two_batches_once(monkeypatch):
+    monkeypatch.setattr(citation_graph, "OR_BATCH", 1)  # S1, S2 and S3 each their own batch; C1 cites S1 and S2
+    async with httpx.AsyncClient(base_url="https://api.openalex.org", transport=_graph_transport([])) as http:
+        gathered = await citation_graph.gather(http, ["S1", "S2", "S3"])
+    ids = [c["id"] for c in gathered.citers]
+    assert len(ids) == len(set(ids))
+
+
+async def test_any_error_ends_the_run_as_failed(job_session, monkeypatch):
+    session = job_session
+    workspace = await _workspace_with_seeds(session)
+    run = await citation_graph.start(session, workspace.id)
+
+    async def broken(*_args):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(job_module.citation_graph, "fill", broken)
+    await job_module.citation_graph_search({"transport": _graph_transport([])}, str(run.id))
+    await session.refresh(run)
+    assert run.status == "failed" and "disk full" in run.stats_json["graph"]["error"]
+
+
 async def test_a_failing_graph_run_is_marked_failed(job_session):
     session = job_session
     workspace = await _workspace_with_seeds(session)
@@ -216,7 +244,7 @@ async def test_a_failing_graph_run_is_marked_failed(job_session):
     failing = httpx.MockTransport(lambda request: httpx.Response(503))
     await job_module.citation_graph_search({"transport": failing}, str(run.id))
     await session.refresh(run)
-    assert run.status == "failed" and "503" in run.stats_json["graph"]["error"]
+    assert (run.status, run.stats_json["graph"]["error"]) == ("failed", "it answered HTTP 503")
 
 
 async def test_the_api_starts_a_graph_run_and_queues_it(client, session, arq):

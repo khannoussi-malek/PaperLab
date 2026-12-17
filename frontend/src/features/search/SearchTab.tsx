@@ -74,8 +74,15 @@ export function SearchTab({
         isRunning={run.data?.status === 'running'}
         onQueryChange={setQuery}
         error={startRun.error?.message ?? fromPapers.error?.message}
-        onStart={(args) => startRun.mutate(args, { onSuccess: (created) => onRunIdChange(created.id) })}
-        onFromPapers={() => fromPapers.mutate(undefined, { onSuccess: (created) => onRunIdChange(created.id) })}
+        // each clears the other's refusal, so the message shown is always the last action's
+        onStart={(args) => {
+          fromPapers.reset()
+          startRun.mutate(args, { onSuccess: (created) => onRunIdChange(created.id) })
+        }}
+        onFromPapers={() => {
+          startRun.reset()
+          fromPapers.mutate(undefined, { onSuccess: (created) => onRunIdChange(created.id) })
+        }}
         onStop={() => runId && stopRun.mutate(runId)}
       />
       <SearchSetup
