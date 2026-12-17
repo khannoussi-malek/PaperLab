@@ -172,7 +172,7 @@ class HitOut(BaseModel):
     peer_review: Literal["true", "false", "unknown"] = "unknown"
     # M91: how respected the venue is, 1 top … 5 unranked (core/search/venue_tier.py), with the list's own label
     # ("CORE A*", "JUFO 2", "Preprint"); None until ranked. query_match False: the hit doesn't mention every part
-    # of its search query (None: not checked, or found by snowballing).
+    # of its search query (None: not checked yet, found by snowballing, or no abstract to tell by).
     venue_tier: int | None = None
     venue_rank: str | None = None
     query_match: bool | None = None

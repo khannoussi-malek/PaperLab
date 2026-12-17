@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.search import query_match
@@ -102,6 +102,10 @@ async def refresh(session: AsyncSession, core_rows: list[list[str]], openalex_so
     either list came back empty (CORE answering a login or block page, a changed format) or the whole set shrank
     below half of what is stored keeps the old lists. Returns the number of keys stored, 0 when kept."""
     global _cache
+    # one refresh at a time; a job that downloaded alongside another finds the lists fresh and changes nothing
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtext('venue_ranks_refresh'))"))
+    if not await is_stale(session):
+        return 0  # the lock goes with the caller's transaction
     core, journals = core_entries(core_rows), openalex_entries(openalex_sources)
     index = build_index([*core, *journals])
     stored = await session.scalar(select(func.count()).select_from(VenueRank)) or 0
@@ -177,29 +181,44 @@ def match_text(title: str | None, abstract: str | None, venue: str | None, publi
     return " ".join(part for part in (title, abstract, venue, published_venue) if part)
 
 
-def ref_matches(query: query_match.Query, ref: ExternalRef) -> bool:
-    return query_match.matches(query, match_text(ref.title, ref.abstract, ref.venue, ref.published_venue))
+def verdict(
+    query: query_match.Query, title: str | None, abstract: str | None, venue: str | None, published_venue: str | None
+) -> bool | None:
+    """Whether a hit mentions every part of the query. Without an abstract a title can say yes, but never no: None,
+    unknown, until an abstract arrives (most Crossref and ACM records have none)."""
+    found = query_match.matches(query, match_text(title, abstract, venue, published_venue))
+    return True if found else (False if (abstract or "").strip() else None)
+
+
+def ref_verdict(query: query_match.Query, ref: ExternalRef) -> bool | None:
+    return verdict(query, ref.title, ref.abstract, ref.venue, ref.published_venue)
 
 
 async def check_unchecked_hits(session: AsyncSession, limit: int = BATCH) -> int:
-    """Checks up to `limit` database-search hits found before M91 against the query of the run that first found
-    them. ponytail: a later run's query is not tried; the hit_links table has every run if that matters."""
+    """Checks up to `limit` database-search hits against the query of the run that first found them: those never
+    checked (found before M91), and those left unknown whose abstract has since arrived (a recheck always decides,
+    so this ends). ponytail: a later run's query is not tried; the hit_links table has every run if that matters."""
     hit = WorkspaceSearchHit
+    has_abstract = func.btrim(func.coalesce(ExternalRef.abstract, "")) != ""  # verdict()'s own rule, or this never ends
     rows = (await session.execute(
-        select(hit.id, WorkspaceSearchRun.query_text, ExternalRef.title, ExternalRef.abstract, ExternalRef.venue,
-               ExternalRef.published_venue)
+        select(hit.id, WorkspaceSearchRun.query_text, ExternalRef.id.label("ref_id"), ExternalRef.title,
+               ExternalRef.abstract, ExternalRef.venue, ExternalRef.published_venue)
         .join(WorkspaceSearchRun, WorkspaceSearchRun.id == hit.run_id)
         .join(ExternalRef, ExternalRef.id == hit.external_ref_id, isouter=True)
-        .where(hit.query_match.is_(None), hit.source_method == "database_search")
+        .where(hit.source_method == "database_search")
+        .where(hit.query_checked_at.is_(None) | (hit.query_match.is_(None) & has_abstract))
         .limit(limit)
     )).all()  # fmt: skip
     if rows:
         queries: dict[str, query_match.Query] = {}
+        now = datetime.now(timezone.utc)
         updates = []
         for row in rows:
             query = queries.setdefault(row.query_text, query_match.parse(row.query_text))
-            text = match_text(row.title, row.abstract, row.venue, row.published_venue)
-            updates.append({"id": row.id, "query_match": not text or query_match.matches(query, text)})
+            decided = (
+                True if row.ref_id is None else verdict(query, row.title, row.abstract, row.venue, row.published_venue)
+            )
+            updates.append({"id": row.id, "query_match": decided, "query_checked_at": now})
         await session.execute(update(WorkspaceSearchHit), updates)
         await session.commit()
     return len(rows)
