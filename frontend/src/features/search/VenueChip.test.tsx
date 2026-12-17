@@ -22,4 +22,9 @@ describe('VenueChip', () => {
     const { container } = render(<VenueChip tier={null} rank={null} queryMatch={null} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('says how many of your papers a citation-search hit links to', () => {
+    render(<VenueChip tier={null} rank={null} queryMatch={null} graphLinks={3} />)
+    expect(screen.getByText('Linked to 3 of your papers')).toHaveAttribute('title', expect.stringContaining('cite'))
+  })
 })

@@ -124,3 +124,19 @@ test('the year boxes say From and To, which fit their width', () => {
   expect(screen.getByLabelText('From year').getAttribute('placeholder')).toBe('From')
   expect(screen.getByLabelText('To year').getAttribute('placeholder')).toBe('To')
 })
+
+test('From my papers starts a citation search without a query, and only while OpenAlex is on', () => {
+  mockPaperSources({ openalex: true })
+  const onFromPapers = vi.fn()
+  const { unmount } = renderWithClient(<SearchControls onStart={vi.fn()} onFromPapers={onFromPapers} isRunning={false} />)
+  const button = screen.getByRole('button', { name: 'From my papers' })
+  expect(button).toHaveAttribute('title', expect.stringContaining('cited by or citing'))
+  fireEvent.click(button)
+  expect(onFromPapers).toHaveBeenCalledOnce()
+  unmount()
+
+  mockPaperSources({ openalex: false })
+  renderWithClient(<SearchControls onStart={vi.fn()} onFromPapers={vi.fn()} isRunning={false} />)
+  expect(screen.getByRole('button', { name: 'From my papers' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'From my papers' })).toHaveAttribute('title', expect.stringContaining('OpenAlex'))
+})

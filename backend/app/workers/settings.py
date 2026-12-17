@@ -10,6 +10,7 @@ from app.core.chat.answer_check_run import ANSWER_CHECK_JOB_TIMEOUT
 from app.core.notes.evidence_cards import JOB_TIMEOUT as EVIDENCE_CARDS_JOB_TIMEOUT
 from app.core.platform.queue import INGEST_QUEUE
 from app.workers.answer_check import check_answer
+from app.workers.citation_graph import CITATION_GRAPH_JOB_TIMEOUT, citation_graph_search
 from app.workers.citations_import import IMPORT_JOB_TIMEOUT, import_citations
 from app.workers.evidence_cards import MAX_TRIES as EVIDENCE_CARDS_MAX_TRIES
 from app.workers.evidence_cards import generate_evidence_cards
@@ -73,6 +74,7 @@ class WorkerSettings:
         fetch_references,
         func(embed_note, timeout=EMBED_NOTE_JOB_TIMEOUT, max_tries=1, keep_result=0),
         func(run_workspace_search, timeout=SEARCH_RUN_JOB_TIMEOUT),
+        func(citation_graph_search, timeout=CITATION_GRAPH_JOB_TIMEOUT, max_tries=1),
         # no stored result: the job id frees as soon as it ends, so a re-run after a rate-limited stop starts
         func(enrich_hits, timeout=ENRICH_JOB_TIMEOUT, keep_result=0),
         func(enrich_papers, timeout=ENRICH_PAPERS_TIMEOUT, keep_result=0),

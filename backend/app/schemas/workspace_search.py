@@ -176,6 +176,8 @@ class HitOut(BaseModel):
     venue_tier: int | None = None
     venue_rank: str | None = None
     query_match: bool | None = None
+    # M92: how many of the owner's papers the hit links to by citation; None when no citation search reached it
+    graph_links: int | None = None
     # From the hit's linked SearchRunEligibility row (paper_id, run_id): stage-2 screening verdict, one join away
     # (Task 4). None when no verdict has been recorded yet for this hit's own run.
     stage2_status: str | None = None

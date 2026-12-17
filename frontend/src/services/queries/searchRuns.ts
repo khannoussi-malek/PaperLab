@@ -18,6 +18,15 @@ export function useStartSearchRun(workspaceId: string) {
   })
 }
 
+/** M92: a citation search from the workspace's own papers; it shows up as a run like any other. */
+export function useFindThroughCitations(workspaceId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.findThroughCitations(workspaceId),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.searchRuns(workspaceId) }),
+  })
+}
+
 /** Stops a running search run. `stop_run` 409s ("search_run_not_running") when the run already finished naturally
  * right as the user clicked Stop — a harmless race (Minor 5), not a real error, so it's swallowed here: the mutation
  * re-fetches the run's real (now-finished) state and resolves with that instead of surfacing `.isError`. */

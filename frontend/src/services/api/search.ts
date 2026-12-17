@@ -4,6 +4,8 @@ import type { AcceptSuggestionsOut, BranchIn, BranchOut, BulkHitReviewUpdate, Bu
 export const searchApi = {
   startSearchRun: (workspaceId: string, body: SearchRunCreate) =>
     request<SearchRun>(`/api/workspaces/${workspaceId}/search/runs`, sendJson('POST', body)),
+  findThroughCitations: (workspaceId: string) =>
+    request<SearchRun>(`/api/workspaces/${workspaceId}/search/graph`, { method: 'POST' }),
   stopSearchRun: (workspaceId: string, runId: string) =>
     request<SearchRun>(`/api/workspaces/${workspaceId}/search/runs/${runId}/stop`, { method: 'POST' }),
   continueSearchRun: (workspaceId: string, runId: string) =>

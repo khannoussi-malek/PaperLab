@@ -8,7 +8,13 @@ import { SourceDetails, SourceTrouble } from '@/features/search/SourceResults'
 function stateText(run: SearchRun): string {
   if (pausedText(run)) return 'Paused'
   const word = runStatusText(run.status)
+  if (graphOf(run)) return word // a citation search has no batches
   return run.status === 'running' ? `${word} · ${(run.stats_json?.last_batch_new_hits as number | undefined) ?? 0} new in last batch` : word
+}
+
+/** M92: a citation search's own stats (seeds, results, the error it failed on), absent for a keyword search. */
+function graphOf(run: SearchRun): { error?: string } | undefined {
+  return run.stats_json?.graph as { error?: string } | undefined
 }
 
 /** The open run on one line (what was searched, its state, what it added), a second line only if something went
@@ -41,6 +47,11 @@ export function RunSummary({
         <Button type="button" variant="ghost" size="sm" onClick={onChangeRun}>Change run</Button>
       </div>
       <SourceTrouble run={run} />
+      {run.status === 'failed' && graphOf(run)?.error && (
+        <p role="alert" className="border-b px-3 py-1 text-sm text-destructive">
+          OpenAlex didn't answer: {graphOf(run)?.error}. Try again later.
+        </p>
+      )}
       {open && <SourceDetails run={run} />}
     </>
   )

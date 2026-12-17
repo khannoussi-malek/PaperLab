@@ -5,7 +5,6 @@ core/search/query_match.py hold the rules).
 Downloads cost little: CORE is one CSV, OpenAlex ~155 list pages of 200 sources ($0.0001 each; $0.10 free a day).
 """
 
-import asyncio
 import csv
 import io
 import math
@@ -21,18 +20,17 @@ from app.core.search.venue_tier import LISTS, Rank, VenueIndex, build_index, cor
 from app.models.references import ExternalRef
 from app.models.venue_rank import VenueRank
 from app.models.workspace_search import WorkspaceSearchHit, WorkspaceSearchRun
+from app.providers import openalex
+from app.providers.openalex import PAGED_MAX
 
 CORE_URL = "https://portal.core.edu.au/conf-ranks/?search=&by=all&source=CORE2023&sort=arank&page=1&do=Export"
 OPENALEX_FILTER = "listed_in:" + "|".join(LISTS)
 OPENALEX_PAGE = 200
-PAGED_MAX = 10_000  # OpenAlex's page × per_page limit
 # ~30.5k listed sources on 2026-12-17: 8.7k, 6.2k, 4.3k, 7.4k, 4.0k per slice; one that outgrows PAGED_MAX splits
 WORKS_SLICES = ((0, 399), (400, 899), (900, 1499), (1500, 4999), (5000, None))
 REFRESH_AFTER = timedelta(days=120)
 KEEP_SHARE = 0.5  # a new download under half the stored keys is a broken one, not a smaller list
 BATCH = 5000
-RETRY_WAITS = (2.0, 10.0, 30.0)  # seconds before each retry of one page
-RETRY_STATUSES = {429, 500, 502, 503, 504}
 _INSERT_CHUNK = 5000
 _CACHE_SECONDS = 600
 
@@ -45,25 +43,9 @@ async def fetch_core(client: httpx.AsyncClient) -> list[list[str]]:
     return list(csv.reader(io.StringIO(response.text)))
 
 
-async def _get_json(client: httpx.AsyncClient, url: str, params: dict) -> dict:
-    """One list page, tried again after a dropped connection, a timeout, a 429 or a 5xx: ~155 pages in a row met
-    each of those on a home network (2026-12-17), and one blip used to throw the whole download away."""
-    for wait in (*RETRY_WAITS, None):
-        try:
-            response = await client.get(url, params=params)
-            if response.status_code not in RETRY_STATUSES or wait is None:
-                response.raise_for_status()
-                return response.json()
-        except httpx.TransportError:
-            if wait is None:
-                raise
-        await asyncio.sleep(wait)
-    raise AssertionError("unreachable")  # the last attempt returns or raises
-
-
 async def _sources_page(client: httpx.AsyncClient, lo: int, hi: int | None, page: int) -> dict:
     works = f"works_count:{lo}-{hi}" if hi is not None else f"works_count:>{lo - 1}"
-    return await _get_json(client, "/sources", {
+    return await openalex.get_json_retrying(client, "/sources", {
         "filter": f"{OPENALEX_FILTER},{works}", "per_page": OPENALEX_PAGE, "page": page,
         "select": "display_name,alternate_titles,listed_in",
     })  # fmt: skip

@@ -2156,6 +2156,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/search/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Through Citations
+         * @description M92: a citation-graph run from the workspace's papers and relevant hits, filled in the background.
+         */
+        post: operations["find_through_citations_api_workspaces__workspace_id__search_graph_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/search/hits": {
         parameters: {
             query?: never;
@@ -6445,6 +6465,8 @@ export interface components {
             venue_rank?: string | null;
             /** Query Match */
             query_match?: boolean | null;
+            /** Graph Links */
+            graph_links?: number | null;
             /** Stage2 Status */
             stage2_status?: string | null;
             /** Stage2 Exclude Reason */
@@ -14461,6 +14483,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_through_citations_api_workspaces__workspace_id__search_graph_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

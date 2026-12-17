@@ -30,14 +30,21 @@ export function isSearchSource(id: string): id is SearchRunSource {
   return id in SEARCH_SOURCES
 }
 
+const FROM_PAPERS_TITLE =
+  "Finds papers cited by or citing the ones in this workspace and the results you marked relevant. They need no keywords: the papers you already trust lead to them."
+const OPENALEX_OFF_TITLE = 'Needs OpenAlex: turn it on in Settings → Paper sources.'
+
 export function SearchControls({
   onStart,
+  onFromPapers,
   onStop,
   isRunning,
   onQueryChange,
   error,
 }: {
   onStart: (args: SearchRunCreate) => void
+  /** M92: start a citation search from the workspace's own papers. */
+  onFromPapers?: () => void
   onStop?: () => void
   isRunning: boolean
   /** Lets a sibling (Saved searches) prefill from what is typed here. */
@@ -62,6 +69,7 @@ export function SearchControls({
   }
 
   const yearsReversed = Boolean(yearFrom && yearTo && Number(yearFrom) > Number(yearTo))
+  const openalexOn = paperSources.data?.sources.some((source) => source.id === 'openalex' && source.enabled) ?? false
   const message = errorText(error)
 
   return (
@@ -106,6 +114,17 @@ export function SearchControls({
           title={readOnly ? READ_ONLY_TEXT : undefined}
         >
           Start
+        </Button>
+      )}
+      {onFromPapers && !isRunning && (
+        <Button
+          variant="outline"
+          onClick={onFromPapers}
+          disabled={readOnly || !openalexOn}
+          title={readOnly ? READ_ONLY_TEXT : openalexOn ? FROM_PAPERS_TITLE : OPENALEX_OFF_TITLE}
+          className="shrink-0"
+        >
+          From my papers
         </Button>
       )}
     </div>

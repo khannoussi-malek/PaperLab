@@ -36,6 +36,7 @@ TOOLS = [
     "enrich_hits",
     "enrich_papers",
     "export_citations",
+    "find_through_citations",
     "generate_evidence_card",
     "get_compile_result",
     "get_dataset",

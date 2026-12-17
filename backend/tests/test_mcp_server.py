@@ -44,7 +44,7 @@ EXPECTED_TOOLS = {
     "list_workspaces": True, "create_workspace": None, "list_papers": True, "add_paper": None, "add_papers": None,
     "upload_paper": None,
     "add_paper_to_workspace": None, "remove_paper_from_workspace": None, "set_paper_doi": None,
-    "start_search_run": None, "get_search_run": True, "list_search_runs": True, "stop_search_run": None,
+    "start_search_run": None, "find_through_citations": None, "get_search_run": True, "list_search_runs": True, "stop_search_run": None,
     "continue_search_run": None,
     "list_hits": True, "review_hits": None, "import_hit": None, "snowball": None,
     "set_eligibility": None, "get_prisma": True, "list_notes": True,
