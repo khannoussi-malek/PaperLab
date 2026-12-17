@@ -314,14 +314,14 @@ async def _resolve_hit(
     earlier one), keeps its screening decision."""
     ref = await _find_or_create_external_ref(session, candidate)
     # M91: only a query search has a query to match; a snowball hit leaves it null
-    matched = venue_ranks.ref_matches(query_match.parse(run.query_text), ref) if origin.kind == "search" else None
+    matched = venue_ranks.ref_verdict(query_match.parse(run.query_text), ref) if origin.kind == "search" else None
     existing_id = await _pool_hit_id(session, run, ref)
     if existing_id is not None:
         if matched:  # this search's query fits it even if the one that first found it didn't
             await session.execute(
                 update(WorkspaceSearchHit)
-                .where(WorkspaceSearchHit.id == existing_id, WorkspaceSearchHit.query_match.is_(False))
-                .values(query_match=True)
+                .where(WorkspaceSearchHit.id == existing_id, WorkspaceSearchHit.query_match.is_not(True))
+                .values(query_match=True, query_checked_at=datetime.now(timezone.utc))
             )
         return existing_id, "existing"
     inserted_id = await _insert_hit(session, run, ref, candidate, origin, matched)
@@ -381,6 +381,7 @@ async def _insert_hit(
             normalized_title=normal_title(candidate.title),
             first_seen_at=datetime.now(timezone.utc),
             query_match=matched,
+            query_checked_at=datetime.now(timezone.utc) if origin.kind == "search" else None,
         )
         .on_conflict_do_nothing(index_elements=["workspace_id", "external_ref_id"])
         .returning(WorkspaceSearchHit.id)

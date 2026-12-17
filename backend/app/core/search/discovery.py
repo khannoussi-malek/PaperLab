@@ -171,8 +171,9 @@ async def best_first(session: AsyncSession, candidates: list[Candidate], query: 
         return replace(candidate, venue_tier=rank.tier, venue_rank=rank.label)
 
     def key(candidate: Candidate) -> tuple[bool, int]:
-        text = venue_ranks.match_text(candidate.title, candidate.abstract, candidate.venue, candidate.published_venue)
-        return not query_match.matches(parsed, text), candidate.venue_tier or best_sort.NOT_RANKED
+        c = candidate
+        partial = venue_ranks.verdict(parsed, c.title, c.abstract, c.venue, c.published_venue) is False
+        return partial, c.venue_tier or best_sort.NOT_RANKED
 
     return sorted(map(ranked, candidates), key=key)
 

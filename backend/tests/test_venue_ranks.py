@@ -70,8 +70,14 @@ async def test_refresh_stores_the_lists_and_clears_old_tiers(session):
     assert not await venue_ranks.is_stale(session)
 
 
+async def _age_lists(session):
+    old = datetime.now(timezone.utc) - venue_ranks.REFRESH_AFTER - timedelta(days=1)
+    await session.execute(VenueRank.__table__.update().values(refreshed_at=old))
+
+
 async def test_an_empty_or_shrunken_download_keeps_the_old_lists(session):
     await _load_lists(session)
+    await _age_lists(session)  # stale, so only the download's own guards can keep the lists
     before = await session.scalar(select(func.count()).select_from(VenueRank))
     assert await venue_ranks.refresh(session, [], []) == 0
     assert await venue_ranks.refresh(session, [], _openalex_rows()) == 0  # CORE answered a page, not its CSV
@@ -178,6 +184,7 @@ async def test_a_stored_search_hit_gets_its_tier_and_match_as_it_is_found(sessio
     )
     off_topic = Candidate(
         title="Load testing",
+        abstract="Servers under heavy load.",  # with an abstract, a miss is a real partial match
         venue="Creativity Research Journal",
         sources=["openalex"],
         external_ids={"openalex": f"W{uuid.uuid4().int % 10**9}"},
@@ -250,8 +257,7 @@ async def test_the_job_downloads_stale_lists_then_ranks_and_checks(job_session):
 async def test_the_job_keeps_ranking_when_the_download_fails(job_session):
     session = job_session
     await _load_lists(session)
-    old = datetime.now(timezone.utc) - venue_ranks.REFRESH_AFTER - timedelta(days=1)
-    await session.execute(VenueRank.__table__.update().values(refreshed_at=old))
+    await _age_lists(session)
     session.add(ExternalRef(title="t", venue="Creativity Research Journal"))
     await session.flush()
     failing = httpx.MockTransport(lambda request: httpx.Response(503))
@@ -265,7 +271,11 @@ async def test_find_papers_orders_full_matches_then_better_venues(session):
     await _load_lists(session)
     unranked = Candidate(title="Creativity in software testing", venue="Some Unknown Journal")
     top = Candidate(title="Creativity and software testing", venue="IEEE Transactions on Software Engineering")
-    partial = Candidate(title="Software testing at scale", venue="International Conference on Software Engineering")
+    partial = Candidate(
+        title="Software testing at scale",
+        abstract="Running test suites.",
+        venue="International Conference on Software Engineering",
+    )
     preprint = Candidate(title="Creativity for software testing", venue="arXiv", source_type="preprint")
     ordered = await best_first(session, [unranked, partial, preprint, top], "creativity software testing")
     assert [c.title for c in ordered] == [top.title, preprint.title, unranked.title, partial.title]
@@ -312,3 +322,37 @@ async def test_mcp_list_hits_best_first(session):
     assert (page.hits[0].venue_tier, page.hits[-1].query_match) == (1, False)
     found = await pipeline_search.list_hits(session, workspace.name)
     assert [hit.id for hit in found.hits] == [a.id, b.id, c.id, d.id, e.id, f.id]
+
+
+async def test_a_second_refresh_while_the_lists_are_fresh_changes_nothing(session):
+    """Two jobs that downloaded at once (a start-up run and the hourly one) must not both rewrite the lists."""
+    await _load_lists(session)
+    ref = ExternalRef(title="kept", venue="Creativity Research Journal", venue_tier=3, venue_rank="JUFO 1")
+    session.add(ref)
+    await session.flush()
+    assert await venue_ranks.refresh(session, _core_rows(), _openalex_rows()) == 0
+    await session.refresh(ref)
+    assert (ref.venue_tier, ref.venue_rank) == (3, "JUFO 1")
+
+
+async def test_a_hit_without_an_abstract_is_unknown_until_one_arrives(session):
+    _, (no_abstract, title_says_it, with_abstract, blank) = await make_pool(session, [
+        ("", None), ("", None), ("a study of load testing", None), ("   ", None),
+    ])  # fmt: skip
+    (await session.get(ExternalRef, title_says_it.external_ref_id)).title = "Creativity in software testing"
+    (await session.get(WorkspaceSearchRun, no_abstract.run_id)).query_text = "creativity testing"
+    await session.flush()
+    assert await venue_ranks.check_unchecked_hits(session) == 4
+    assert await venue_ranks.check_unchecked_hits(session) == 0  # whitespace is no abstract: never picked up again
+    for hit in (no_abstract, title_says_it, with_abstract, blank):
+        await session.refresh(hit)
+    # no abstract: the title alone can say yes, never no
+    verdicts = (no_abstract.query_match, title_says_it.query_match, with_abstract.query_match, blank.query_match)
+    assert verdicts == (None, True, False, None)
+
+    (await session.get(ExternalRef, no_abstract.external_ref_id)).abstract = "creative testers at work"
+    await session.flush()
+    while await venue_ranks.check_unchecked_hits(session):
+        pass
+    await session.refresh(no_abstract)
+    assert no_abstract.query_match is True

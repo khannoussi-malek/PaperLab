@@ -71,6 +71,8 @@ class WorkspaceSearchHit(Base):
     # M91: the hit mentions every part of the search query (core/search/query_match.py); null: not checked, or
     # not found by a query (snowball)
     query_match: Mapped[bool | None] = mapped_column(default=None)
+    # M91b: when query_match was decided; null with a check time means unknown (no abstract to judge it by yet)
+    query_checked_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), default=None)
 
 
 class SearchRunEligibility(Base):
