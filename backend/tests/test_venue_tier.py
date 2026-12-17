@@ -114,3 +114,7 @@ def test_unreviewed_and_unranked():
 
 def test_a_published_preprint_ranks_by_its_venue():
     assert rank_of(INDEX, "International Conference on Software Engineering", "preprint").tier == 1
+
+
+def test_a_journal_never_takes_a_conference_tier_from_an_acronym():
+    assert rank_of(INDEX, "Journal of Things (ICSE Letters)", "journal_article") == Rank(5, "Unranked venue")

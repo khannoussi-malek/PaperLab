@@ -114,12 +114,13 @@ def _acronym_rank(index: VenueIndex, venue: str) -> tuple[str, Rank] | None:
     return None
 
 
-def _ranked(index: VenueIndex, venue: str) -> Rank | None:
+def _ranked(index: VenueIndex, venue: str, journal: bool) -> Rank | None:
     found = index.names.get(normal(venue))
     if found:
         return found
     named = index.names.get(conference_key(venue))
-    acronym = _acronym_rank(index, venue)
+    # a journal's own abbreviation can spell a conference's acronym: journals match by name only
+    acronym = None if journal else _acronym_rank(index, venue)
     rank = named or (acronym[1] if acronym else None)
     if rank and _SATELLITE.search(venue):
         name = acronym[0] if acronym else "Conference"
@@ -132,7 +133,7 @@ def rank_of(index: VenueIndex, venue: str | None, source_type: str | None) -> Ra
     name = (venue or "").strip()
     server = bool(name) and bool(PREPRINT_SERVERS.search(name))
     if name and not server:
-        found = _ranked(index, name)
+        found = _ranked(index, name, source_type == "journal_article")
         if found:
             return found
     if source_type == "thesis":

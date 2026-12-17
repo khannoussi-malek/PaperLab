@@ -29,6 +29,7 @@ PAGED_MAX = 10_000  # OpenAlex's page × per_page limit
 # ~30.5k listed sources on 2026-12-17: 8.7k, 6.2k, 4.3k, 7.4k, 4.0k per slice; one that outgrows PAGED_MAX splits
 WORKS_SLICES = ((0, 399), (400, 899), (900, 1499), (1500, 4999), (5000, None))
 REFRESH_AFTER = timedelta(days=120)
+KEEP_SHARE = 0.5  # a new download under half the stored keys is a broken one, not a smaller list
 BATCH = 5000
 RETRY_WAITS = (2.0, 10.0, 30.0)  # seconds before each retry of one page
 RETRY_STATUSES = {429, 500, 502, 503, 504}
@@ -97,11 +98,14 @@ async def is_stale(session: AsyncSession) -> bool:
 
 
 async def refresh(session: AsyncSession, core_rows: list[list[str]], openalex_sources: list[dict]) -> int:
-    """Replaces the lists and clears every reference's tier, so all re-rank against the new lists. A download that
-    came back empty (a changed page, a blocked network) keeps the old lists. Returns the number of keys stored."""
+    """Replaces the lists and clears every reference's tier, so all re-rank against the new lists. A download where
+    either list came back empty (CORE answering a login or block page, a changed format) or the whole set shrank
+    below half of what is stored keeps the old lists. Returns the number of keys stored, 0 when kept."""
     global _cache
-    index = build_index([*core_entries(core_rows), *openalex_entries(openalex_sources)])
-    if not index.names:
+    core, journals = core_entries(core_rows), openalex_entries(openalex_sources)
+    index = build_index([*core, *journals])
+    stored = await session.scalar(select(func.count()).select_from(VenueRank)) or 0
+    if not core or not journals or len(index.names) + len(index.acronyms) < stored * KEEP_SHARE:
         return 0
     rows = [
         {"kind": kind, "key": key, "tier": rank.tier, "label": rank.label}
@@ -111,7 +115,9 @@ async def refresh(session: AsyncSession, core_rows: list[list[str]], openalex_so
     await session.execute(delete(VenueRank))
     for start in range(0, len(rows), _INSERT_CHUNK):
         await session.execute(insert(VenueRank), rows[start : start + _INSERT_CHUNK])
-    await session.execute(update(ExternalRef).where(ExternalRef.venue_tier.is_not(None)).values(venue_tier=None))
+    await session.execute(
+        update(ExternalRef).where(ExternalRef.venue_tier.is_not(None)).values(venue_tier=None, venue_rank=None)
+    )
     await session.commit()
     _cache = None
     return len(rows)

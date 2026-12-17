@@ -2,7 +2,8 @@
 query brought back cardiac imaging papers; this check says which hits actually talk about the whole query.
 
 A query is groups that must all appear; a group holds alternatives (`OR`); an alternative is a phrase (quoted, or
-one word). Words match by a crude stem, so creativity ~ creative and testing ~ tests. Pure, no I/O.
+one word). Words match when their crude stems are equal, so creativity ~ creative and testing ~ tests, but data is
+not database. Pure, no I/O.
 """
 
 import re
@@ -14,13 +15,13 @@ Query = tuple[tuple[Phrase, ...], ...]
 
 _PART = re.compile(r'"([^"]*)"|(\S+)')
 # ponytail: a suffix list, not a real stemmer; swap in Snowball if a language other than English needs it
-_SUFFIXES = ("ities", "ity", "ings", "ing", "ers", "er", "ions", "ion", "es", "ed", "ly", "s")
-_MIN_PREFIX = 4
+_SUFFIXES = ("ities", "ity", "ments", "ment", "ings", "ing", "ers", "er", "ions", "ion", "es", "ed", "ly", "s", "e")
+_MIN_STEM = 4
 
 
 def stem(word: str) -> str:
     for suffix in _SUFFIXES:
-        if word.endswith(suffix) and len(word) - len(suffix) >= _MIN_PREFIX:
+        if word.endswith(suffix) and len(word) - len(suffix) >= _MIN_STEM:
             return word[: -len(suffix)]
     return word
 
@@ -44,15 +45,10 @@ def parse(query: str) -> Query:
     return tuple(groups)
 
 
-def _same(text_stem: str, query_stem: str) -> bool:
-    short, long = sorted((text_stem, query_stem), key=len)
-    return text_stem == query_stem or (len(short) >= _MIN_PREFIX and long.startswith(short))
-
-
 def _has(stems: list[str], phrase: Phrase) -> bool:
     width = len(phrase)
     return any(
-        all(_same(stems[start + i], part) for i, part in enumerate(phrase)) for start in range(len(stems) - width + 1)
+        all(stems[start + i] == part for i, part in enumerate(phrase)) for start in range(len(stems) - width + 1)
     )
 
 

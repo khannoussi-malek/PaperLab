@@ -54,6 +54,7 @@ def _core_rows():
 
 
 async def _load_lists(session):
+    await session.execute(VenueRank.__table__.delete())  # whatever the database holds, only this test's lists
     return await venue_ranks.refresh(session, _core_rows(), _openalex_rows())
 
 
@@ -65,14 +66,17 @@ async def test_refresh_stores_the_lists_and_clears_old_tiers(session):
     assert stored == await session.scalar(select(func.count()).select_from(VenueRank))
     assert stored >= 6  # 3 CORE titles + 3 acronyms + 2 journals
     await session.refresh(ref)
-    assert ref.venue_tier is None  # ranks again against the new lists
+    assert (ref.venue_tier, ref.venue_rank) == (None, None)  # ranks again against the new lists
     assert not await venue_ranks.is_stale(session)
 
 
-async def test_an_empty_download_keeps_the_old_lists(session):
+async def test_an_empty_or_shrunken_download_keeps_the_old_lists(session):
     await _load_lists(session)
     before = await session.scalar(select(func.count()).select_from(VenueRank))
     assert await venue_ranks.refresh(session, [], []) == 0
+    assert await venue_ranks.refresh(session, [], _openalex_rows()) == 0  # CORE answered a page, not its CSV
+    assert await venue_ranks.refresh(session, _core_rows(), []) == 0
+    assert await venue_ranks.refresh(session, _core_rows()[:1], _openalex_rows()[:1]) == 0  # under half the old set
     assert await session.scalar(select(func.count()).select_from(VenueRank)) == before
 
 

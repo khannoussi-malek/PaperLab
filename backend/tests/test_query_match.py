@@ -34,3 +34,9 @@ def test_stop_words_and_empty_queries():
 
 def test_developers_matches_development_by_prefix():
     assert matches(parse("developers"), "Software development teams")
+
+
+def test_a_longer_word_that_only_starts_the_same_is_not_a_match():
+    assert not matches(parse("data mining"), "Database mining at scale")
+    assert not matches(parse("system"), "A systematic review")
+    assert matches(parse("game design"), "Designing games")

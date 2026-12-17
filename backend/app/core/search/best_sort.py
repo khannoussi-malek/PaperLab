@@ -1,6 +1,7 @@
 """The hit list "Best venues first" (M91): hits that mention the whole query, then by venue tier (1 top … 5
 unranked, not yet ranked last), then the AI's score, then found order. Pages by a keyset cursor over those keys,
-like ai_sort. Nothing is hidden: a partial match or an unranked venue only comes later."""
+like ai_sort. Nothing is hidden: a partial match or an unranked venue only comes later. A hit with no match verdict
+(a snowball hit has no query; an older one the hourly job hasn't checked yet) counts as a full match."""
 
 import base64
 import binascii
