@@ -112,6 +112,8 @@ def apply_s2(ref: ExternalRef, paper: dict) -> bool:
     arxiv_id = (paper.get("externalIds") or {}).get("ArXiv")
     if arxiv_id and not (ref.external_ids or {}).get("arxiv"):
         ref.external_ids = {**(ref.external_ids or {}), "arxiv": arxiv_id}  # a new dict, so SQLAlchemy sees it
+    if changed:
+        ref.venue_tier = None  # M91: a published venue or type may have arrived; the hourly job ranks it again
     return changed
 
 

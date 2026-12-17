@@ -33,8 +33,8 @@ export function hasPdfOrAbstract(hit: Hit): boolean {
 export function sortVisibleRows(sort: HitSort, filteredRows: Hit[]): Hit[] {
   return sort === 'ranked'
     ? filteredRows
-    : sort === 'ai'
-      ? filteredRows // the server already ordered these by score
+    : sort === 'ai' || sort === 'best'
+      ? filteredRows // the server already ordered these (by score; by match, venue tier, then score)
       : sort === 'year'
       ? filteredRows.slice().sort((a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity))
       : filteredRows.slice().sort((a, b) => Number(hasPdfOrAbstract(b)) - Number(hasPdfOrAbstract(a)))

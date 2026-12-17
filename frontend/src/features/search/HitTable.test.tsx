@@ -105,6 +105,7 @@ test('the preview panel lists every source that matched the hit, not just the fi
 })
 
 test('a hit with an abstract or an already-acquired PDF sorts before one with neither', async () => {
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'found') // abstracts first is found order's own touch
   const hits: Hit[] = [
     { ...baseHit, id: 'h1', title: 'No Info Paper', normalized_title: 'no info paper' },
     { ...baseHit, id: 'h2', title: 'Has Abstract Paper', normalized_title: 'has abstract paper', abstract: 'A summary.' },
@@ -121,6 +122,7 @@ test('a hit with an abstract or an already-acquired PDF sorts before one with ne
 })
 
 test('the sort is stable: hits within the same group (both informative, or both bare) keep their server order', async () => {
+  localStorage.setItem('paperlab-hit-sort:ws-1', 'found') // abstracts first is found order's own touch
   const hits: Hit[] = [
     { ...baseHit, id: 'h1', title: 'Bare First', normalized_title: 'bare first' },
     { ...baseHit, id: 'h2', title: 'Abstract First', normalized_title: 'abstract first', abstract: 'One.' },
@@ -1243,4 +1245,22 @@ test('clearing old results refreshes the ranked list too', async () => {
   ranked.mockResolvedValue(hinted({ items: [], total_unscreened: 0, show_stop_hint: false }))
   fireEvent.click(await clearOld())
   await waitFor(() => expect(pool().queryByText('Top ranked')).not.toBeInTheDocument())
+})
+
+test('best venues first is the default: it asks the server for that order and keeps it', async () => {
+  const hits: Hit[] = [
+    { ...baseHit, id: 'h1', title: 'Top Bare Paper', normalized_title: 'top bare paper', venue_tier: 1, venue_rank: 'CORE A*' },
+    { ...baseHit, id: 'h2', title: 'Unranked With Abstract', normalized_title: 'unranked with abstract', abstract: 'x', venue_tier: 5, venue_rank: 'Unranked venue', query_match: false },
+  ]
+  const list = vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: hits, next_cursor: null })
+
+  renderWithClient(<HitTable workspaceId="ws-1" />)
+  await pool().findByText('Top Bare Paper')
+
+  expect(list).toHaveBeenCalledWith('ws-1', expect.objectContaining({ sort: 'best' }))
+  expect(screen.getByLabelText('Sort results')).toHaveValue('best')
+  const text = screen.getByLabelText('Result list').textContent ?? ''
+  expect(text.indexOf('Top Bare Paper')).toBeLessThan(text.indexOf('Unranked With Abstract'))
+  expect(pool().getByText('CORE A*')).toBeInTheDocument()
+  expect(pool().getByText('Partial match')).toBeInTheDocument()
 })

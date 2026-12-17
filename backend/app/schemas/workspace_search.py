@@ -170,6 +170,12 @@ class HitOut(BaseModel):
     published_doi: str | None = None
     published_venue: str | None = None
     peer_review: Literal["true", "false", "unknown"] = "unknown"
+    # M91: how respected the venue is, 1 top … 5 unranked (core/search/venue_tier.py), with the list's own label
+    # ("CORE A*", "JUFO 2", "Preprint"); None until ranked. query_match False: the hit doesn't mention every part
+    # of its search query (None: not checked, or found by snowballing).
+    venue_tier: int | None = None
+    venue_rank: str | None = None
+    query_match: bool | None = None
     # From the hit's linked SearchRunEligibility row (paper_id, run_id): stage-2 screening verdict, one join away
     # (Task 4). None when no verdict has been recorded yet for this hit's own run.
     stage2_status: str | None = None

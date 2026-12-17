@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.search import hit_links, search_run_results, year_range
+from app.core.search import hit_links, query_match, search_run_results, venue_ranks, year_range
 from app.core.search.candidates import merge, normal_title
 from app.core.search.source_clients import Providers
 from app.core.search.source_registry import MAPPERS as _MAPPERS
@@ -131,6 +131,8 @@ def _backfill_fields(existing: ExternalRef, candidate: Candidate) -> None:
     for name in ("cited_by_count", "abstract", "source_type", "published_doi", "published_venue"):
         if getattr(candidate, name) and not getattr(existing, name):
             setattr(existing, name, getattr(candidate, name))
+            if name in ("source_type", "published_venue"):
+                existing.venue_tier = None  # ranks again below, by where it was published
     # Union, not backfill-if-empty like the fields above: a later search or snowball round can rediscover an
     # already-known paper through a source that hadn't found it before, and every one of those is worth
     # keeping, not just whichever happened to create the row.
@@ -154,6 +156,7 @@ async def _new_ref(session: AsyncSession, candidate: Candidate) -> ExternalRef:
         published_doi=candidate.published_doi,
         published_venue=candidate.published_venue,
     )
+    await venue_ranks.rank_ref(session, ref)
     session.add(ref)
     await session.flush()
     return ref
@@ -169,6 +172,8 @@ async def _find_or_create_external_ref(
     if backfill:  # a package import only reads a library reference; it never edits one (M35c M1)
         await _backfill_ids(session, existing, candidate)
         _backfill_fields(existing, candidate)
+        if existing.venue_tier is None:
+            await venue_ranks.rank_ref(session, existing)
     return existing
 
 
@@ -308,10 +313,18 @@ async def _resolve_hit(
     """(the hit this candidate is, "existing" | "new" | "raced"). An existing hit, already in the pool (this run or an
     earlier one), keeps its screening decision."""
     ref = await _find_or_create_external_ref(session, candidate)
+    # M91: only a query search has a query to match; a snowball hit leaves it null
+    matched = venue_ranks.ref_matches(query_match.parse(run.query_text), ref) if origin.kind == "search" else None
     existing_id = await _pool_hit_id(session, run, ref)
     if existing_id is not None:
+        if matched:  # this search's query fits it even if the one that first found it didn't
+            await session.execute(
+                update(WorkspaceSearchHit)
+                .where(WorkspaceSearchHit.id == existing_id, WorkspaceSearchHit.query_match.is_(False))
+                .values(query_match=True)
+            )
         return existing_id, "existing"
-    inserted_id = await _insert_hit(session, run, ref, candidate, origin)
+    inserted_id = await _insert_hit(session, run, ref, candidate, origin, matched)
     if inserted_id is None:  # lost a race: the winner's row is the hit
         return await _pool_hit_id(session, run, ref), "raced"
     return inserted_id, "new"
@@ -350,7 +363,7 @@ async def _store_candidates_as_hits(
 
 async def _insert_hit(
     session: AsyncSession, run: WorkspaceSearchRun, ref: ExternalRef, candidate: Candidate,
-    origin: HitOrigin = HitOrigin(),
+    origin: HitOrigin = HitOrigin(), matched: bool | None = None,
 ) -> uuid.UUID | None:
     """Inserts a new pool hit for `ref`, or no-ops if the DB's own `(workspace_id, external_ref_id)` unique
     constraint already has a row for it — not just the caller's own pre-check SELECT, which two workers
@@ -367,6 +380,7 @@ async def _insert_hit(
             snowball_round=origin.snowball_round,
             normalized_title=normal_title(candidate.title),
             first_seen_at=datetime.now(timezone.utc),
+            query_match=matched,
         )
         .on_conflict_do_nothing(index_elements=["workspace_id", "external_ref_id"])
         .returning(WorkspaceSearchHit.id)

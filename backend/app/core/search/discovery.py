@@ -23,7 +23,7 @@ from app.core.papers import papers
 from app.core.papers.enrichment import ARXIV_DOI_PREFIX
 from app.core.papers.paper_sources import KEYED, NAMES
 from app.core.papers.provenance import sources_of
-from app.core.search import landing_page
+from app.core.search import best_sort, landing_page, query_match, venue_ranks
 from app.core.search.candidates import ARXIV_ID, arxiv_from_doi, arxiv_from_url, merge, normal_title, ordered_pdf_urls
 from app.core.search.free_copy import (
     ALREADY_IN_LIBRARY,
@@ -150,11 +150,31 @@ async def search(session: AsyncSession, providers: Providers, query: str) -> Sea
             found[source] = answer
     if not found:
         raise Conflict(" ".join(notices))
-    candidates = merge(found, SEARCH_LIMIT)
+    merged = merge(found, sum(len(group) for group in found.values()))
+    candidates = (await best_first(session, merged, value if kind == "title" else ""))[:SEARCH_LIMIT]
     if (s2 := providers.client("semantic_scholar")) is not None:
         candidates = await _add_s2_links(s2, candidates)
     candidates = await _add_unpaywall_links(providers.client("unpaywall"), candidates)
     return SearchResult(await mark_in_library(session, candidates), notices)
+
+
+async def best_first(session: AsyncSession, candidates: list[Candidate], query: str) -> list[Candidate]:
+    """M91: the results that mention the whole query first, then by venue tier; the sources' own order breaks ties
+    (a stable sort). Each result carries its tier once the ranking lists are loaded."""
+    index = await venue_ranks.current_index(session)
+    parsed = query_match.parse(query)
+
+    def ranked(candidate: Candidate) -> Candidate:
+        if not index.names:
+            return candidate
+        rank = venue_ranks.ref_rank(index, candidate.venue, candidate.published_venue, candidate.source_type)
+        return replace(candidate, venue_tier=rank.tier, venue_rank=rank.label)
+
+    def key(candidate: Candidate) -> tuple[bool, int]:
+        text = venue_ranks.match_text(candidate.title, candidate.abstract, candidate.venue, candidate.published_venue)
+        return not query_match.matches(parsed, text), candidate.venue_tier or best_sort.NOT_RANKED
+
+    return sorted(map(ranked, candidates), key=key)
 
 
 async def _from_page(providers: Providers, url: str) -> str:

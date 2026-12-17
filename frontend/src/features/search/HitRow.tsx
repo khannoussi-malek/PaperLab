@@ -5,6 +5,7 @@ import { HitContextMenu, HitMenu } from '@/features/search/HitMenu'
 import { rowStatus } from '@/features/search/hitReview'
 import { ROW_HEIGHT_NARROW } from '@/features/search/hitTableLayout'
 import { StatusDot } from '@/features/search/StatusDot'
+import { VenueChip } from '@/features/search/VenueChip'
 
 /** One positioned row of the virtualized hit list: a title, its byline and one status. The rest is in the side panel
  * and, where that is hidden (below lg), in the row's menu. */
@@ -72,6 +73,7 @@ export function HitRow({
           {hit.title ?? hit.normalized_title}
           {byline && <span className="text-muted-foreground"> · {byline}</span>}
         </span>
+        <VenueChip tier={hit.venue_tier} rank={hit.venue_rank} queryMatch={hit.query_match} />
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
           <StatusDot status={hit.stage1_status} />
           {rowStatus(hit)}

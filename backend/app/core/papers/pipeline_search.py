@@ -93,18 +93,20 @@ class ReviewResult:
 
 
 async def list_hits(
-    session: AsyncSession, workspace: str, run_id: uuid.UUID | None = None, status: str | None = None,
-    cursor: str | None = None, limit: int = 50,
+    session: AsyncSession, workspace: str, filters: search_hits.HitFilters = search_hits.HitFilters(),
+    cursor: str | None = None, limit: int = 50, best_first: bool = False,
 ) -> HitPage:
-    if status is not None and status not in (*DECISIONS, "undecided"):
+    """`filters` by run and stage-1 status only (the MCP tool's two filters)."""
+    if filters.stage1_status is not None and filters.stage1_status not in (*DECISIONS, "undecided"):
         raise InvalidInput("invalid_decision", valid=[*DECISIONS, "undecided"])
     ws = await workspace_id(session, workspace)
     items, next_cursor = await search_hits.list_hits(
         session,
         ws,
-        search_hits.HitFilters(stage1_status=status, run_id=run_id),
+        search_hits.HitFilters(stage1_status=filters.stage1_status, run_id=filters.run_id),
         limit=max(1, min(limit, MAX_HITS)),
         after=cursor,
+        sort="best" if best_first else None,
     )
     return HitPage(hits=[HitOut.model_validate(item) for item in items], next_cursor=next_cursor)
 

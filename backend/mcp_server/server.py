@@ -45,7 +45,7 @@ from app.core.notes import ai_notes, evidence_card_views, notes
 from app.core.papers import library, papers, pipeline, pipeline_add, pipeline_search, pipeline_upload
 from app.core.platform import mcp_activity, mcp_reads, skill_prompts, skills
 from app.core.platform.mcp_activity import WRITES_DISABLED
-from app.core.search import hit_import, screening, snowball_run
+from app.core.search import hit_import, screening, search_hits, snowball_run
 from app.core.workspaces import graph, novelty, workspaces
 from app.db import SessionLocal
 from app.domain.errors import DomainError, error_code
@@ -613,13 +613,17 @@ async def list_hits(
     status: str | None = None,
     cursor: str | None = None,
     limit: int = 50,
+    best_first: bool = False,
 ) -> pipeline_search.HitPage:
     """Use to read search results waiting for screening. Filter by run and by status (undecided, relevant,
     not_relevant, maybe); pass next_cursor back to page. Each hit shows source_type, peer_review, published_doi and
-    published_venue to tell preprints from published work, and may carry an AI suggestion — a suggestion only,
-    never a decision."""
+    published_venue to tell preprints from published work, venue_tier (1 top venue … 5 unranked) with venue_rank
+    (the list behind it, e.g. "CORE A*", "JUFO 2"), query_match (false: it doesn't mention every part of the search),
+    and may carry an AI suggestion — a suggestion only, never a decision. best_first=true lists full matches first,
+    then by venue tier, then AI score."""
     async with sessions() as session:
-        return await pipeline_search.list_hits(session, workspace, run_id, status, cursor, limit)
+        filters = search_hits.HitFilters(stage1_status=status, run_id=run_id)
+        return await pipeline_search.list_hits(session, workspace, filters, cursor, limit, best_first)
 
 
 @mcp.tool(annotations=READ_ONLY)
