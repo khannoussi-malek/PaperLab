@@ -1254,6 +1254,8 @@ async def start_manuscript_review(
     (the studio's "Review all files"). It returns at once; poll get_manuscript_review. Runs of more than 30 checks
     do not start until you pass confirm_large=true: the first call then returns started=false, needs_confirm=true
     and the pair count, so tell the owner the count (a local model can take hours) and call again only if they agree.
+    Every answer names the default model it runs on (model, model_is_local, model_host), so ask about size and a
+    remote model in one question.
     include_uncited also asks the model which uncited sentences are claims. A remote default model is refused
     unless the owner agreed and you pass allow_remote=true. The reviewer only judges; it never proposes wording."""
     async with sessions() as session:

@@ -63,6 +63,7 @@ async def test_more_than_30_pairs_need_confirm_large_and_write_nothing(session, 
     mid, key = await bare(session, lambda k: cites(31, k))
     out = result(await call("start_manuscript_review", manuscript_id=mid))
     assert (out["started"], out["needs_confirm"], out["pairs"], out["files"], out["run"]) == (False, True, 31, 1, None)
+    assert out["model"] and out["model_is_local"] in (True, False)  # the owner decides model and size at once
     assert jobs.jobs == []
     assert (
         await session.scalars(select(ManuscriptClaimCheck).where(ManuscriptClaimCheck.manuscript_id == uuid.UUID(mid)))
@@ -83,7 +84,8 @@ async def test_a_remote_default_model_is_refused_until_allow_remote(session, job
     await session.flush()
     failed(await call("start_manuscript_review", manuscript_id=mid), "remote_model_needs_confirm")
     assert jobs.jobs == []
-    assert result(await call("start_manuscript_review", manuscript_id=mid, allow_remote=True))["started"] is True
+    started = result(await call("start_manuscript_review", manuscript_id=mid, allow_remote=True))
+    assert (started["started"], started["model"], started["model_is_local"]) == (True, "Cloud · big", False)
 
 
 async def test_no_run_reads_as_empty(session):

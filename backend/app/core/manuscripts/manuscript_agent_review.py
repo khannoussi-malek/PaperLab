@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.manuscripts import manuscript_review as review
 from app.core.manuscripts import manuscript_review_all as review_all
 from app.core.manuscripts import manuscript_review_report as report
+from app.core.search import screening
 from app.domain.errors import InvalidInput, NotFound, error_code
 from app.schemas.manuscript_review import ReportItemOut, ReviewRunOut
 
@@ -20,6 +21,10 @@ class ReviewStarted(BaseModel):
     pairs: int
     files: int
     run: ReviewRunOut | None
+    # the default model the review runs on, so the owner decides size and model in one go (2026-12-18)
+    model: str | None = None
+    model_is_local: bool | None = None
+    model_host: str | None = None
 
 
 class ReviewView(BaseModel):
@@ -34,15 +39,19 @@ async def start_review(
     session: AsyncSession, mid: uuid.UUID, include_uncited: bool, confirm_large: bool, allow_remote: bool
 ) -> ReviewStarted:
     est = await review_all.estimate(session, mid, include_uncited=include_uncited)
+    default = await screening._default_model(session)
+    model = dict(zip(("model", "model_is_local", "model_host"), default)) if default else {}
     if est["pairs"] > est["max_pairs"]:  # too big to start at all
         raise InvalidInput("too_many_claims", detail=f"{est['pairs']} checks", count=est["pairs"])
     if est["needs_confirm"] and not confirm_large:  # show the owner the count first; nothing is written
-        return ReviewStarted(started=False, needs_confirm=True, pairs=est["pairs"], files=len(est["files"]), run=None)
+        return ReviewStarted(
+            started=False, needs_confirm=True, pairs=est["pairs"], files=len(est["files"]), run=None, **model
+        )
     run = await review_all.start_all(
         session, mid, include_uncited=include_uncited, confirm_large=confirm_large, confirm_remote=allow_remote
     )
     return ReviewStarted(
-        started=True, needs_confirm=False, pairs=est["pairs"], files=len(est["files"]), run=ReviewRunOut(**run)
+        started=True, needs_confirm=False, pairs=est["pairs"], files=len(est["files"]), run=ReviewRunOut(**run), **model
     )
 
 
