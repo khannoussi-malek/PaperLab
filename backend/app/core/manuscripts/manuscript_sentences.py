@@ -97,6 +97,23 @@ def scoped_plain(raw: str, key: str) -> str:
     return to_plain(CITE.sub(mark, COMMENT.sub("", raw)))
 
 
+# a cite command with its optional arguments captured: natbib's [pre][post], biblatex's postnote
+_CITE_ARGS = re.compile(r"\\[A-Za-z]*[Cc]ite[A-Za-z]*\*?((?:\s*\[[^\]]*\]){0,2})\s*\{([^}]*)\}")
+_PAGES = re.compile(r"\bpp?\.?(?:\\ |~|\s)*(\d+)(?:\s*(?:-{1,3}|–|—)\s*(\d+))?")
+
+
+def cited_pages(raw: str, key: str) -> tuple[int, int] | None:
+    """The page range a citation of `key` points at (\\citep[p.~4]{k}, \\citep[see][pp.~12--14]{a,k}): its last
+    optional argument, the postnote. The first such citation in the sentence; None when it names no page."""
+    for m in _CITE_ARGS.finditer(COMMENT.sub("", raw)):
+        if key in {k.strip() for k in m.group(2).split(",")} and m.group(1):
+            post = re.findall(r"\[([^\]]*)\]", m.group(1))[-1]
+            if found := _PAGES.search(post):
+                lo = int(found.group(1))
+                return lo, int(found.group(2) or lo)
+    return None
+
+
 def points_inside(raw: str) -> bool:
     """True when the sentence refers to one of the manuscript's own sections, tables, figures or equations."""
     return OWN_REF.search(COMMENT.sub("", raw)) is not None

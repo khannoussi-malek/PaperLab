@@ -202,3 +202,26 @@ async def test_a_compile_building_the_bib_and_a_new_file_saved_meanwhile_both_fi
             await s.execute(delete(Paper).where(Paper.id.in_([p.id for p in papers])))
             await s.commit()
         await engine.dispose()
+
+
+async def test_keys_from_the_writers_own_bib_follow_doi_then_title_to_library_papers(session):
+    """A researcher's extra.bib cited mather2024crat for a library paper the deck calls mather2024scaling (same DOI):
+    the claim check answered key_not_found for 32 sentences (2026-12-18)."""
+    _, (by_doi, by_title, other), m = await setup(
+        session, "Scaling up the remote associates test", "A Large-Scale Word Association Norms", "Unrelated"
+    )
+    by_doi.doi = "10.3758/s13428-024-02422-3"
+    await session.flush()
+    deck = {r["paper_id"]: r["key"] for r in await mp.list_papers(session, m.id)}
+    bib = (
+        "@article{mather2024crat,\n  title = {{CRAT}: anything},\n  doi = {https://doi.org/10.3758/S13428-024-02422-3}\n}\n"
+        "@misc{abramski2025lwow, title = {A large-scale word association norms}}\n"
+        "@book{nobody2020, title = {Not In The Library}, doi = {10.1/none}}\n"
+    )
+    await manuscripts.upsert_text(session, m.id, "extra.bib", bib)
+    await session.flush()
+    keys = await mp.cite_map(session, m.id)
+    assert keys["mather2024crat"] == by_doi.id  # DOI wins over a different title
+    assert keys["abramski2025lwow"] == by_title.id  # no DOI: the title, braces and case aside
+    assert "nobody2020" not in keys
+    assert all(keys[key] == pid for pid, key in deck.items())  # the deck's own keys unchanged

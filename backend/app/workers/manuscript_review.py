@@ -12,6 +12,7 @@ from sqlalchemy import func, select, update
 
 from app.core.chat import claim_detect, claims
 from app.core.manuscripts.manuscript_review import JOB
+from app.core.manuscripts.manuscript_sentences import cited_pages
 from app.core.platform import llm_connections, queue
 from app.db import SessionLocal
 from app.domain.errors import DomainError, error_code
@@ -28,7 +29,8 @@ MAX_REASON = 300
 
 
 async def _take(run_id: uuid.UUID):
-    """The next queued row, marked running: (id, kind, paper_id, plain, confirm_remote, stamp), or None."""
+    """The next queued row, marked running: (id, kind, paper_id, plain, confirm_remote, cited pages, stamp), or
+    None. The pages come from the stored sentence's own citation of the row's key (\\citep[p.~4]{k})."""
     async with SessionLocal() as session:
         row = await session.scalar(
             select(Check)
@@ -55,7 +57,8 @@ async def _take(run_id: uuid.UUID):
         )
         confirmed = await session.scalar(select(Run.confirm_remote).where(Run.id == run_id))
         await session.commit()
-        return row.id, row.kind, row.paper_id, row.plain, confirmed, stamp
+        pages = cited_pages(row.sentence, row.cite_key) if row.cite_key else None
+        return row.id, row.kind, row.paper_id, row.plain, confirmed, pages, stamp
 
 
 async def _write(run_id: uuid.UUID, row_id: uuid.UUID, stamp, **values) -> None:
@@ -72,14 +75,17 @@ async def _write(run_id: uuid.UUID, row_id: uuid.UUID, stamp, **values) -> None:
         await session.commit()
 
 
-async def _judge(kind: str, paper_id, plain: str, confirmed: bool, llm) -> dict:
+async def _judge(
+    kind: str, paper_id, plain: str, confirmed: bool, llm, pages: tuple[int, int] | None = None
+) -> dict:
     """The values to store for one row; raises what the model call raises. The start's yes is checked again against
     the default as it is now: one that became remote since then never gets the researcher's text unasked."""
     async with SessionLocal() as session:
         if llm is None:
             await llm_connections.refuse_unconfirmed_remote(session, confirmed)
         if kind == "cited":
-            check = await claims.verify_claim(session, plain, claims.ClaimTarget(paper_id=paper_id), llm=llm)
+            target = claims.ClaimTarget(paper_id=paper_id, pages=pages)
+            check = await claims.verify_claim(session, plain, target, llm=llm)
             await session.commit()  # the llm_outputs row
             return {
                 "status": "done",
@@ -171,9 +177,9 @@ async def check_manuscript_citations(ctx: dict, run_id: str) -> None:
     rid = uuid.UUID(run_id)
     deadline = time.monotonic() + REVIEW_BUDGET_S
     while (stop := await _cancelled(rid)) is False and (taken := await _take(rid)) is not None:
-        row_id, kind, paper_id, plain, confirmed, stamp = taken
+        row_id, kind, paper_id, plain, confirmed, pages, stamp = taken
         try:
-            values = await _judge(kind, paper_id, plain, confirmed, ctx.get("llm"))
+            values = await _judge(kind, paper_id, plain, confirmed, ctx.get("llm"), pages)
         except DomainError as exc:
             values = {"status": "failed", "reason": error_code(exc)}
         except Exception:

@@ -10,7 +10,12 @@ from app.core.chat.retrieval import retrieve
 from app.core.citations.citations_export import _bibtex
 from app.core.manuscripts import manuscripts
 from app.core.manuscripts.manuscript_bib import key_state
+from app.core.manuscripts.manuscript_checks.bibparse import parse_bib
+from app.core.manuscripts.manuscript_missing_keys import load_texts
+from app.core.manuscripts.manuscript_paths import RESERVED
 from app.core.notes.note_counts import note_counts
+from app.core.search.candidates import normal_title
+from app.domain.doi import normalize_doi
 from app.domain.errors import NotFound
 from app.models import Manuscript, ManuscriptCiteKey, Paper
 
@@ -72,3 +77,29 @@ async def rank(session: AsyncSession, mid: uuid.UUID, text: str, *, embedder=Non
         return []
     chunks = await retrieve(session, text, workspace_id=manuscript.workspace_id, k=40, per_paper=1, embedder=embedder)
     return list(dict.fromkeys(str(c.paper_id) for c in chunks))
+
+
+def _title_key(title: str) -> str:
+    return normal_title(title.replace("{", "").replace("}", ""))
+
+
+async def cite_map(session: AsyncSession, mid: uuid.UUID) -> dict[str, uuid.UUID]:
+    """Every citation key the claim check can follow to a library paper: the deck's own keys, then the entries of the
+    writer's own .bib files matched to the deck's papers by DOI, else by title. A researcher's extra.bib cited
+    mather2024crat for the paper the deck calls mather2024scaling (same DOI): 32 sentences read key_not_found."""
+    manuscript = await manuscripts.get(session, mid)
+    papers, keys, _ = await _citable(session, manuscript)
+    found = {keys[str(p.id)]: p.id for p in papers}
+    by_doi = {normalize_doi(p.doi): p.id for p in papers if p.doi and normalize_doi(p.doi)}
+    by_title = {_title_key(p.title): p.id for p in papers if p.title}
+    for path, text in await load_texts(session, mid):
+        if not path.endswith(".bib") or path == RESERVED:
+            continue
+        for entry in parse_bib(text):
+            if entry.key in found:
+                continue
+            doi = normalize_doi(entry.fields.get("doi", ""))
+            paper_id = (by_doi.get(doi) if doi else None) or by_title.get(_title_key(entry.fields.get("title", "")))
+            if paper_id:
+                found[entry.key] = paper_id
+    return found
