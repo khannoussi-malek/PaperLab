@@ -36,7 +36,7 @@ async def _default_model(session: AsyncSession) -> tuple[str, bool, str] | None:
     return (
         f"{connection.label} · {model.name}",
         llm_connections.is_local(connection.kind, connection.base_url, connection.cloud_proxy, model.name),
-        llm_connections.remote_host(connection.kind, connection.base_url, model.name)
+        llm_connections.remote_host(connection.kind, connection.base_url, model.name, connection.cloud_proxy)
         if connection.base_url
         else ANTHROPIC_HOST,
     )

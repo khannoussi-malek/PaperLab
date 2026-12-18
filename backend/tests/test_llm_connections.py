@@ -393,6 +393,25 @@ async def test_the_question_for_a_cloud_tag_names_ollama_not_localhost(session):
     assert refused.value.details["host"] == "ollama.com"
 
 
+async def test_the_question_for_a_cloud_router_says_where_the_text_really_goes(session):
+    """A router on this computer that forwards to cloud models (OmniRoute) is remote; naming "localhost" as where the
+    text goes made a researcher think it was misclassified (2026-12-18)."""
+    from app.domain.errors import Conflict
+
+    c = LLMConnection(
+        kind="openai_compatible", label=f"Router {uuid.uuid4().hex[:6]}", base_url="http://host.docker.internal:20128/v1",
+        cloud_proxy=True,
+    )  # fmt: skip
+    session.add(c)
+    await session.flush()
+    model = LLMModel(connection_id=c.id, name="paperlab-chat")
+    session.add(model)
+    await session.flush()
+    with pytest.raises(Conflict) as refused:
+        await connections.refuse_unconfirmed_remote(session, False, model.id)
+    assert refused.value.details["host"] == "cloud models, through the router at localhost"
+
+
 def test_messages_name_this_computer_localhost_not_dockers_name_for_it():
     from app.providers.llm import host_of
 

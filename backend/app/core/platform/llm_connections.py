@@ -77,9 +77,12 @@ def _ollama_cloud(kind: str, model: str | None) -> bool:
     return kind == "ollama" and bool(model) and model.endswith((":cloud", "-cloud"))
 
 
-def remote_host(kind: str, base_url: str | None, model: str | None) -> str:
-    """Where the text really goes, for the question asked before sending it."""
-    return OLLAMA_CLOUD_HOST if _ollama_cloud(kind, model) else host_of(base_url)
+def remote_host(kind: str, base_url: str | None, model: str | None, cloud_proxy: bool = False) -> str:
+    """Where the text really goes, for the question asked before sending it. A router on this computer that answered as
+    a cloud router (OmniRoute) is named as one: "localhost" alone read as a misclassified local model."""
+    if _ollama_cloud(kind, model):
+        return OLLAMA_CLOUD_HOST
+    return f"cloud models, through the router at {host_of(base_url)}" if cloud_proxy else host_of(base_url)
 
 
 def is_local(kind: str, base_url: str | None, cloud_proxy: bool = False, model: str | None = None) -> bool:
@@ -341,7 +344,7 @@ async def refuse_unconfirmed_remote(
         raise Conflict(
             "remote_model_needs_confirm",
             model=f"{connection.label} · {model.name}",
-            host=remote_host(connection.kind, connection.base_url, model.name),
+            host=remote_host(connection.kind, connection.base_url, model.name, connection.cloud_proxy),
         )
     return connection, model
 
