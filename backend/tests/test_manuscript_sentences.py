@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from app.core.manuscripts import manuscript_sentences
 from app.core.manuscripts.manuscript_sentences import cite_spans, claim_hash, in_range, split_sentences, to_plain
 
@@ -129,8 +131,10 @@ def test_crlf_text_gives_the_same_sentences_once_normalised():
 
 
 def test_split_sentences_is_the_span_list_after_the_plain_word_filter():
-    text = ("First sentence here.\n\nA short one. The a~b~c~d~e case stays. \\cite{x} tiny.\n"
-            "A longer sentence with $x+y$ and \\textbf{bold} words in it.\n")
+    text = (
+        "First sentence here.\n\nA short one. The a~b~c~d~e case stays. \\cite{x} tiny.\n"
+        "A longer sentence with $x+y$ and \\textbf{bold} words in it.\n"
+    )
     spans = manuscript_sentences.sentence_spans(text)
     expected = [raw for _, _, raw in spans if len(manuscript_sentences.to_plain(raw).split()) >= 4]
     assert [s.raw for s in manuscript_sentences.split_sentences(text)] == expected
@@ -158,3 +162,25 @@ def test_points_inside_finds_own_section_table_and_figure_refs():
 def test_to_plain_drops_every_reference_command():
     plain = to_plain(r"Fused search wins~\cref{tab:main}, \vref{x} and \Autoref{y} show it.")
     assert "ref" not in plain and "<" not in plain
+
+
+@pytest.mark.parametrize(
+    ("raw", "key", "pages"),
+    [
+        (
+            r"participants solved 52.4\% \citep[p.~1975--1976]{olteteanu2018computationally}.",
+            "olteteanu2018computationally",
+            (1975, 1976),
+        ),
+        (r"\citet[p.~4]{kumar2025human} used AUT and RAT.", "kumar2025human", (4, 4)),
+        (r"As shown \citep[see][pp.\ 12–14]{a, b}.", "b", (12, 14)),
+        (r"As shown \citep[see][pp.\ 12–14]{a, b}.", "c", None),
+        (r"Plain \citep{a}.", "a", None),
+        (r"Chapter \citep[chap.~3]{a}.", "a", None),
+        (r"Two \citep[p.~3]{a} and \citep[p.~9]{a}.", "a", (3, 3)),
+    ],
+)
+def test_cited_pages_reads_the_page_locator_of_this_key(raw, key, pages):
+    from app.core.manuscripts.manuscript_sentences import cited_pages
+
+    assert cited_pages(raw, key) == pages

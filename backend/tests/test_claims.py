@@ -515,3 +515,35 @@ def test_the_model_that_answered_is_what_the_router_named():
     assert claims._answered_by(llm) == "auto/chat"
     llm.last_model = "provider/real-model-7"
     assert claims._answered_by(llm) == "provider/real-model-7"
+
+
+async def test_a_cited_page_is_searched_first_and_mapped_through_the_journals_first_page(session, monkeypatch):
+    """\\citet[p.~4]{kumar2025human}: the checker quoted p. 9 instead of the cited p. 4 (2026-12-18). A journal page
+    (7347 in an article on pp. 7345-7373) is PDF page 3."""
+    paper, _ = await chunks_on_pages(session, (1, "Intro."), (3, "Prior studies used AUT and RAT."), (9, "Later text."))
+    seen: list = []
+
+    async def retrieve(session, query, paper_ids=None, k=None, chunk_ids=None, **kwargs):
+        seen.append(chunk_ids)
+        by_page = select(Chunk).where(Chunk.paper_id == paper.id).order_by(Chunk.page.desc())
+        rows = [c for c in (await session.scalars(by_page)).all() if chunk_ids is None or c.id in chunk_ids]
+        return [
+            RetrievedChunk(id=c.id, paper_id=c.paper_id, page=c.page, section=None, bbox=[(0, 0, 1, 1)], text=c.text)
+            for c in rows
+        ]
+
+    monkeypatch.setattr(retrieval, "retrieve", retrieve)
+    paper.pages = "7345--7373"
+    await session.flush()
+    target = claims.ClaimTarget(paper_id=paper.id, pages=(7347, 7347))
+    llm = Scripted(reply("supported", 1, ""))
+    check = await claims.verify_claim(session, "Prior studies used AUT and RAT.", target, llm=llm)
+    assert [p["page"] for p in check.passages] == [3, 9, 1]  # the cited page first, then the usual order
+    assert seen[0] is not None and len(seen) == 2
+
+    seen.clear()
+    beyond = claims.ClaimTarget(paper_id=paper.id, pages=(500, 500))  # past the PDF: the usual search only
+    paper.page_count = 10
+    await session.flush()
+    await claims.verify_claim(session, "c", beyond, llm=Scripted(reply("supported", 1, "")))
+    assert seen == [None]

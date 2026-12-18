@@ -184,7 +184,7 @@ async def start(session: AsyncSession, mid: uuid.UUID, ask: ReviewAsk) -> dict:
     targets = sentences
     if ask.selection is not None:  # UTF-16 offsets in, as the editor counts them; the splitter counts code points
         targets = in_range(sentences, *(from_utf16(source_text, offset) for offset in ask.selection))
-    papers = {p["key"]: p["paper_id"] for p in await manuscript_papers.list_papers(session, mid)}
+    papers = await manuscript_papers.cite_map(session, mid)
     rows, skipped = plan(targets, papers, ask.include_uncited)
     pairs = sum(r["status"] == "queued" and r["kind"] == "cited" for r in rows)
     if pairs > MAX_PAIRS:

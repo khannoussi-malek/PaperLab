@@ -48,7 +48,7 @@ async def _plan_all(session: AsyncSession, mid: uuid.UUID, include_uncited: bool
     }  # NOT manuscripts.files(): metadata only
     if not texts:
         raise InvalidInput("no_tex", detail="The reviewer reads .tex files.")
-    papers = {p["key"]: p["paper_id"] for p in await manuscript_papers.list_papers(session, mid)}
+    papers = await manuscript_papers.cite_map(session, mid)
     out = []
     for path in tex_order(texts, manuscript.main_file):
         sentences = await asyncio.to_thread(split_sentences, texts[path])

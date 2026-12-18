@@ -24,6 +24,7 @@ from app.providers.llm import build_llm
 
 CLAIM_PROMPT_VERSION = 3
 PASSAGES = 6
+PAGE_PASSAGES = 3  # of those, at most this many from the page a citation names, ahead of the rest
 SYSTEM_PROMPT, PROMPT_TEMPLATE = prompts.load("claim_check", CLAIM_PROMPT_VERSION).split("\n<!-- prompt -->\n")
 OUTPUT_KIND = "claim_check"
 VERDICT_WORDS = {
@@ -127,8 +128,20 @@ async def _leads(session, found) -> tuple[list[str], list[int | None]]:
     return leads, pages
 
 
+async def _page_chunk_ids(session, paper: Paper, pages: tuple[int, int]) -> list[uuid.UUID]:
+    """The chunks on the PDF pages a citation names. A journal page goes through the article's first page (p. 7347 of
+    pp. 7345--7373 is PDF page 3); a page past the PDF's end gives none, and the usual search runs alone."""
+    lo, hi = pages
+    first = re.match(r"\s*(\d+)", paper.pages or "")
+    shift = int(first.group(1)) - 1 if first and lo >= int(first.group(1)) else 0
+    lo, hi = lo - shift, hi - shift
+    if paper.page_count and lo > paper.page_count:
+        return []
+    return list(await session.scalars(select(Chunk.id).where(Chunk.paper_id == paper.id, Chunk.page.between(lo, hi))))
+
+
 async def _passages(
-    session, paper: Paper, claim: str, quoted_text: str | None
+    session, paper: Paper, claim: str, quoted_text: str | None, pages: tuple[int, int] | None = None
 ) -> tuple[str, list[dict], list[str], list[str], list[int | None]]:
     """(evidence level, passage descriptions, passage texts, sentence starts, their pages):
     the best chunks, else the abstract."""
@@ -140,13 +153,18 @@ async def _passages(
     )
     if has_chunks:
         query = SCOPE_MARKS.sub("", claim)
-        found = await retrieval.retrieve(
-            session,
-            f"{query} {quoted_text}" if quoted_text else query,
-            paper_ids=[paper.id],
-            k=PASSAGES,
-            words=True if FIGURE.search(query) else None,
+        asked = f"{query} {quoted_text}" if quoted_text else query
+        on_page = await _page_chunk_ids(session, paper, pages) if pages else []
+        cited = (
+            await retrieval.retrieve(session, asked, paper_ids=[paper.id], k=PAGE_PASSAGES, chunk_ids=on_page)
+            if on_page
+            else []
         )
+        rest = await retrieval.retrieve(
+            session, asked, paper_ids=[paper.id], k=PASSAGES, words=True if FIGURE.search(query) else None
+        )
+        taken = {c.id for c in cited}
+        found = [*cited, *(c for c in rest if c.id not in taken)][:PASSAGES]
         if found:
             leads, lead_pages = await _leads(session, found)
             return (
@@ -256,11 +274,13 @@ def _answered_by(llm) -> str:
 
 @dataclass(frozen=True)
 class ClaimTarget:
-    """The paper a claim is checked against (by id or by DOI, exactly one), and the passage it quotes, if any."""
+    """The paper a claim is checked against (by id or by DOI, exactly one), the passage it quotes, if any, and the
+    printed pages its citation names (\\citep[p.~4]{k}), searched first."""
 
     paper_id: uuid.UUID | None = None
     doi: str | None = None
     quoted_text: str | None = None
+    pages: tuple[int, int] | None = None
 
 
 def _unverifiable(base: dict, paper) -> ClaimCheck:
@@ -313,7 +333,7 @@ async def verify_claim(
     if not claim.strip():
         raise InvalidInput("empty_claim", detail="The claim is empty.")
     paper = await _paper(session, target.paper_id, target.doi)
-    found = await _passages(session, paper, claim, target.quoted_text)
+    found = await _passages(session, paper, claim, target.quoted_text, target.pages)
     level, passages, texts, leads, _ = found
     base = {"claim": claim, "paper_id": paper.id, "paper_title": paper.title, "evidence_level": level}
     if level == "metadata_only":
