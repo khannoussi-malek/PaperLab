@@ -1247,7 +1247,7 @@ test('clearing old results refreshes the ranked list too', async () => {
   await waitFor(() => expect(pool().queryByText('Top ranked')).not.toBeInTheDocument())
 })
 
-test('best venues first is the default: it asks the server for that order and keeps it', async () => {
+test('best for this workspace is the default: it asks the server for that order and keeps it', async () => {
   const hits: Hit[] = [
     { ...baseHit, id: 'h1', title: 'Top Bare Paper', normalized_title: 'top bare paper', venue_tier: 1, venue_rank: 'CORE A*' },
     { ...baseHit, id: 'h2', title: 'Unranked With Abstract', normalized_title: 'unranked with abstract', abstract: 'x', venue_tier: 5, venue_rank: 'Unranked venue', query_match: false },

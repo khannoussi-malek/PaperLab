@@ -8,7 +8,7 @@ import httpx
 
 from app.config import settings
 from app.core.papers import paper_sources
-from app.core.search import venue_ranks
+from app.core.search import similarity, venue_ranks
 from app.db import SessionLocal
 from app.providers import openalex
 
@@ -54,4 +54,7 @@ async def search_quality(ctx: dict) -> dict:
             ranked += batch
         while batch := await venue_ranks.check_unchecked_hits(session):
             checked += batch
-    return {"ranked": ranked, "checked": checked}
+        scored = 0
+        for workspace_id in await similarity.workspaces_with_hits(session):
+            scored += await similarity.score_quietly(session, workspace_id)
+    return {"ranked": ranked, "checked": checked, "scored": scored}

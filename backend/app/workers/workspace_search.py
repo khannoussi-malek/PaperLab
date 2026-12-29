@@ -10,7 +10,7 @@ from app.config import settings
 from app.core.papers import paper_sources
 from app.core.platform import queue
 from app.core.platform.redact import redact
-from app.core.search import screening, source_clients
+from app.core.search import screening, similarity, source_clients
 from app.core.search.batch_fetch import search_batch
 from app.core.search.workspace_search import PER_SOURCE_PASS_LIMIT, SEARCH_RUN_JOB_TIMEOUT, get_run, try_run_lock
 from app.db import SessionLocal
@@ -193,12 +193,13 @@ async def run_workspace_search(ctx: dict, run_id: str) -> None:
             run = await get_run(session, rid)
             if run.status != "running":
                 return  # already stopped before this job ran — nothing to do
-            my_pass = run.stats_json.get("passes", 1)
+            my_pass, workspace_id = run.stats_json.get("passes", 1), run.workspace_id
             providers = await _providers(session, ctx)
             try:
                 await _page_until_done(session, run, providers, my_pass)
             finally:
                 await providers.aclose()
+            await similarity.score_quietly(session, workspace_id)
         except Exception:
             logger.exception("workspace search run %s failed", rid)
             await session.rollback()

@@ -30,6 +30,8 @@ class Workspace(Base):
     exclusion_criteria: Mapped[str | None] = mapped_column(Text, default=None)
     prescreen_after_scheduled_runs: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     auto_import_min_relevance: Mapped[int | None] = mapped_column(SmallInteger, default=None)
+    # what the hits' similarity scores were computed from (core/search/similarity.py); null: never
+    similarity_basis: Mapped[str | None] = mapped_column(Text, default=None)
     suggest_run_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID, ForeignKey("workspace_search_runs.id", ondelete="SET NULL"), default=None
     )

@@ -1,4 +1,4 @@
-"""M91: the ranking lists in the database, tiers on references, the query match on hits, "Best venues first", and the
+"""M91: the ranking lists in the database, tiers on references, the query match on hits, the default order, and the
 hourly job that downloads the lists."""
 
 import contextlib
@@ -135,7 +135,7 @@ async def test_check_unchecked_hits_matches_the_runs_query_and_skips_snowball_hi
 
 
 async def _best_pool(session):
-    """found order a..f; tiers and matches set so best order is c, a, e, b, f, d."""
+    """found order a..f; by points a 490, c 120, e 90, b 60, d and f -30 (best_sort): best order a, c, e, b, d, f."""
     workspace, hits = await make_pool(session, [("x", None)] * 6)
     a, b, c, d, e, f = hits
     tiers = {a: 2, b: 3, c: 1, d: 1, e: 2, f: None}
@@ -150,11 +150,11 @@ async def _best_pool(session):
     return workspace, hits
 
 
-async def test_best_sort_puts_full_matches_then_tier_then_ai_score_first(session):
+async def test_best_sort_adds_up_match_venue_and_ai_score(session):
     workspace, (a, b, c, d, e, f) = await _best_pool(session)
     items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
-    assert [i["id"] for i in items] == [c.id, a.id, e.id, b.id, f.id, d.id]
-    assert items[0]["venue_tier"] == 1 and items[-1]["query_match"] is False
+    assert [i["id"] for i in items] == [a.id, c.id, e.id, b.id, d.id, f.id]
+    assert items[1]["venue_tier"] == 1 and items[4]["query_match"] is False
 
 
 async def test_best_sort_pages_without_repeats_and_rejects_a_bad_cursor(session):
@@ -319,8 +319,8 @@ async def test_mcp_list_hits_best_first(session):
 
     workspace, (a, b, c, d, e, f) = await _best_pool(session)
     page = await pipeline_search.list_hits(session, workspace.name, best_first=True)
-    assert [hit.id for hit in page.hits] == [c.id, a.id, e.id, b.id, f.id, d.id]
-    assert (page.hits[0].venue_tier, page.hits[-1].query_match) == (1, False)
+    assert [hit.id for hit in page.hits] == [a.id, c.id, e.id, b.id, d.id, f.id]
+    assert (page.hits[1].venue_tier, page.hits[4].query_match) == (1, False)
     found = await pipeline_search.list_hits(session, workspace.name)
     assert [hit.id for hit in found.hits] == [a.id, b.id, c.id, d.id, e.id, f.id]
 
@@ -359,9 +359,8 @@ async def test_a_hit_without_an_abstract_is_unknown_until_one_arrives(session):
     assert no_abstract.query_match is True
 
 
-async def test_best_order_is_links_then_match_known_unknown_partial_then_tier(session):
-    """M92b: citation links lead, most first; then a confirmed match, an unknown (no abstract to judge), a partial
-    match; tier only after both. Live showed top-venue unknowns crowding out confirmed matches when they tied."""
+async def test_best_order_is_links_then_points_for_match_and_tier(session):
+    """M92b: citation links lead, most first, whatever the match or the venue."""
     workspace, hits = await make_pool(session, [("x", None)] * 6)
     confirmed, unknown, partial, two_links, five_links, snowballed = hits
     now = datetime.now(timezone.utc)
@@ -373,7 +372,8 @@ async def test_best_order_is_links_then_match_known_unknown_partial_then_tier(se
     two_links.graph_links, five_links.graph_links = 2, 5
     await session.flush()
     items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
-    expected = [five_links, two_links, confirmed, snowballed, unknown, partial]  # same match bucket: tier 3 before 4
+    # after the links: confirmed 150-90, unknown 75-30, snowballed (no query: as a match) 150-120, partial 0-30
+    expected = [five_links, two_links, confirmed, unknown, snowballed, partial]
     assert [i["id"] for i in items] == [h.id for h in expected]
 
     seen, after = [], None

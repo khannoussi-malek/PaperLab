@@ -77,6 +77,8 @@ class WorkspaceSearchHit(Base):
     graph_links: Mapped[int | None] = mapped_column(SmallInteger, default=None)
     # graph_links x 100, lowered for papers everyone cites (citation_graph.rank_of): what the best order sorts by
     graph_rank: Mapped[int | None] = mapped_column(default=None)
+    # how much the hit reads like the owner's trusted papers, about 1000 at most (core/search/similarity.py)
+    similarity: Mapped[int | None] = mapped_column(SmallInteger, default=None)
 
 
 class SearchRunEligibility(Base):

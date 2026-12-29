@@ -6,7 +6,7 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'> | null | undefine
 
 const key = (workspaceId: string) => `paperlab-hit-sort:${workspaceId}`
 
-/** A per-viewer convenience (spec §3.4): a blocked or missing storage just means the default, best venues first
+/** A per-viewer convenience (spec §3.4): a blocked or missing storage just means the default, best for this workspace
  * (M91). */
 export function loadHitSort(storage: Storage, workspaceId: string): HitSort {
   try {

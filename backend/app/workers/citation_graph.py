@@ -11,7 +11,7 @@ import httpx
 from app.config import settings
 from app.core.papers import paper_sources
 from app.core.platform.redact import redact
-from app.core.search import citation_graph
+from app.core.search import citation_graph, similarity
 from app.core.search.workspace_search import get_run
 from app.db import SessionLocal
 from app.providers import discovery_fake, openalex
@@ -59,3 +59,4 @@ async def citation_graph_search(ctx: dict, run_id: str) -> None:
         run.stats_json = {**run.stats_json, "graph": graph}
         run.stopped_at = datetime.now(timezone.utc)
         await session.commit()
+        await similarity.score_quietly(session, run.workspace_id)
