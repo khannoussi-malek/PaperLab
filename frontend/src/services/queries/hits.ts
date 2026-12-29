@@ -28,7 +28,8 @@ export const useSearchHits = (
   stage1Status?: string,
   acquisitionStatus?: string,
   /** `sort: 'ai'` orders by the AI score; `minRelevance` keeps scores at or above it. The plain pool (no status
-   * filter) defaults to 'best' (M91: citation links, then likeness to the workspace's papers); filtered views to found order. */
+   * filter) defaults to 'best' (one sum of likeness and links to the workspace's papers, match, venue and AI score);
+   * filtered views to found order. */
   /** `inbox` narrows to what one saved search found after `since` (M7.6). */
   options: { sort?: 'ai' | 'best' | 'found'; minRelevance?: number; inbox?: SavedSearchInbox } = {},
 ) => {

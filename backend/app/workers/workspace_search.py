@@ -179,6 +179,7 @@ async def _page_until_done(session, run: WorkspaceSearchRun, providers, my_pass:
             await similarity.score_quietly(session, run.workspace_id)
             await _mark_exhausted_unless_stopped(session, run, expected_pass=my_pass)
             return
+    await similarity.score_quietly(session, run.workspace_id)
     # Reached by running out of iterations or hitting the wall-clock deadline without every source
     # naturally exhausting — still a valid terminal state (C2 part 3), not a failure.
     await _mark_exhausted_unless_stopped(session, run, cut_short=True, expected_pass=my_pass)

@@ -1,5 +1,6 @@
-"""ARQ job citation_graph_search (M92): fills a "Find through citations" run from OpenAlex. All or nothing: any error
-rolls back what the run stored and marks it failed, with the reason in plain words in stats_json["graph"]["error"].
+"""ARQ job citation_graph_search (M92): fills a "Find through citations" run from OpenAlex. All or nothing: an error
+before the results are stored leaves none of them, and marks the run failed with the reason in plain words in
+stats_json["graph"]["error"].
 ponytail: a hard kill (the job timeout, a worker restart) still leaves it running, as with keyword runs."""
 
 import logging
@@ -49,6 +50,9 @@ async def citation_graph_search(ctx: dict, run_id: str) -> None:
                 email=sources.contact_email, api_key=sources.api_keys.get("openalex"), transport=transport
             ) as http:
                 graph.update(await citation_graph.fill(session, http, run))
+            await session.commit()
+            await similarity.score_quietly(session, run.workspace_id)  # so the order is final when the page shows it
+            await session.refresh(run)
             run.status = "exhausted"
         except Exception as exc:  # any failure must end the run, or it shows as running forever
             logger.warning("citation graph run %s failed", run_id, exc_info=True)
@@ -59,4 +63,3 @@ async def citation_graph_search(ctx: dict, run_id: str) -> None:
         run.stats_json = {**run.stats_json, "graph": graph}
         run.stopped_at = datetime.now(timezone.utc)
         await session.commit()
-        await similarity.score_quietly(session, run.workspace_id)

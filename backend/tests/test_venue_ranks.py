@@ -359,8 +359,8 @@ async def test_a_hit_without_an_abstract_is_unknown_until_one_arrives(session):
     assert no_abstract.query_match is True
 
 
-async def test_best_order_is_links_then_points_for_match_and_tier(session):
-    """M92b: citation links lead, most first, whatever the match or the venue."""
+async def test_best_order_adds_links_match_and_tier(session):
+    """100 points per link, 150 for a match (75 unknown, 0 partial), -30 per tier."""
     workspace, hits = await make_pool(session, [("x", None)] * 6)
     confirmed, unknown, partial, two_links, five_links, snowballed = hits
     now = datetime.now(timezone.utc)
@@ -372,7 +372,7 @@ async def test_best_order_is_links_then_points_for_match_and_tier(session):
     two_links.graph_links, five_links.graph_links = 2, 5
     await session.flush()
     items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
-    # after the links: confirmed 150-90, unknown 75-30, snowballed (no query: as a match) 150-120, partial 0-30
+    # five links 500-150, two links 200+75-150, confirmed 150-90, unknown 75-30, snowballed 150-120, partial 0-30
     expected = [five_links, two_links, confirmed, unknown, snowballed, partial]
     assert [i["id"] for i in items] == [h.id for h in expected]
 
