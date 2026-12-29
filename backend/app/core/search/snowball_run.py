@@ -40,10 +40,6 @@ class SnowballResult:
 NOT_FOUND = "not found in OpenAlex or Semantic Scholar"
 
 
-def _found_counts(found: dict[str, list[Candidate]]) -> dict[str, int]:
-    return {_DIRECTION_KINDS[direction][1]: len(candidates) for direction, candidates in found.items()}
-
-
 def _joined(direction_errors: dict[str, str]) -> str | None:
     return "; ".join(direction_errors.values()) or None
 
@@ -92,23 +88,25 @@ def _kind_errors(direction_errors: dict[str, str]) -> dict[str, str]:
 
 
 async def _store_hop(
-    session: AsyncSession, run: WorkspaceSearchRun, found: dict[str, list[Candidate]], seed: _Seed
-) -> dict[str, int]:
-    """Stores one seed's per-direction candidates as hits, each linked to the seed (its hit, or else the bare paper),
-    one level below it. Returns the number of newly added hits per link kind."""
+    session: AsyncSession, run: WorkspaceSearchRun, found: dict[str, dict[str, list[Candidate]]], seed: _Seed
+) -> tuple[dict[str, int], dict[str, int]]:
+    """Merges each direction's candidates from every source and stores them as hits, each linked to the seed (its
+    hit, or else the bare paper), one level below it. Returns, per link kind, how many papers were found and how
+    many are new hits."""
     level = await hit_links.level_of(session, seed.hit_id) if seed.hit_id else 0
     # ponytail: no seed_hit_id column on WorkspaceSearchHit — seed_paper_id stays unset for a hit-seeded
     # hop; the parent is recorded in workspace_hit_links instead.
+    counts: dict[str, int] = {}
     new: dict[str, int] = {}
-    for direction, candidates in found.items():
+    for direction, by_source in found.items():
         source_method, kind = _DIRECTION_KINDS[direction]
         origin = HitOrigin(
             source_method, kind, seed_paper_id=seed.paper_id, snowball_round=level + 1, parent_hit_id=seed.hit_id,
             parent_paper_id=None if seed.hit_id else seed.paper_id,
         )
-        stored = await _store_candidates_as_hits(session, run, {"snowball": candidates}, origin)
-        new[kind] = stored.new_hits
-    return new
+        stored = await _store_candidates_as_hits(session, run, by_source, origin)
+        counts[kind], new[kind] = len(set(stored.hit_ids)), stored.new_hits
+    return counts, new
 
 
 def _snowball_query_text(first_title: str | None, seed_count: int) -> str:
@@ -162,19 +160,16 @@ async def _hop(
     answer = await snowball_sources.ask(providers, keys, wanted)
     if answer is None:
         return _seed_entry(seed, skipped=NOT_FOUND), 0, {}
-    found, direction_errors = answer.found, answer.errors
-    new = await _store_hop(session, run, found, seed)
-    entry = _seed_entry(
-        seed, _found_counts(found), new, error=_joined(direction_errors), errors=_kind_errors(direction_errors)
-    )
-    return entry, sum(new.values()), direction_errors
+    counts, new = await _store_hop(session, run, answer.found, seed)
+    entry = _seed_entry(seed, counts, new, error=_joined(answer.errors), errors=_kind_errors(answer.errors))
+    return entry, sum(new.values()), answer.errors
 
 
 async def snowball(
     session: AsyncSession, providers: Providers, workspace_id: uuid.UUID, seed_paper_ids: list[uuid.UUID],
     seed_hit_ids: list[uuid.UUID], directions: Directions,
 ) -> SnowballResult:
-    """One hop, from each seed, via OpenAlex, then Semantic Scholar (snowball_sources). A seed can be an
+    """One hop, from each seed, via OpenAlex and Semantic Scholar (snowball_sources). A seed can be an
     already-imported library paper
     (seed_paper_ids) or a not-yet-imported workspace hit (seed_hit_ids) — citation-graph discovery only ever
     needs a doi/title, which a hit's own ExternalRef already has, so snowballing from it

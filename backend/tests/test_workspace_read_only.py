@@ -221,7 +221,7 @@ async def test_every_guarded_route_still_works_on_a_normal_workspace(
     client, session, pdf_dir, offline_discovery, discovery_fakes, method, path, spec
 ):
     ids = await _workspace(session, read_only=False)
-    # a snowball seed asks OpenAlex, which doesn't know it, then Semantic Scholar, which has no hits to give
+    # a snowball seed asks OpenAlex, which doesn't know it, and Semantic Scholar, which has no hits to give
     discovery_fakes.openalex.route(f"/works/doi:{ids['doi']}", httpx.Response(404))
     for direction in ("references", "citations"):
         discovery_fakes.s2.reply(f"/graph/v1/paper/DOI:{ids['doi']}/{direction}", 200, json={"data": []})

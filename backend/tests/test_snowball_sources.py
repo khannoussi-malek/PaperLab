@@ -1,4 +1,4 @@
-"""A snowball hop's sources: OpenAlex first, Semantic Scholar only for what OpenAlex couldn't answer."""
+"""A snowball hop asks OpenAlex and Semantic Scholar, and one of them failing or lacking a list costs nothing."""
 
 import json
 from contextlib import asynccontextmanager
@@ -65,32 +65,22 @@ async def providers(oa=None, s2=None):
 
 
 def titles(answer):
-    return {direction: [c.title for c in found] for direction, found in answer.found.items()}
+    return {way: [c.title for found in by_source.values() for c in found] for way, by_source in answer.found.items()}
 
 
-async def test_openalex_answers_both_ways_and_semantic_scholar_is_not_asked():
-    calls = []
-    async with providers(openalex_answers(), s2_answers(calls)) as p:
+async def test_both_sources_are_asked_and_their_lists_kept_apart_for_the_merge():
+    async with providers(openalex_answers(), s2_answers([])) as p:
         answer = await ask(p, SEED, BOTH)
-    assert titles(answer) == {"backward": ["OA W2"], "forward": ["OA W3"]}
-    assert (answer.errors, calls) == ({}, [])
+    assert titles(answer) == {"backward": ["OA W2", "S2 references"], "forward": ["OA W3", "S2 citations"]}
+    assert list(answer.found["backward"]) == ["openalex", "semantic_scholar"]  # the merge trusts the first more
+    assert answer.errors == {}
 
 
-async def test_an_empty_reference_list_is_asked_again_but_no_citing_works_is_an_answer():
-    calls = []
-    async with providers(openalex_answers(refs=(), citing=()), s2_answers(calls)) as p:
+async def test_semantic_scholar_refusing_is_no_error_when_openalex_answers():
+    async with providers(openalex_answers(citing=()), s2_answers([], status=429)) as p:
         answer = await ask(p, SEED, BOTH)
-    assert calls == ["references"]
-    assert titles(answer) == {"backward": ["S2 references"], "forward": []}
-
-
-async def test_semantic_scholar_covers_only_the_direction_openalex_failed():
-    calls = []
-    async with providers(openalex_answers(fail=("forward",)), s2_answers(calls)) as p:
-        answer = await ask(p, SEED, BOTH)
-    assert calls == ["citations"]
-    assert titles(answer) == {"backward": ["OA W2"], "forward": ["S2 citations"]}
-    assert answer.errors == {}  # answered in the end
+    assert titles(answer) == {"backward": ["OA W2"], "forward": []}  # nobody cites it: an answer
+    assert answer.errors == {}
 
 
 async def test_a_direction_no_source_answered_is_an_error_and_the_other_is_kept():
@@ -100,26 +90,43 @@ async def test_a_direction_no_source_answered_is_an_error_and_the_other_is_kept(
     assert set(answer.errors) == {"openalex_forward", "semantic_scholar_forward"}
 
 
-async def test_an_empty_list_openalex_has_and_semantic_scholar_refuses_is_not_done():
+async def test_no_references_on_file_while_the_other_source_failed_is_not_an_answer():
     async with providers(openalex_answers(refs=()), s2_answers([], status=429)) as p:
         answer = await ask(p, SEED, BOTH)
     assert titles(answer) == {"forward": ["OA W3"]} and set(answer.errors) == {"semantic_scholar_backward"}
 
 
-async def test_openalex_alone_reports_an_empty_reference_list_as_empty():
+async def test_no_references_on_file_anywhere_is_an_answer():
     async with providers(openalex_answers(refs=())) as p:
         answer = await ask(p, SEED, ["backward"])
     assert (titles(answer), answer.errors) == ({"backward": []}, {})
 
 
-async def test_a_failed_lookup_falls_back_and_an_unknown_seed_is_none():
+async def test_a_failed_lookup_leaves_the_other_source_and_an_unknown_seed_is_none():
     async with providers(openalex_answers(fail=("lookup",)), s2_answers([])) as p:
         assert titles(await ask(p, SEED, ["backward"])) == {"backward": ["S2 references"]}
     async with providers(openalex_answers(known=False)) as p:
         assert await ask(p, SEED, BOTH) is None
 
 
+async def test_unknown_to_one_source_and_refused_by_the_other_is_an_error_not_unknown():
+    async with providers(openalex_answers(known=False), s2_answers([], status=429)) as p:
+        answer = await ask(p, SEED, ["forward"])
+    assert (answer.found, set(answer.errors)) == ({}, {"semantic_scholar_forward"})
+
+
 async def test_a_known_openalex_id_needs_no_lookup():
     async with providers(openalex_answers(fail=("lookup",))) as p:
         answer = await ask(p, SeedKeys(None, "Seed", "W1"), ["forward"])
     assert titles(answer) == {"forward": ["OA W3"]}
+
+
+async def test_one_direction_unknown_keeps_the_other():
+    def handle(request):
+        if request.url.path.endswith("/citations"):
+            return httpx.Response(404)
+        return s2_answers([])(request)
+
+    async with providers(None, handle) as p:
+        answer = await ask(p, SEED, BOTH)
+    assert (titles(answer), answer.errors) == ({"backward": ["S2 references"]}, {})
