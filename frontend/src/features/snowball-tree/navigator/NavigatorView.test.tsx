@@ -298,7 +298,7 @@ test('a seed Semantic Scholar does not know is an error on the card button and o
   vi.spyOn(api, 'snowball').mockResolvedValue({ new_hits: 0, skipped_seeds: ['B'], errors: {} })
   fireEvent.click(screen.getAllByRole('button', { name: 'Find citing & cited papers' })[0])
   expect(screen.getByRole('button', { name: 'Snowballing…' })).toBeTruthy()
-  expect(await screen.findByText('Skipped 1 seed(s) with no Semantic Scholar match.')).toBeTruthy()
+  expect(await screen.findByText("Skipped 1 seed(s) that OpenAlex and Semantic Scholar don't know.")).toBeTruthy()
 })
 
 test('a row whose paper was snowballed before shows the grabbed line with totals', () => {

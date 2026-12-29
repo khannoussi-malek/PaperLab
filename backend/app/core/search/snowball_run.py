@@ -1,16 +1,14 @@
-"""Snowballing from seed papers: their references and citing works from Semantic Scholar, stored as hits."""
+"""Snowballing from seed papers: their references and citing works, stored as hits."""
 
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.search import discovery, hit_links
+from app.core.search import hit_links, snowball_sources
 from app.core.search.batch_fetch import HitOrigin, _store_candidates_as_hits
-from app.core.search.from_indexes import from_s2
 from app.core.search.source_clients import Providers
 from app.core.workspaces import workspaces
 from app.domain.candidates import Candidate
@@ -18,12 +16,6 @@ from app.domain.errors import Conflict, NotFound
 from app.models import Paper, workspace_papers
 from app.models.references import ExternalRef
 from app.models.workspace_search import WorkspaceSearchHit, WorkspaceSearchRun
-from app.providers import semantic_scholar
-
-# Own constants, deliberately not references.py's REFS_CAP/CITING_CAP — the two features stay decoupled even
-# though the values happen to match today.
-SNOWBALL_REFS_CAP = 500
-SNOWBALL_CITING_CAP = 200
 
 
 @dataclass(frozen=True)
@@ -45,47 +37,7 @@ class SnowballResult:
     errors: dict[str, str] = field(default_factory=dict)
 
 
-async def _snowball_from_s2(
-    providers: Providers, doi: str | None, title: str, directions: Directions
-) -> tuple[dict[str, list[Candidate]], dict[str, str]] | None:
-    """None when Semantic Scholar doesn't know the doi/title (a 404 on any direction asked for — same signal
-    references.py's _from_semantic_scholar uses). Mirrors that function, scoped to just the requested
-    direction(s). Takes doi/title directly rather than a Paper, so this serves either an imported library paper or
-    a not-yet-imported hit's own ExternalRef (snowball's point, below).
-
-    Otherwise returns whatever direction(s) succeeded, plus a per-direction message for whichever raised
-    httpx.HTTPError (e.g. an unauthenticated S2 429 — spec §16's default, not an edge case). Each direction is
-    tried and caught independently: one direction erroring must never drop the other direction's already-fetched
-    hits (fix-round finding — /citations 429ing used to wipe out a successful /references call for the same
-    seed, because the exception used to propagate out of this whole function to snowball()'s per-seed
-    try/except)."""
-    key = await discovery.s2_key(providers.client("semantic_scholar"), doi, title)
-    if key is None:
-        return None
-    out: dict[str, list[Candidate]] = {}
-    errors: dict[str, str] = {}
-    if directions.backward:
-        try:
-            cites = await semantic_scholar.references(providers.client("semantic_scholar"), key, SNOWBALL_REFS_CAP)
-        except httpx.HTTPError as exc:
-            errors["semantic_scholar_backward"] = str(exc)
-        else:
-            if cites is None:
-                return None
-            out["backward"] = [from_s2(p) for p in cites]
-    if directions.forward:
-        try:
-            cited_by = await semantic_scholar.citations(providers.client("semantic_scholar"), key, SNOWBALL_CITING_CAP)
-        except httpx.HTTPError as exc:
-            errors["semantic_scholar_forward"] = str(exc)
-        else:
-            if cited_by is None:
-                return None
-            out["forward"] = [from_s2(p) for p in cited_by]
-    return out, errors
-
-
-NOT_IN_S2 = "not found in Semantic Scholar"
+NOT_FOUND = "not found in OpenAlex or Semantic Scholar"
 
 
 def _found_counts(found: dict[str, list[Candidate]]) -> dict[str, int]:
@@ -94,9 +46,6 @@ def _found_counts(found: dict[str, list[Candidate]]) -> dict[str, int]:
 
 def _joined(direction_errors: dict[str, str]) -> str | None:
     return "; ".join(direction_errors.values()) or None
-
-
-_ERROR_KEY_KINDS = {"semantic_scholar_backward": "cites", "semantic_scholar_forward": "cited_by"}
 
 
 _DIRECTION_KINDS = {"backward": ("snowball_backward", "cites"), "forward": ("snowball_forward", "cited_by")}
@@ -109,10 +58,11 @@ class _Seed:
     id: uuid.UUID
     kind: str  # "paper" | "hit"
     title: str  # shown in the run's stats
-    doi: str | None  # what Semantic Scholar is asked about, with lookup_title
+    doi: str | None  # what the sources are asked about, with lookup_title and openalex_id
     lookup_title: str | None  # None: a hit without an ExternalRef, nothing to look up
     hit_id: uuid.UUID | None  # the seed's hit, parent of the new hits (None for a hand-added paper that has none)
     paper_id: uuid.UUID | None  # the library paper (None for a hit seed)
+    openalex_id: str | None = None
 
 
 def _seed_entry(
@@ -133,12 +83,12 @@ def _seed_entry(
 
 
 def _kind_errors(direction_errors: dict[str, str]) -> dict[str, str]:
-    return {_ERROR_KEY_KINDS[key]: message for key, message in direction_errors.items()}
-
-
-def _whole_seed_errors(message: str, directions: Directions) -> dict[str, str]:
-    """A failure before any direction ran counts against every direction that was asked for."""
-    return {kind: message for kind in directions.kinds()}
+    """`direction_errors` is keyed "<source>_<direction>" (snowball_sources.Answer)."""
+    by_kind: dict[str, str] = {}
+    for key, message in direction_errors.items():
+        kind = _DIRECTION_KINDS[key.rsplit("_", 1)[1]][1]
+        by_kind[kind] = f"{by_kind[kind]}; {message}" if kind in by_kind else message
+    return by_kind
 
 
 async def _store_hop(
@@ -156,7 +106,7 @@ async def _store_hop(
             source_method, kind, seed_paper_id=seed.paper_id, snowball_round=level + 1, parent_hit_id=seed.hit_id,
             parent_paper_id=None if seed.hit_id else seed.paper_id,
         )
-        stored = await _store_candidates_as_hits(session, run, {"semantic_scholar": candidates}, origin)
+        stored = await _store_candidates_as_hits(session, run, {"snowball": candidates}, origin)
         new[kind] = stored.new_hits
     return new
 
@@ -178,7 +128,7 @@ async def _paper_seed(session: AsyncSession, workspace_id: uuid.UUID, paper_id: 
         raise NotFound(f"paper {paper_id} not in workspace {workspace_id}")
     paper = await session.get(Paper, paper_id)
     parent_hit_id = await hit_links.seed_parent(session, workspace_id, paper_id)
-    return _Seed(paper_id, "paper", paper.title, paper.doi, paper.title, parent_hit_id, paper_id)
+    return _Seed(paper_id, "paper", paper.title, paper.doi, paper.title, parent_hit_id, paper_id, paper.openalex_id)
 
 
 async def _hit_seed(session: AsyncSession, workspace_id: uuid.UUID, hit_id: uuid.UUID) -> _Seed:
@@ -188,7 +138,7 @@ async def _hit_seed(session: AsyncSession, workspace_id: uuid.UUID, hit_id: uuid
     ref = await session.get(ExternalRef, hit.external_ref_id) if hit.external_ref_id else None
     if ref is None:
         return _Seed(hit_id, "hit", hit.normalized_title, None, None, hit_id, None)
-    return _Seed(hit_id, "hit", ref.title, ref.doi, ref.title, hit_id, None)
+    return _Seed(hit_id, "hit", ref.title, ref.doi, ref.title, hit_id, None, (ref.external_ids or {}).get("openalex"))
 
 
 async def _seeds(
@@ -206,17 +156,13 @@ async def _hop(
 ) -> tuple[dict, int, dict[str, str]]:
     """One seed's hop: its stats entry, the number of new hits, and the errors to report for the run."""
     if seed.lookup_title is None:
-        return _seed_entry(seed, skipped=NOT_IN_S2), 0, {}
-    try:
-        result = await _snowball_from_s2(providers, seed.doi, seed.lookup_title, directions)
-    except httpx.HTTPError as exc:
-        # A failure before either direction's own try/except could run (e.g. the s2_key title-match lookup
-        # itself 429ing) — not a per-direction error, so no direction-specific key to give it.
-        entry = _seed_entry(seed, error=str(exc), errors=_whole_seed_errors(str(exc), directions))
-        return entry, 0, {"semantic_scholar": str(exc)}
-    if result is None:
-        return _seed_entry(seed, skipped=NOT_IN_S2), 0, {}
-    found, direction_errors = result
+        return _seed_entry(seed, skipped=NOT_FOUND), 0, {}
+    wanted = [d for d in _DIRECTION_KINDS if getattr(directions, d)]
+    keys = snowball_sources.SeedKeys(seed.doi, seed.lookup_title, seed.openalex_id)
+    answer = await snowball_sources.ask(providers, keys, wanted)
+    if answer is None:
+        return _seed_entry(seed, skipped=NOT_FOUND), 0, {}
+    found, direction_errors = answer.found, answer.errors
     new = await _store_hop(session, run, found, seed)
     entry = _seed_entry(
         seed, _found_counts(found), new, error=_joined(direction_errors), errors=_kind_errors(direction_errors)
@@ -228,9 +174,10 @@ async def snowball(
     session: AsyncSession, providers: Providers, workspace_id: uuid.UUID, seed_paper_ids: list[uuid.UUID],
     seed_hit_ids: list[uuid.UUID], directions: Directions,
 ) -> SnowballResult:
-    """One hop, from each seed, via Semantic Scholar. A seed can be an already-imported library paper
+    """One hop, from each seed, via OpenAlex, then Semantic Scholar (snowball_sources). A seed can be an
+    already-imported library paper
     (seed_paper_ids) or a not-yet-imported workspace hit (seed_hit_ids) — citation-graph discovery only ever
-    needs a doi/title (discovery.s2_key), which a hit's own ExternalRef already has, so snowballing from it
+    needs a doi/title, which a hit's own ExternalRef already has, so snowballing from it
     never requires a free PDF to have been found first (that's import_hits' separate concern: acquiring a copy
     of the paper, not discovering what it cites/is cited by). New hits land in the same pool as database-search
     hits (spec P8, §9), tagged snowball_backward/snowball_forward, deduped by (workspace_id, external_ref_id)
@@ -241,17 +188,17 @@ async def snowball(
     created once per call (status="exhausted" immediately: there's nothing to page) and used as every resulting
     hit's run_id, which also gives PRISMA's later per-run reporting a real row to point at.
 
-    Semantic Scholar entirely off (providers.client("semantic_scholar") is None) raises Conflict once, up
-    front, mirroring references.fetch()'s "nothing enabled" check — with no source configured at all there's no
-    useful per-seed distinction to make (every seed would just land in skipped_seeds for the same reason)."""
+    Both sources off raises Conflict once, up front, mirroring references.fetch()'s "nothing enabled" check: every
+    seed would just land in skipped_seeds for the same reason."""
     await workspaces.require_writable(session, workspace_id)
-    if providers.client("semantic_scholar") is None:
-        raise Conflict("Semantic Scholar is off. Turn it on in Settings → Paper sources to snowball.")
+    sources = [source for source in snowball_sources.SOURCES if providers.client(source) is not None]
+    if not sources:
+        raise Conflict("OpenAlex and Semantic Scholar are off. Turn one on in Settings → Paper sources to snowball.")
 
     run = WorkspaceSearchRun(
         workspace_id=workspace_id,
         query_text=_snowball_query_text(None, len(seed_paper_ids) + len(seed_hit_ids)),
-        filters_json={}, query_overrides_json={}, sources_json=["semantic_scholar"], status="exhausted",
+        filters_json={}, query_overrides_json={}, sources_json=sources, status="exhausted",
         started_at=datetime.now(timezone.utc), stats_json={},
     )
     session.add(run)

@@ -7,6 +7,7 @@ record and delete stay allowed. Make it editable clears the flag for good; an im
 import base64
 import uuid
 
+import httpx
 import pytest
 from conftest import FakeArq
 from mcp_fixtures import *  # noqa: F403 - the MCP tests' autouse fixtures (in-process server, offline sources)
@@ -220,7 +221,9 @@ async def test_every_guarded_route_still_works_on_a_normal_workspace(
     client, session, pdf_dir, offline_discovery, discovery_fakes, method, path, spec
 ):
     ids = await _workspace(session, read_only=False)
-    for direction in ("references", "citations"):  # a snowball seed asks Semantic Scholar; it has no hits to give
+    # a snowball seed asks OpenAlex, which doesn't know it, then Semantic Scholar, which has no hits to give
+    discovery_fakes.openalex.route(f"/works/doi:{ids['doi']}", httpx.Response(404))
+    for direction in ("references", "citations"):
         discovery_fakes.s2.reply(f"/graph/v1/paper/DOI:{ids['doi']}/{direction}", 200, json={"data": []})
     url, kwargs = _request(path, spec, ids)
     response = await client.request(method, url, **kwargs)

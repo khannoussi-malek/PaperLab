@@ -34,7 +34,7 @@ async def _titles(session: AsyncSession, hit_ids: list[uuid.UUID], paper_ids: li
 async def snowball_next(session: AsyncSession, workspace_id: uuid.UUID) -> list[NextItem]:
     """Directions count as run only when a seed's `done` says so, so a failed direction stays on the list."""
     done: dict[str, set[str]] = {}
-    skipped: dict[str, bool] = {}  # the latest entry per seed: not found in Semantic Scholar, so retrying is futile
+    skipped: dict[str, bool] = {}  # the latest entry per seed: no source knows it, so retrying is futile
     for seed, hit_id in _seeds(await _runs(session, workspace_id)):
         for key in {str(hit_id) if hit_id else None, seed.get("id")} - {None}:
             done.setdefault(key, set()).update(seed.get("done", []))
