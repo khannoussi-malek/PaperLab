@@ -186,7 +186,7 @@ async def _mark_links(session: AsyncSession, workspace_id: uuid.UUID, hits: list
         await session.execute(
             update(WorkspaceSearchHit)
             .where(WorkspaceSearchHit.workspace_id == workspace_id, WorkspaceSearchHit.external_ref_id.in_(ref_ids))
-            .where((WorkspaceSearchHit.graph_links < hit.links) | WorkspaceSearchHit.graph_links.is_(None))
+            .where((WorkspaceSearchHit.graph_links <= hit.links) | WorkspaceSearchHit.graph_links.is_(None))
             .values(graph_links=hit.links, graph_rank=rank)
         )
 

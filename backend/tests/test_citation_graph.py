@@ -218,6 +218,18 @@ async def test_a_famous_paper_is_stored_and_listed_after_quieter_ones_with_its_t
     assert paged == [i["title"] for i in items]
 
 
+async def test_a_later_run_with_equal_links_refreshes_the_rank(job_session):
+    session = job_session
+    workspace = await _workspace_with_seeds(session)
+    for cited_by in (3, 50_000):  # the paper became famous between two searches
+        run = await citation_graph.start(session, workspace.id)
+        meta = {"A": _meta("A", "Paper A") | {"cited_by_count": cited_by}}
+        await job_module.citation_graph_search({"transport": _graph_transport([], meta)}, str(run.id))
+    hit = await session.scalar(select(WorkspaceSearchHit).where(WorkspaceSearchHit.workspace_id == workspace.id))
+    await session.refresh(hit)
+    assert (hit.graph_links, hit.graph_rank) == (2, citation_graph.rank_of(2, 50_000))
+
+
 async def test_a_quieter_paper_takes_the_place_of_a_famous_one_at_the_cut(job_session, monkeypatch):
     session = job_session
     monkeypatch.setattr(citation_graph, "KEEP", 1)
