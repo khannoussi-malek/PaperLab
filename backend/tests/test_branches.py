@@ -226,14 +226,14 @@ async def test_run_snowball_next_empties_the_list(session, edge_providers):
     assert await snowball_next.snowball_next(session, workspace.id) == []
 
 
-async def test_snowball_next_leaves_out_a_seed_not_found_in_semantic_scholar(session):
+async def test_snowball_next_leaves_out_a_seed_not_found_in_any_source(session):
     workspace, run = await _workspace_and_run(session)
     seed = await _seed_hit(session, workspace, run, title="Seed Alpha")
     await branches.set_branch(
         session, workspace.id, BranchIn(hit_id=seed.id, state="go_further", directions=BOTH, reason=None)
     )
     seed_of_hop = snowball_run._Seed(seed.id, "hit", "Seed Alpha", None, None, seed.id, None)
-    entry = snowball_run._seed_entry(seed_of_hop, skipped=snowball_run.NOT_IN_S2)
+    entry = snowball_run._seed_entry(seed_of_hop, skipped=snowball_run.NOT_FOUND)
     run.stats_json = {"snowball": {"seeds": [entry], "directions": BOTH}}
     await session.commit()
     assert await snowball_next.snowball_next(session, workspace.id) == []

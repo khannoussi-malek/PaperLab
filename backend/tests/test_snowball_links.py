@@ -449,7 +449,7 @@ async def test_skipped_seed_records_reason(session, fake_providers):
         await client.aclose()
 
     _, stats = await _stats_of(session, workspace.id)
-    assert stats["seeds"][0]["skipped"] == "not found in Semantic Scholar"
+    assert stats["seeds"][0]["skipped"] == "not found in OpenAlex or Semantic Scholar"
 
 
 async def test_runs_list_exposes_snowball_stats(session, client, fake_providers_all):

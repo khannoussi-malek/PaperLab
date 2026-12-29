@@ -36,3 +36,8 @@ test('friendlySnowballError ignores a status number inside a DOI or other text',
   expect(friendlySnowballError(doi)).toBe(doi)
   expect(friendlySnowballError('doi 10.429/401x failed')).toBe('doi 10.429/401x failed')
 })
+
+test('friendlySnowballError names OpenAlex when it is the one that refused', () => {
+  const both = "Client error '429 Too Many Requests' for url 'https://api.openalex.org/works/W1'; HTTP 429 from api.semanticscholar.org"
+  expect(friendlySnowballError(both)).toMatch(/^OpenAlex refused/)
+})

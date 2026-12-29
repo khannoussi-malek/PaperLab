@@ -792,7 +792,7 @@ async def snowball(
     workspace: str, seed_paper_ids: list[uuid.UUID], direction: str
 ) -> snowball_run.SnowballResult:
     """Use to find papers a workspace's seed papers cite (backward), are cited by (forward) or both, one hop via
-    Semantic Scholar. New ones land in the hits for screening."""
+    OpenAlex and Semantic Scholar. New ones land in the hits for screening."""
     async with sessions() as session:
         return await pipeline_search.snowball(session, workspace, seed_paper_ids, direction)
 
