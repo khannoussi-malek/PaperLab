@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { HitReviewUpdate, SearchRun, SavedSearchInbox } from '@/entities'
-import { useAcceptSuggestions, useBulkPatchSearchHits, useClearSearchHits, useImportAllHits, useImportSearchHits, useNewHitsAvailable, usePatchSearchHit, useRankedHits, useRefreshHits, useSearchHits, useSnowball, useSpotCheck, useUploadHitPdf } from '@/services/queries'
+import { useAcceptSuggestions, useBulkPatchSearchHits, useClearSearchHits, useImportAllHits, useImportSearchHits, useNewHitsAvailable, usePatchSearchHit, useRankedHits, useRefreshHits, useRestartHits, useRunFinished, useSearchHits, useSnowball, useSpotCheck, useUploadHitPdf } from '@/services/queries'
 import { PanelResizeHandle } from '@/components/PanelResizeHandle'
 import { loadPanelWidth, panelTrack, savePanelWidth } from '@/components/panelWidth'
 import { Button } from '@/components/ui/button'
@@ -77,6 +77,12 @@ export function HitTable({
   const newHits = useNewHitsAvailable(run)
   const refreshHits = useRefreshHits(workspaceId)
   const parentRef = useRef<HTMLDivElement>(null)
+  const restartHits = useRestartHits(workspaceId)
+  // The default order puts a search's best finds at the top. A citation search was just asked for, so they are shown;
+  // a long keyword search may end while the reader is screening further down, and must not pull the list away.
+  useRunFinished(run, (finished) => {
+    if (finished.stats_json?.graph || (parentRef.current?.scrollTop ?? 0) === 0) void restartHits()
+  })
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [filterText, setFilterText] = useState('')
   const [previewWidth, setPreviewWidth] = useState(() => loadPanelWidth(HIT_PREVIEW, browserStorage()))

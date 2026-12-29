@@ -86,6 +86,19 @@ export function totalRawFound(run: SearchRun | undefined): number | undefined {
   return rawCounts ? Object.values(rawCounts).reduce((sum, count) => sum + count, 0) : undefined
 }
 
+/** Calls `onFinished` once each time the open run goes from running to done, stopped or failed. */
+export function useRunFinished(run: SearchRun | undefined, onFinished: (run: SearchRun) => void) {
+  const running = useRef<string | null>(null)
+  useEffect(() => {
+    if (!run) return
+    if (run.status === 'running') running.current = run.id
+    else if (running.current === run.id) {
+      running.current = null
+      onFinished(run)
+    }
+  }, [run, onFinished])
+}
+
 /** Signals that the hit pool is worth refreshing, without refreshing it automatically.
  *
  * An earlier version auto-invalidated the pool on every bit of progress (I1). That doesn't scale: invalidating

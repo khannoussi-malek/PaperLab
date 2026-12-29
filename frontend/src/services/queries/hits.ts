@@ -96,6 +96,12 @@ export function useRefreshHits(workspaceId: string) {
   return () => client.invalidateQueries({ queryKey: keys.searchHitsRoot(workspaceId) })
 }
 
+/** Reads the pool again from its first page, where a finished search's best results are. */
+export function useRestartHits(workspaceId: string) {
+  const client = useQueryClient()
+  return () => client.resetQueries({ queryKey: keys.searchHits(workspaceId, 'all', 'all') })
+}
+
 /** After one hit's fields change (review, import, upload), refresh every cached view of the hit pool:
  *
  * - Patch the new fields directly into every already-loaded page, in place, with no network request. This is
