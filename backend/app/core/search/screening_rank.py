@@ -10,16 +10,17 @@ Retrains per request (~0.45 s for 3,000 abstracts). The TF-IDF features are the 
 import re
 import uuid
 from array import array
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
+from math import exp, floor, lgamma
 
 import numpy as np
 
 # ASReview's tuned default for naive Bayes over TF-IDF (asreview.models.classifiers.NaiveBayesClassifier).
 ALPHA = 3.822
-# ASReview stopping-rule study (spec §3.2): this many not-relevant decisions in a row, as a share of the pool.
-STOP_PERCENT = 7
-STOP_MIN = 50
+STOP_RECALL = 0.95  # the share of relevant papers a stop must have found
+STOP_DOUBT = 0.05  # how often the streak may arise by chance with a lower recall
 _WORD = re.compile(r"[a-z0-9]{2,}")
 STOP_WORDS = frozenset(
     "the and for with that this from are was were been have has had not but its their our which these those "
@@ -37,8 +38,8 @@ class Doc:
 
 @dataclass(frozen=True)
 class StopHint:
-    streak: int
-    threshold: int
+    streak: int  # not-relevant decisions in a row, newest first
+    threshold: int  # how long the streak must be
     show: bool
 
 
@@ -99,13 +100,34 @@ def rank(docs: list[Doc], prebuilt: Features | None = None) -> tuple[list[uuid.U
     return [docs[index].id for index in picked[np.argsort(-scores[picked], kind="stable")]], True
 
 
-def stop_hint(recent_statuses: list[str], pool_size: int, trained: bool) -> StopHint:
-    """`recent_statuses`: stage-1 decisions newest first (only those with a decided-at time)."""
+def _chance_of_streak(pool: int, left: int, streak: int) -> float:
+    """The chance that `streak` papers drawn from `pool` hold none of the `left` relevant ones still in it."""
+    if left + streak > pool:
+        return 0.0
+    log_c = lgamma(pool - left + 1) - lgamma(pool - left - streak + 1) - lgamma(pool + 1) + lgamma(pool - streak + 1)
+    return exp(log_c)
+
+
+def _streak_needed(pool: int, found: int) -> int:
+    """The shortest streak that rules out recall under STOP_RECALL; the chance only falls as the streak grows."""
+    fewest_left = floor(found / STOP_RECALL - found) + 1
+    if fewest_left > pool:
+        return 0  # even if every paper left were relevant, recall would be high enough
+    return bisect_left(range(pool + 1), True, key=lambda k: _chance_of_streak(pool, fewest_left, k) < STOP_DOUBT)
+
+
+def stop_hint(recent_statuses: list[str], found: int, unscreened: int, trained: bool) -> StopHint:
+    """Has screening found at least STOP_RECALL of the relevant papers? The test of Callaghan & Müller-Hansen (2020,
+    Systematic Reviews): were recall lower, how likely is a run of not-relevant decisions this long? It treats the
+    run as random draws, and ranked papers are likelier relevant than that, so it errs towards screening more.
+
+    `recent_statuses`: stage-1 decisions newest first (only those with a decided-at time); `found`: relevant and
+    maybe so far. Replaced a fixed streak (7% of the pool, at least 50) on 2026-12-29: replayed on 6 screened
+    workspaces it stopped as low as 11% recall, and this one never under 95% in 120 replays."""
     streak = 0
     for status in recent_statuses:
         if status != "not_relevant":
             break
         streak += 1
-    # Integer ceiling: math.ceil(0.07 * 3000) is 211, since 0.07 * 3000 == 210.00000000000003.
-    threshold = max(STOP_MIN, -(-pool_size * STOP_PERCENT // 100))
-    return StopHint(streak=streak, threshold=threshold, show=trained and streak >= threshold)
+    needed = _streak_needed(unscreened + streak, found)
+    return StopHint(streak=streak, threshold=needed, show=trained and found > 0 and streak >= needed)

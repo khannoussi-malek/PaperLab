@@ -40,20 +40,31 @@ def test_equal_scores_keep_found_order_and_empty_text_is_fine():
     assert rank(docs) == ([docs[2].id, docs[3].id], True)
 
 
-def test_stop_hint_counts_not_relevant_until_the_first_other_decision():
-    assert stop_hint(["not_relevant", "not_relevant", "maybe", "not_relevant"], 100, True) == StopHint(2, 50, False)
+NOT = "not_relevant"
 
 
-def test_stop_hint_threshold_is_seven_percent_of_pool_at_least_fifty():
-    assert stop_hint([], 3000, True).threshold == 210  # float ceil(0.07 * 3000) would give 211
-    assert stop_hint([], 3001, True).threshold == 211
-    assert stop_hint([], 10, True).threshold == 50
+def test_the_streak_counts_not_relevant_until_the_first_other_decision():
+    hint = stop_hint([NOT, NOT, "maybe", NOT], found=1, unscreened=96, trained=True)
+    assert (hint.streak, hint.show) == (2, False)
 
 
-def test_stop_hint_shows_only_when_trained():
-    streak = ["not_relevant"] * 50
-    assert stop_hint(streak, 100, True).show is True
-    assert stop_hint(streak, 100, False).show is False
+def test_a_streak_shows_95_percent_recall_only_when_chance_cannot_explain_it():
+    """19 found: under 95% recall means at least 2 were still there when the streak began. In 100 papers, drawing k
+    of them and missing both has probability C(98, k) / C(100, k), first under 5% at k = 78."""
+    assert stop_hint([NOT] * 77, found=19, unscreened=23, trained=True) == StopHint(77, 78, False)
+    assert stop_hint([NOT] * 78, found=19, unscreened=22, trained=True) == StopHint(78, 78, True)
+
+
+def test_more_found_needs_a_shorter_streak_because_a_miss_would_leave_more_behind():
+    few = stop_hint([], found=19, unscreened=1000, trained=True).threshold
+    many = stop_hint([], found=200, unscreened=1000, trained=True).threshold
+    assert many < few < 1000
+
+
+def test_no_stop_hint_untrained_or_with_nothing_found_or_nothing_left_to_doubt():
+    assert stop_hint([NOT] * 90, found=19, unscreened=10, trained=False).show is False
+    assert stop_hint([NOT] * 90, found=0, unscreened=10, trained=True).show is False
+    assert stop_hint([], found=5, unscreened=0, trained=True) == StopHint(0, 0, True)
 
 
 def test_three_thousand_abstracts_rank_in_under_a_second():

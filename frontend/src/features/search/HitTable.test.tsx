@@ -1225,7 +1225,7 @@ test('a spot-check that cannot start says so and leaves the ranking in place', a
 
 test('no spot-check without the hint, nor in a saved search\'s inbox, whose list is not the whole pool', async () => {
   localStorage.setItem('paperlab-hit-sort:ws-1', 'ranked')
-  const ranked = vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted({ show_stop_hint: false }))
+  const ranked = vi.spyOn(api, 'rankedSearchHits').mockResolvedValue(hinted({ streak: 3, show_stop_hint: false }))
   const { unmount } = renderWithClient(<HitTable workspaceId="ws-1" />)
   await pool().findByText('Top ranked')
   expect(screen.queryByRole('button', { name: /at random/ })).not.toBeInTheDocument()

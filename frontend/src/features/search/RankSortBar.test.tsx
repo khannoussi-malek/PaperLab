@@ -8,6 +8,8 @@ const ranked = (over = {}) => ({
   items: [], trained: true, total_unscreened: 2710, streak: 12, threshold: 210, show_stop_hint: false, ...over,
 })
 
+const spotCheck = { pending: false, onStart: vi.fn(), onLeave: vi.fn() }
+
 describe('RankSortBar', () => {
   it('switches between found order and most likely relevant first', () => {
     const onSortChange = vi.fn()
@@ -30,11 +32,24 @@ describe('RankSortBar', () => {
   })
 
   it('shows the stop hint as a quiet status, never a dialog', () => {
-    render(<RankNotes sort="ranked" ranked={ranked({ streak: 210, show_stop_hint: true })} />)
+    render(<RankNotes sort="ranked" ranked={ranked({ streak: 210, show_stop_hint: true })} spotCheck={spotCheck} />)
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Your last 210 decisions were all not relevant. You may have found most of the relevant papers.',
+      'Your last 210 decisions were all not relevant. You have very likely found at least 95% of the relevant papers.',
     )
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says how far a long streak still is from showing it, and offers the random check meanwhile', () => {
+    render(<RankNotes sort="ranked" ranked={ranked({ streak: 50, threshold: 1210 })} spotCheck={spotCheck} />)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Your last 50 decisions were all not relevant. 1,160 more in a row would show you've very likely found 95% of the relevant papers.",
+    )
+    expect(screen.getByRole('button', { name: 'Check 5 at random' })).toBeInTheDocument()
+  })
+
+  it('says nothing about stopping after a short streak', () => {
+    render(<RankNotes sort="ranked" ranked={ranked({ streak: 49, threshold: 1210 })} spotCheck={spotCheck} />)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('takes no space when there is nothing to say', () => {
