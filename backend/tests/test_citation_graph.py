@@ -63,6 +63,13 @@ def test_a_citer_with_an_impossible_reference_list_is_ignored():
     assert "X" not in {h.work_id for h in citation_graph.score(SEED_REFS, [*CITERS, bloated])}
 
 
+def test_only_famous_papers_lose_rank():
+    rank = citation_graph.rank_of
+    assert rank(3, None) == rank(3, 0) == rank(3, 300) == 300  # under the line every paper keeps its links
+    assert rank(4, 4800) == 200  # 16 times over it: half
+    assert rank(6, 90_000) < rank(3, 40)  # six links to a paper everyone cites say less than three to a quiet one
+
+
 def _graph_transport(calls: list[dict], works_meta: dict[str, dict] | None = None):
     """OpenAlex /works: `openalex_id:` filters answer the seeds' references (or metadata), `cites:` the citers."""
 
@@ -189,6 +196,37 @@ async def test_the_job_stores_linked_papers_as_hits_strongest_first(job_session)
     prisma = await prisma_export(session, workspace.id, None)
     assert prisma.identified == 5 and prisma.identified_databases == 0  # citation searching, not databases
     assert prisma.citation_searching == [{"level": 1, "identified": 5, "relevant": 0}]
+
+
+async def test_a_famous_paper_is_stored_and_listed_after_quieter_ones_with_its_true_link_count(job_session):
+    session = job_session
+    workspace = await _workspace_with_seeds(session)
+    run = await citation_graph.start(session, workspace.id)
+    meta = {
+        w: _meta(w, f"Paper {w}") | {"cited_by_count": 50_000 if w == "A" else 3} for w in ("A", "B", "C", "C1", "C2")
+    }
+    await job_module.citation_graph_search({"transport": _graph_transport([], meta)}, str(run.id))
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    assert [i["title"] for i in items] == ["Paper C1", "Paper B", "Paper C", "Paper C2", "Paper A"]
+    assert items[-1]["graph_links"] == 2
+    paged, after = [], None
+    while True:
+        page, after = await search_hits.list_hits(session, workspace.id, limit=2, after=after, sort="best")
+        paged += [i["title"] for i in page]
+        if after is None:
+            break
+    assert paged == [i["title"] for i in items]
+
+
+async def test_a_quieter_paper_takes_the_place_of_a_famous_one_at_the_cut(job_session, monkeypatch):
+    session = job_session
+    monkeypatch.setattr(citation_graph, "KEEP", 1)
+    workspace = await _workspace_with_seeds(session)
+    run = await citation_graph.start(session, workspace.id)
+    meta = {w: _meta(w, f"Paper {w}") | {"cited_by_count": 50_000 if w == "A" else 3} for w in ("A", "C1")}
+    await job_module.citation_graph_search({"transport": _graph_transport([], meta)}, str(run.id))
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    assert [i["title"] for i in items] == ["Paper C1"]
 
 
 async def test_a_keyword_hit_the_graph_reaches_gains_its_links(job_session):

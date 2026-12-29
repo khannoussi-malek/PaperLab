@@ -8,6 +8,8 @@ root of its reference count (a broad review co-cites everything). Measured on SE
 trusted papers as seeds): 26 of the other 96 in the top 100, against 9 for the keyword pool in best order and 1 for
 raw co-citation counts. Coupling through the seeds' shared references found none and was dropped.
 
+Papers everyone cites link to every set of seeds, so links to them say little: rank_of() lowers them.
+
 All from OpenAlex (CC0), keyless: page paging only, ~40 list calls ($0.0001 each) for 100 seeds.
 """
 
@@ -37,6 +39,8 @@ OR_BATCH = 50  # ids per OpenAlex OR filter (its limit is 100)
 PAGE = 200
 CITERS_PER_BATCH = 5000  # works citing a batch of seeds, most cited first: reached 66 of 96 held-out papers
 KEEP = 300  # strongest results stored as hits
+CONSIDERED = 600  # by links alone, before their citation counts are known: famous ones among them make room
+FAMOUS = 300  # citations up to which a paper keeps its full rank
 # A citing work listing more references than this is OpenAlex mis-parsing, not a review: a Malay case study with 472
 # "references" citing 14 seeds topped the first live run. Ignoring them kept recall the same (11/27/32, 2026-12-17).
 MAX_CITER_REFS = 300
@@ -47,6 +51,14 @@ SOURCE_METHOD = "citation_graph"
 def short_id(url: str) -> str:
     """ "https://openalex.org/W123" -> "W123"."""
     return url.rsplit("/", 1)[-1]
+
+
+def rank_of(links: int, cited_by: int | None) -> int:
+    """links x 100, lowered by the fourth root of how far over FAMOUS citations the paper is. Measured 2026-12-29
+    on 7 workspaces (later papers held out) and 4 (random half held out): papers over 5,000 citations left the top
+    25 (15 before, none after) and the top 100 held as many trusted papers as before (91 against 84). Lowering every
+    cited paper instead filled a large workspace's top 100 with uncited ones: 3 trusted papers left of 14."""
+    return round(100 * links * min(1.0, FAMOUS / max(cited_by or 0, 1)) ** 0.25)
 
 
 def _refs(work: dict) -> set[str]:
@@ -167,15 +179,15 @@ async def start(session: AsyncSession, workspace_id: uuid.UUID) -> WorkspaceSear
     return run
 
 
-async def _mark_links(session: AsyncSession, workspace_id: uuid.UUID, hits: list[GraphHit]) -> None:
+async def _mark_links(session: AsyncSession, workspace_id: uuid.UUID, hits: list[tuple[GraphHit, int]]) -> None:
     """Every pool hit for these works keeps its strongest link count, whichever run found it first."""
-    for hit in hits:
+    for hit, rank in hits:
         ref_ids = select(ExternalRef.id).where(ExternalRef.external_ids["openalex"].astext == hit.work_id)
         await session.execute(
             update(WorkspaceSearchHit)
             .where(WorkspaceSearchHit.workspace_id == workspace_id, WorkspaceSearchHit.external_ref_id.in_(ref_ids))
             .where((WorkspaceSearchHit.graph_links < hit.links) | WorkspaceSearchHit.graph_links.is_(None))
-            .values(graph_links=hit.links)
+            .values(graph_links=hit.links, graph_rank=rank)
         )
 
 
@@ -183,12 +195,13 @@ async def fill(session: AsyncSession, http: httpx.AsyncClient, run: WorkspaceSea
     """Gathers, scores and stores the run's results, strongest first so found order follows strength. Its stats."""
     seeds = await seed_ids(session, run.workspace_id)
     gathered = await gather(http, seeds)
-    hits = score(gathered.seed_refs, gathered.citers)[:KEEP]
+    hits = score(gathered.seed_refs, gathered.citers)[:CONSIDERED]
     works = {short_id(w["id"]): w for w in await openalex.works_by_ids(http, [h.work_id for h in hits])}
-    kept = [h for h in hits if h.work_id in works]
+    ranked = [(h, rank_of(h.links, works[h.work_id].get("cited_by_count"))) for h in hits if h.work_id in works]
+    kept = sorted(ranked, key=lambda pair: -pair[1])[:KEEP]  # stable: equal ranks keep score()'s order
     origin = HitOrigin(source_method=SOURCE_METHOD, kind="search")
     stored = await _store_candidates_as_hits(
-        session, run, {"openalex": [from_work(works[h.work_id]) for h in kept]}, origin
+        session, run, {"openalex": [from_work(works[h.work_id]) for h, _ in kept]}, origin
     )
     await _mark_links(session, run.workspace_id, kept)
     return {
