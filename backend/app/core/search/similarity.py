@@ -127,8 +127,14 @@ async def score(session: AsyncSession, workspace_id: uuid.UUID) -> int:
         return 0
     trusted = await _trusted(session, workspace_id)
     basis = await _basis(session, workspace_id, trusted)
-    if len(trusted) < MIN_TRUSTED or workspace.similarity_basis == basis:
+    if workspace.similarity_basis == basis:
         return 0
+    if len(trusted) < MIN_TRUSTED:  # papers were taken out: scores against them say nothing any more
+        gone = update(Hit).where(Hit.workspace_id == workspace_id, Hit.similarity.is_not(None)).values(similarity=None)
+        cleared = (await session.execute(gone)).rowcount
+        workspace.similarity_basis = basis
+        await session.commit()
+        return cleared
     texts = [text for _, text in trusted]
     df, documents = Counter(word for text in texts for word in set(tokens(text))), len(texts)
     async for rows in _hits(session, workspace_id):
@@ -151,6 +157,7 @@ async def score(session: AsyncSession, workspace_id: uuid.UUID) -> int:
     ]
     for start in range(0, len(changed), CHUNK):
         await session.execute(update(Hit), changed[start : start + CHUNK])
+        await session.commit()  # a chunk at a time, so nobody screening waits for the whole pool
     workspace.similarity_basis = basis
     await session.commit()
     return len(changed)

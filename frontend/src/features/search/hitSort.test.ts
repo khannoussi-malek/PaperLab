@@ -7,7 +7,7 @@ const memory = () => {
 }
 
 describe('hit sort choice', () => {
-  it('defaults to best venues first and remembers a choice per workspace', () => {
+  it('defaults to best for this workspace and remembers a choice per workspace', () => {
     const storage = memory()
     expect(loadHitSort(storage, 'w1')).toBe('best')
     saveHitSort(storage, 'w1', 'ranked')

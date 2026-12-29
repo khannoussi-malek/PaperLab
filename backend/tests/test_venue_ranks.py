@@ -1,4 +1,4 @@
-"""M91: the ranking lists in the database, tiers on references, the query match on hits, "Best venues first", and the
+"""M91: the ranking lists in the database, tiers on references, the query match on hits, the default order, and the
 hourly job that downloads the lists."""
 
 import contextlib

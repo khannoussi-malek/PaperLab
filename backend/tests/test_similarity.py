@@ -84,6 +84,14 @@ async def test_too_few_trusted_papers_score_nothing(session):
     assert await _scores(session, hits) == [None, None]
 
 
+async def test_scores_go_when_the_trusted_papers_do(session):
+    workspace, hits = await _pool(session, OTHER, TOPIC)
+    await similarity.score(session, workspace.id)
+    await session.execute(workspace_papers.delete().where(workspace_papers.c.workspace_id == workspace.id))
+    assert await similarity.score(session, workspace.id) == 2
+    assert await _scores(session, hits) == [None, None]
+
+
 async def test_a_hit_imported_into_the_library_counts_once(session):
     workspace, hits = await _pool(session, TOPIC, OTHER)
     paper_id = await session.scalar(
