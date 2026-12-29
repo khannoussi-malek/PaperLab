@@ -54,6 +54,16 @@ export function SortSelect({
   )
 }
 
+const LONG_STREAK = 50 // not relevant this often in a row: the reader starts to wonder whether to stop
+
+/** Whether the server's recall test is passed or, on the way there, how many more decisions would settle it. */
+const stopText = ({ streak, threshold, show_stop_hint }: RankedHits) => {
+  const run = streak > 0 ? `Your last ${streak} decisions were all not relevant. ` : ''
+  return run + (show_stop_hint
+    ? "You have very likely found at least 95% of this workspace's relevant papers."
+    : `${Math.max(1, threshold - streak).toLocaleString('en')} more in a row would show you've very likely found 95% of this workspace's relevant papers.`)
+}
+
 /** What the chosen order has to say, if anything: in ranked order what the ranking knows so far (M31a), in AI order
  * how many results have no score. Text only: the stop hint never stops, hides or decides anything (spec §3.2). */
 export function RankNotes({
@@ -85,12 +95,12 @@ export function RankNotes({
           Showing the {Math.min(ranked.items.length, 200)} most likely relevant of {ranked.total_unscreened} unscreened.
         </p>
       )}
-      {sort === 'ranked' && ranked && (checking || ranked.show_stop_hint) && (
+      {sort === 'ranked' && ranked && (checking || ranked.show_stop_hint || (ranked.trained && ranked.streak >= LONG_STREAK)) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {!checking && (
             <p role="status" className="flex items-center gap-1.5">
               <Info aria-hidden className="size-3.5 shrink-0" />
-              Your last {ranked.streak} decisions were all not relevant. You may have found most of the relevant papers.
+              {stopText(ranked)}
             </p>
           )}
           {spotCheck && <SpotCheckLine {...spotCheck} left={ranked.total_unscreened} />}

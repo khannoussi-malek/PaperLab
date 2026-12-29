@@ -133,7 +133,9 @@ async def ranked_hits(
         key=lambda pair: pair[1],
         reverse=True,
     )
-    hint = stop_hint([status for status, _ in decided], len(rows), trained)
+    found = sum(is_positive(row[1]) is True for row in rows)
+    unscreened = sum(row[1] is None for row in rows)
+    hint = stop_hint([status for status, _ in decided], found, unscreened, trained)
     if trained and not workspace.screening_ranked_used:
         workspace.screening_ranked_used = True  # PRISMA reports the automation (spec §3.5)
         await session.commit()

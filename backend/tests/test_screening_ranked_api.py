@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -68,11 +68,16 @@ async def test_unknown_workspace_is_404(client):
     assert (await client.get(f"/api/workspaces/{uuid.uuid4()}/search/hits/ranked")).status_code == 404
 
 
-async def test_stop_hint_after_fifty_not_relevant_in_a_row(client, session):
-    rows = [(POSITIVE, "relevant")] + [(NEGATIVE, "not_relevant")] * 50 + [("x", None)]
-    workspace, _ = await make_pool(session, rows)
+async def test_stop_hint_waits_for_a_streak_that_shows_95_percent_recall(client, session):
+    """1 found: a missed one among the 51 left would escape 48 draws 3 times in 51, 49 draws 2 times (under 5%)."""
+    rows = [(POSITIVE, "relevant")] + [(NEGATIVE, "not_relevant")] * 48 + [("x", None)] * 3
+    workspace, hits = await make_pool(session, rows)
     body = (await client.get(_url(workspace))).json()
-    assert (body["streak"], body["threshold"], body["show_stop_hint"]) == (50, 50, True)
+    assert (body["streak"], body["threshold"], body["show_stop_hint"]) == (48, 49, False)
+    hits[-1].stage1_status, hits[-1].stage1_decided_at = "not_relevant", datetime.now(timezone.utc)
+    await session.flush()
+    body = (await client.get(_url(workspace))).json()
+    assert (body["streak"], body["threshold"], body["show_stop_hint"]) == (49, 49, True)
 
 
 async def test_ranked_hit_without_external_ref_uses_normalized_title(client, session):
@@ -131,8 +136,6 @@ async def test_a_new_decision_reuses_the_cached_features(client, session, monkey
 
 
 async def test_the_ranked_order_can_narrow_to_a_saved_searchs_new_finds(client, session):
-    from datetime import datetime, timezone
-
     from app.core.search import saved_searches
     from app.models.workspace_search import WorkspaceSearchRun
 
