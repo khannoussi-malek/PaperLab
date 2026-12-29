@@ -210,6 +210,7 @@ def _hit_row(key, hit, ref, run_keys, paper_keys, stage2) -> dict:
         "seed_paper": paper_keys.get(hit.seed_paper_id), "snowball_round": hit.snowball_round,
         "first_seen_at": _iso(hit.first_seen_at), "acquisition_status": hit.acquisition_status,
         "priority": hit.priority, "topic_fit": hit.topic_fit,
+        "graph_links": hit.graph_links, "graph_rank": hit.graph_rank,
         "stage1": {"status": hit.stage1_status, "exclude_reason": hit.stage1_exclude_reason, "note": hit.stage1_note},
         "stage1_decided_at": _iso(hit.stage1_decided_at),
         "stage2": {"status": verdict.stage2_status, "exclude_reason": verdict.stage2_exclude_reason}

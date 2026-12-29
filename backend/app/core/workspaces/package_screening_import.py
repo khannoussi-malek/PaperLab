@@ -174,6 +174,7 @@ async def _place_hit(session, workspace_id, hit, keys: _Keys, used) -> uuid.UUID
         "stage1_status": stage1["status"], "stage1_exclude_reason": stage1["exclude_reason"],
         "stage1_note": stage1["note"], "stage1_decided_at": _when(hit["stage1_decided_at"]),
         "priority": hit["priority"], "topic_fit": hit["topic_fit"], "acquisition_status": hit["acquisition_status"],
+        "graph_links": hit.get("graph_links"), "graph_rank": hit.get("graph_rank"),
         "paper_id": keys.papers.get(hit["paper"]), "suggestion": ai.get("suggestion"),
         "suggestion_reason": ai.get("reason"), "suggestion_note": ai.get("note"), "suggestion_model": ai.get("model"),
         "suggestion_relevance": ai.get("relevance"), "suggestion_confidence": ai.get("confidence"),

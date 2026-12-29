@@ -296,6 +296,9 @@ class HitRow(_Shape):
     stage1_decided_at: Text = None
     stage2: StageTwo | None = None
     ai_suggestion: AiSuggestion | None = None
+    # since 2026-12-29: citation links to the workspace's papers (core/search/citation_graph.py); absent in older packages
+    graph_links: Annotated[StrictInt, Field(ge=0, le=32_767)] | None = None
+    graph_rank: Annotated[StrictInt, Field(ge=0, le=2_147_483_647)] | None = None
 
     _timestamps = field_validator("first_seen_at", "stage1_decided_at")(_aware)
 

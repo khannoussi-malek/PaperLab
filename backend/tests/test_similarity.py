@@ -102,6 +102,13 @@ async def test_a_hit_imported_into_the_library_counts_once(session):
     assert len(await similarity._trusted(session, workspace.id)) == 2
 
 
+async def test_an_imported_read_only_workspace_gets_its_order_too(session):
+    workspace, _ = await _pool(session, TOPIC)
+    workspace.read_only = True
+    await session.flush()
+    assert workspace.id in await similarity.workspaces_with_hits(session)
+
+
 async def test_a_failure_is_logged_and_never_raised(session, monkeypatch, caplog):
     workspace, _ = await _pool(session, TOPIC)
 
