@@ -75,6 +75,8 @@ class WorkspaceSearchHit(Base):
     query_checked_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), default=None)
     # M92: how many of the owner's papers this hit links to by citation (core/search/citation_graph.py); null: none
     graph_links: Mapped[int | None] = mapped_column(SmallInteger, default=None)
+    # graph_links x 100, lowered for papers everyone cites (citation_graph.rank_of): what the best order sorts by
+    graph_rank: Mapped[int | None] = mapped_column(default=None)
 
 
 class SearchRunEligibility(Base):
