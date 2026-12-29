@@ -3,7 +3,7 @@
 1. Citation links, most first (M92), counting less for papers everyone cites (citation_graph.rank_of).
 2. Fit: how much the hit reads like the papers the owner already trusts (similarity.py), nudged by whether it
    mentions the whole search, its venue tier and the AI's score. On nine workspaces, with half the trusted papers
-   hidden, this put 106 of them in the top 100 and 174 in the top 300; match, then venue, then AI score as strict
+   hidden, this put 122 of them in the top 100 and 188 in the top 300; match, then venue, then AI score as strict
    keys put 41 and 65. On the owner's own decisions venue alone was close to a coin toss (AUC 0.48-0.73).
 3. Found order.
 

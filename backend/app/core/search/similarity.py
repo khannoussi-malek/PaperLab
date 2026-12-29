@@ -3,7 +3,7 @@ marked relevant. The default order leads with it (best_sort).
 
 TF-IDF cosine between a hit's title and abstract and the centroid of the trusted papers' texts, scaled so the
 workspace's most similar hits are near 1000. Measured 2026-12-29 on nine workspaces, half the trusted papers hidden:
-65 of them in the top 300 when venue led the order, 174 with this first and match, venue and AI score as nudges.
+65 of them in the top 300 when venue led the order, 188 with this first and match, venue and AI score as nudges.
 
 Read in two passes of CHUNK hits, so a 276k-hit workspace needs its vocabulary in memory, never its texts.
 """
@@ -32,6 +32,7 @@ CHUNK = 5000
 SCALE = 1000  # the score of a hit as similar as the workspace's most similar thousandth
 TOP_SHARE = 0.001
 STEP = 10  # scores are rounded to this, so one more trusted paper doesn't rewrite every row
+SHORT = 5  # words at which a text counts half; 2 to 10 measured alike
 MAX_SCORE = 30_000  # the column is a smallint
 
 Centroid = dict[str, float]
@@ -60,16 +61,20 @@ def centroid(texts: Iterable[str], df: Counter[str], documents: int) -> Centroid
     return {word: w / norm for word, w in total.items()}
 
 
-def cosine(text: str, middle: Centroid, df: Counter[str], documents: int) -> float:
-    return sum(w * middle.get(word, 0.0) for word, w in _vector(text, df, documents).items())
+def closeness(text: str, middle: Centroid, df: Counter[str], documents: int) -> float:
+    """The cosine, less for a text of few words: a bare title "Creativity" is all topic and says nothing, and 77 of
+    SE Creativity's first 100 were such titles without this."""
+    vector = _vector(text, df, documents)
+    cosine = sum(w * middle.get(word, 0.0) for word, w in vector.items())
+    return cosine * len(vector) / (len(vector) + SHORT)
 
 
-def scaled(cosines: list[float]) -> list[int]:
-    """Cosines as scores: SCALE for the TOP_SHARE-th most similar, rounded to STEP."""
-    if not cosines:
+def scaled(found: list[float]) -> list[int]:
+    """Closeness as scores: SCALE for the TOP_SHARE-th most similar, rounded to STEP."""
+    if not found:
         return []
-    top = sorted(cosines, reverse=True)[int(len(cosines) * TOP_SHARE)] or 1.0
-    return [min(MAX_SCORE, STEP * round(SCALE * c / top / STEP)) for c in cosines]
+    top = sorted(found, reverse=True)[int(len(found) * TOP_SHARE)] or 1.0
+    return [min(MAX_SCORE, STEP * round(SCALE * c / top / STEP)) for c in found]
 
 
 async def _trusted(session: AsyncSession, workspace_id: uuid.UUID) -> list[tuple[str, str]]:
@@ -132,16 +137,16 @@ async def score(session: AsyncSession, workspace_id: uuid.UUID) -> int:
     middle = await asyncio.to_thread(centroid, texts, df, documents)
 
     def compare(rows: list) -> list[float]:
-        return [cosine(_text(row.title, row.abstract), middle, df, documents) for row in rows]
+        return [closeness(_text(row.title, row.abstract), middle, df, documents) for row in rows]
 
     held: list[tuple[uuid.UUID, int | None]] = []
-    cosines: list[float] = []
+    found: list[float] = []
     async for rows in _hits(session, workspace_id):
-        cosines += await asyncio.to_thread(compare, rows)
+        found += await asyncio.to_thread(compare, rows)
         held += [(row.id, row.similarity) for row in rows]
     changed = [
         {"id": hit_id, "similarity": new}
-        for (hit_id, old), new in zip(held, scaled(cosines), strict=True)
+        for (hit_id, old), new in zip(held, scaled(found), strict=True)
         if old != new
     ]
     for start in range(0, len(changed), CHUNK):

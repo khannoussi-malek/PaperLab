@@ -41,6 +41,18 @@ async def test_hits_like_the_trusted_papers_score_higher_and_lead_the_default_or
     assert [i["id"] for i in items] == [hits[2].id, hits[1].id, hits[0].id]
 
 
+async def test_a_bare_one_word_title_does_not_beat_a_real_abstract_on_the_topic(session):
+    workspace, (word, abstract) = await _pool(
+        session, "", "how software teams use creativity techniques to find requirements", trusted=("creativity", TOPIC)
+    )
+    ref = await session.get(ExternalRef, word.external_ref_id)
+    ref.title = "Creativity"
+    await session.flush()
+    await similarity.score(session, workspace.id)
+    scores = await _scores(session, [word, abstract])
+    assert scores[0] < scores[1]
+
+
 async def test_scores_are_the_same_read_in_small_chunks(session, monkeypatch):
     workspace, hits = await _pool(session, OTHER, MIXED, TOPIC, "", TOPIC + " " + OTHER)
     await similarity.score(session, workspace.id)
