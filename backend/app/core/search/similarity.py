@@ -174,6 +174,6 @@ async def score_quietly(session: AsyncSession, workspace_id: uuid.UUID) -> int:
 
 
 async def workspaces_with_hits(session: AsyncSession) -> list[uuid.UUID]:
-    """Writable workspaces that have search hits to order."""
+    """Workspaces that have search hits to order; read-only ones too, whose list is read as much as any."""
     has_hits = select(Hit.id).where(Hit.workspace_id == Workspace.id).exists()
-    return list(await session.scalars(select(Workspace.id).where(has_hits, Workspace.read_only.is_(False))))
+    return list(await session.scalars(select(Workspace.id).where(has_hits)))

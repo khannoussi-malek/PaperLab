@@ -368,7 +368,9 @@ async def title_linked(session):
 
 async def assert_upgraded_in_place(session, ws, held, hit, note, status):
     """One paper: the held one has the PDF and kept its tag, note and decision; the hit is retrieved on it."""
-    assert [p.id for p in (await session.scalars(select(Paper))).all()] == [held.id]
+    # not the whole table: a test on another worker may hold a committed paper for a moment
+    same_work = select(Paper.id).where((Paper.title == held.title) | (Paper.doi == "10.1000/sleep"))
+    assert (await session.scalars(same_work)).all() == [held.id]
     await session.refresh(held)
     assert held.has_pdf
     assert [(w, t) for w, _, t in await tags.tags_of_paper(session, held.id)] == [(ws.id, ["sleep"])]

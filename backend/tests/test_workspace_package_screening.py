@@ -115,6 +115,7 @@ async def test_the_imported_runs_cursors_and_hits_keep_their_state(session, pdf_
         "imported",
     )
     assert (alpha.suggestion_quotes, alpha.suggestion_prompt_version) == ([{"quote": "sleep", "section": "Results"}], 3)
+    assert (alpha.graph_links, alpha.graph_rank) == (7, 350)  # its place in the default order travels too
     assert by_title["beta study"].stage1_exclude_reason == "wrong_topic"
     assert by_title["delta study"].stage1_status == "maybe" and by_title["delta study"].paper_id is None
 

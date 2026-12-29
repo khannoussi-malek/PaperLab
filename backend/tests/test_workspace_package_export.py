@@ -421,7 +421,7 @@ async def screened(session, pdf_dir):
         stage1_decided_at=BASE,
         acquisition_status="imported",
         priority=4,
-        topic_fit="same_topic",
+        topic_fit="same_topic", graph_links=7, graph_rank=350,
         suggestion="include",
         suggestion_reason=None,
         suggestion_note="fits",
@@ -546,6 +546,7 @@ async def test_v2_declares_its_version_and_carries_every_hit_field(session, pdf_
     assert (alpha["venue"], alpha["abstract"], alpha["source_type"]) == ("Sleep J", None, None)
     assert (alpha["published_doi"], alpha["published_venue"]) == (None, None)
     assert (alpha["snowball_round"], alpha["seed_paper"], alpha["acquisition_status"]) == (None, None, "imported")
+    assert (alpha["graph_links"], alpha["graph_rank"]) == (7, 350)
     assert (alpha["priority"], alpha["topic_fit"], alpha["stage1_decided_at"]) == (4, "same_topic", BASE.isoformat())
     assert alpha["first_seen_at"] == BASE.isoformat() and alpha["stage1"]["status"] == "relevant"
     assert alpha["ai_suggestion"] == {
