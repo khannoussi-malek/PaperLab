@@ -571,7 +571,7 @@ async def find_through_citations(workspace: str) -> pipeline_search.SearchRunOut
     and the results marked relevant (the seeds; at least two). Asks OpenAlex for what the seeds cite and what cites
     them, keeps the 300 papers linked to the most seeds, and stores them as hits (source_method citation_graph,
     graph_links = how many seeds each links to). Runs in the background; poll get_search_run, then list_hits with
-    best_first=true: hits linked to more seeds come first."""
+    best_first=true: links raise a hit's place."""
     async with sessions() as session:
         return await pipeline_search.find_through_citations(session, workspace)
 
@@ -632,8 +632,8 @@ async def list_hits(
     published_venue to tell preprints from published work, venue_tier (1 top venue … 5 unranked) with venue_rank
     (the list behind it, e.g. "CORE A*", "JUFO 2"), query_match (false: it doesn't mention every part of the search),
     and may carry an AI suggestion — a suggestion only, never a decision. best_first=true lists first
-    the hits linked to the workspace's papers by citation, then those that read most like them, with small nudges for a
-    full match, the venue tier and the AI score."""
+    the hits that read most like the workspace's papers or are linked to them by citation, with small nudges for a full
+    match, the venue tier and the AI score."""
     async with sessions() as session:
         filters = search_hits.HitFilters(stage1_status=status, run_id=run_id)
         return await pipeline_search.list_hits(session, workspace, filters, cursor, limit, best_first)

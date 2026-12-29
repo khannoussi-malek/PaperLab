@@ -74,7 +74,7 @@ export function SearchControls({
 
   return (
     <div className="border-b">
-    <div className="flex items-center gap-2 p-3">
+    <div className="flex flex-wrap items-center gap-2 p-3 lg:flex-nowrap">
       <label htmlFor="search-query" className="sr-only">
         Search query
       </label>

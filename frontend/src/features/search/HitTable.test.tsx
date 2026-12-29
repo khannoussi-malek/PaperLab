@@ -3,7 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { HitTable } from '@/features/search/HitTable'
-import type { Hit } from '@/entities'
+import type { Hit, SearchRun } from '@/entities'
 import { api } from '@/services/api'
 import { GLOSSARY } from '@/components/glossary'
 import { sileo } from 'sileo'
@@ -1263,4 +1263,32 @@ test('best for this workspace is the default: it asks the server for that order 
   expect(text.indexOf('Top Bare Paper')).toBeLessThan(text.indexOf('Unranked With Abstract'))
   expect(pool().getByText('CORE A*')).toBeInTheDocument()
   expect(pool().getByText('Partial match')).toBeInTheDocument()
+})
+
+const finishing = (stats: object) => (status: string) => ({ id: 'r1', status, stats_json: stats }) as unknown as SearchRun
+
+test.each([
+  ['a citation search, wherever the list is scrolled', { graph: { seeds: 3 } }, 400, 2],
+  ['a keyword search while the list is at the top', { per_source_raw_count: { arxiv: 5 } }, 0, 2],
+  ['not a keyword search while the reader is further down', { per_source_raw_count: { arxiv: 5 } }, 400, 1],
+])('a finished search shows its results: %s', async (_name, stats, scrollTop, reads) => {
+  const list = vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [baseHit], next_cursor: null })
+  const run = finishing(stats)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const table = (status: string) => <QueryClientProvider client={client}><HitTable workspaceId="ws-1" run={run(status)} /></QueryClientProvider>
+  const { rerender } = render(table('running'))
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
+  const scroller = screen.getByLabelText('Result list')
+  Object.defineProperty(scroller, 'scrollTop', { value: scrollTop, configurable: true })
+  rerender(table('exhausted'))
+  rerender(table('exhausted'))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(list).toHaveBeenCalledTimes(reads)
+})
+
+test('opening a search that finished earlier reads the list once', async () => {
+  const list = vi.spyOn(api, 'listSearchHits').mockResolvedValue({ items: [baseHit], next_cursor: null })
+  renderWithClient(<HitTable workspaceId="ws-1" run={finishing({ graph: {} })('exhausted')} />)
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(list).toHaveBeenCalledTimes(1)
 })

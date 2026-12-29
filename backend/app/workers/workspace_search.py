@@ -37,8 +37,9 @@ MAX_BATCH_ITERATIONS = 200
 # rarely leave a run stuck at "running" — full cancellation-safe cleanup (asyncio.shield around the final status
 # write) is a known ceiling, not solved here, since the deadline check below makes it very unlikely in practice.
 # Margin subtracted from SEARCH_RUN_JOB_TIMEOUT for the loop's own wall-clock deadline (C2 Important 1) — enough
-# room for one in-flight batch's HTTP calls plus the final commit to finish after the deadline trips.
-SEARCH_RUN_SAFETY_MARGIN = 60
+# room for one in-flight batch's HTTP calls plus the final commit to finish after the deadline trips, and for scoring
+# the pool (similarity.score, ~1 minute at 276k hits) when the sources run dry just before it.
+SEARCH_RUN_SAFETY_MARGIN = 240
 
 _ERROR_MAX_CHARS = 200
 
@@ -174,8 +175,11 @@ async def _page_until_done(session, run: WorkspaceSearchRun, providers, my_pass:
         done = await _pause_full_sources(session, run)
         await session.commit()
         if done:
+            # before the run reads as finished: the page then shows the new results in their final order
+            await similarity.score_quietly(session, run.workspace_id)
             await _mark_exhausted_unless_stopped(session, run, expected_pass=my_pass)
             return
+    await similarity.score_quietly(session, run.workspace_id)
     # Reached by running out of iterations or hitting the wall-clock deadline without every source
     # naturally exhausting — still a valid terminal state (C2 part 3), not a failure.
     await _mark_exhausted_unless_stopped(session, run, cut_short=True, expected_pass=my_pass)

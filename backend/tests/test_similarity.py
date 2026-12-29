@@ -127,6 +127,15 @@ async def test_match_venue_and_ai_score_nudge_but_do_not_overrule_similarity(ses
     assert [i["id"] for i in items] == [h.id for h in (d, like, b, a, c, unlike_top)]
 
 
+async def test_a_link_adds_to_similarity_and_does_not_overrule_it(session):
+    workspace, (alike, linked, alike_and_linked) = await make_pool(session, [("x", None)] * 3)
+    alike.similarity, linked.graph_rank = 900, 300
+    alike_and_linked.similarity, alike_and_linked.graph_rank = 700, 300
+    await session.flush()
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    assert [i["id"] for i in items] == [alike_and_linked.id, alike.id, linked.id]
+
+
 async def test_the_default_order_pages_over_every_combination_of_missing_values(session):
     workspace, hits = await make_pool(session, [("x", None)] * 24)
     for i, hit in enumerate(hits):

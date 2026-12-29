@@ -893,3 +893,17 @@ async def test_an_error_with_no_message_still_names_itself(session, worker):
     result = await search_batch(session, providers, run)
     await providers.aclose()
     assert result.errors == {"arxiv": "ReadTimeout"}
+
+
+async def test_new_hits_are_scored_before_the_run_reads_as_finished(session, worker, monkeypatch):
+    """The page shows a finished search's results at once, so their order must already be final."""
+    seen = []
+
+    async def score(_session, workspace_id):
+        in_workspace = select(WorkspaceSearchRun.status).where(WorkspaceSearchRun.workspace_id == workspace_id)
+        seen.append(await session.scalar(in_workspace))
+        return 0
+
+    monkeypatch.setattr(worker_module.similarity, "score_quietly", score)
+    run, _ = await _finish_run(session, worker, scheduled=False)
+    assert run.status == "exhausted" and seen[0] == "running"
