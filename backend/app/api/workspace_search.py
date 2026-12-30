@@ -43,6 +43,7 @@ from app.schemas.workspace_search import (
     AcquisitionStatus,
     BulkHitReviewUpdate,
     BulkUpdateOut,
+    CitationSearchIn,
     ClearHitsOut,
     HitListOut,
     HitOut,
@@ -106,9 +107,12 @@ async def list_runs(
 
 
 @router.post("/graph", status_code=201)
-async def find_through_citations(workspace_id: uuid.UUID, session: SessionDep, request: Request) -> SearchRunOut:
-    """M92: a citation-graph run from the workspace's papers and relevant hits, filled in the background."""
-    run = await citation_graph.start(session, workspace_id)
+async def find_through_citations(
+    workspace_id: uuid.UUID, session: SessionDep, request: Request, payload: CitationSearchIn | None = None
+) -> SearchRunOut:
+    """M92: a citation-graph run from the workspace's papers and relevant hits, or from pasted references, filled in
+    the background."""
+    run = await citation_graph.start(session, workspace_id, payload.references if payload else None)
     await request.app.state.arq.enqueue_job("citation_graph_search", str(run.id))
     return await workspace_search.run_out(session, run)
 

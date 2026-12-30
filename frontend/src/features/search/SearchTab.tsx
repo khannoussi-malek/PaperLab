@@ -79,9 +79,9 @@ export function SearchTab({
           fromPapers.reset()
           startRun.mutate(args, { onSuccess: (created) => onRunIdChange(created.id) })
         }}
-        onFromPapers={() => {
+        onFromPapers={(references) => {
           startRun.reset()
-          fromPapers.mutate(undefined, { onSuccess: (created) => onRunIdChange(created.id) })
+          fromPapers.mutate(references, { onSuccess: (created) => onRunIdChange(created.id) })
         }}
         onStop={() => runId && stopRun.mutate(runId)}
       />

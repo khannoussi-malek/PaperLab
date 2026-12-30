@@ -141,3 +141,20 @@ test('From my papers starts a citation search without a query, and says when it 
   expect(off).toBeEnabled() // the server's answer says how to turn it on
   expect(off).toHaveAttribute('title', expect.stringContaining('OpenAlex'))
 })
+
+test('a pasted .bib or DOI list starts the citation search instead of a keyword search', () => {
+  mockPaperSources({ openalex: true })
+  const onFromPapers = vi.fn()
+  renderWithClient(<SearchControls onStart={vi.fn()} onFromPapers={onFromPapers} isRunning={false} />)
+  const box = screen.getByLabelText('Search query')
+  const bib = '@article{a, doi = {10.1000/One}, url={https://doi.org/10.1000/one}} @article{b, doi={10.1000/two}}'
+  fireEvent.change(box, { target: { value: bib } })
+  fireEvent.click(screen.getByRole('button', { name: 'From these 2 papers' }))
+  expect(onFromPapers).toHaveBeenCalledWith(bib)
+  expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+
+  fireEvent.change(box, { target: { value: '10.1000/one' } }) // one DOI is an ordinary search
+  fireEvent.click(screen.getByRole('button', { name: 'From my papers' }))
+  expect(onFromPapers).toHaveBeenLastCalledWith(undefined)
+  expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
+})

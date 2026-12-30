@@ -200,6 +200,12 @@ class HitListOut(BaseModel):
     next_cursor: str | None
 
 
+class CitationSearchIn(BaseModel):
+    """`references`: DOIs or a .bib to start from instead of the workspace's own papers."""
+
+    references: str | None = Field(default=None, max_length=1_000_000)
+
+
 class RankedHitsOut(BaseModel):
     """Unscreened hits, most likely relevant first (M31a). No cursor: the order changes after every decision."""
 

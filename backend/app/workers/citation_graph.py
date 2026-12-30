@@ -24,11 +24,13 @@ _ERROR_MAX_CHARS = 200
 
 
 def _in_words(exc: Exception) -> str:
-    """What went wrong, for the run summary's "OpenAlex didn't answer: …"."""
+    """What went wrong, for the run summary's "OpenAlex couldn't help: …"."""
+    if isinstance(exc, citation_graph.UnknownPapers):
+        return str(exc)
     if isinstance(exc, httpx.HTTPStatusError):
-        return f"it answered HTTP {exc.response.status_code}"
+        return f"it answered HTTP {exc.response.status_code}, try again later"
     if isinstance(exc, httpx.TransportError):
-        return "the connection failed"
+        return "the connection failed, try again later"
     if isinstance(exc, (KeyError, ValueError, TypeError)):
         return "its answer wasn't in the expected shape"
     return redact(f"{type(exc).__name__}: {exc}")[:_ERROR_MAX_CHARS]

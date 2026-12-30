@@ -54,9 +54,12 @@ async def start_search_run(
     return await workspace_search.run_out(session, run)
 
 
-async def find_through_citations(session: AsyncSession, workspace: str) -> SearchRunOut:
-    """M92: a citation-graph run from the workspace's papers and relevant hits, filled in the background."""
-    run = await citation_graph.start(session, await workspace_id(session, workspace))
+async def find_through_citations(
+    session: AsyncSession, workspace: str, references: str | None = None
+) -> SearchRunOut:
+    """M92: a citation-graph run from the workspace's papers and relevant hits, or from pasted references, filled in
+    the background."""
+    run = await citation_graph.start(session, await workspace_id(session, workspace), references)
     await queue.enqueue("citation_graph_search", str(run.id))
     return await workspace_search.run_out(session, run)
 

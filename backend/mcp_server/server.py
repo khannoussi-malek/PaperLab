@@ -566,14 +566,15 @@ async def start_search_run(
 
 @mcp.tool()
 @recoverable
-async def find_through_citations(workspace: str) -> pipeline_search.SearchRunOut:
+async def find_through_citations(workspace: str, references: str | None = None) -> pipeline_search.SearchRunOut:
     """Use to find papers a keyword search misses: those linked by citation to the papers already in the workspace
     and the results marked relevant (the seeds; at least two). Asks OpenAlex for what the seeds cite and what cites
     them, keeps the 300 papers linked to the most seeds, and stores them as hits (source_method citation_graph,
     graph_links = how many seeds each links to). Runs in the background; poll get_search_run, then list_hits with
-    best_first=true: links raise a hit's place."""
+    best_first=true: links raise a hit's place. Give `references` (DOIs or a .bib as text, at least two DOIs) to
+    start from someone else's reading list instead: its papers become hits too, and graph_links stays empty."""
     async with sessions() as session:
-        return await pipeline_search.find_through_citations(session, workspace)
+        return await pipeline_search.find_through_citations(session, workspace, references)
 
 
 @mcp.tool(annotations=READ_ONLY)

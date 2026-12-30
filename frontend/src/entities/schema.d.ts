@@ -2167,7 +2167,8 @@ export interface paths {
         put?: never;
         /**
          * Find Through Citations
-         * @description M92: a citation-graph run from the workspace's papers and relevant hits, filled in the background.
+         * @description M92: a citation-graph run from the workspace's papers and relevant hits, or from pasted references, filled in
+         *     the background.
          */
         post: operations["find_through_citations_api_workspaces__workspace_id__search_graph_post"];
         delete?: never;
@@ -5449,6 +5450,14 @@ export interface components {
             highlights: number;
             /** Ai Notes */
             ai_notes: number;
+        };
+        /**
+         * CitationSearchIn
+         * @description `references`: DOIs or a .bib to start from instead of the workspace's own papers.
+         */
+        CitationSearchIn: {
+            /** References */
+            references?: string | null;
         };
         /** CitationSearchingLevel */
         CitationSearchingLevel: {
@@ -14510,7 +14519,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CitationSearchIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

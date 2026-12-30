@@ -31,8 +31,16 @@ export function isSearchSource(id: string): id is SearchRunSource {
 }
 
 const FROM_PAPERS_TITLE =
-  "Finds papers cited by or citing the ones in this workspace and the results you marked relevant. They need no keywords: the papers you already trust lead to them."
+  "Finds papers cited by or citing the ones in this workspace and the results you marked relevant. To start from someone else's reading list, paste its DOIs or .bib in the search box."
+const FROM_PASTED_TITLE = 'Finds papers cited by or citing the ones you pasted, and lists those too. Nothing is added to your library.'
 const OPENALEX_OFF_TITLE = 'Needs OpenAlex: turn it on in Settings → Paper sources.'
+
+/** How many papers the box names by DOI when it holds a pasted list or .bib; 0 for a search, which may name one. */
+export function pastedDois(text: string): number {
+  const dois = text.replaceAll(',10.', ' 10.').match(/10\.\d{4,9}\/[^\s{}"<>|]+/g) ?? []
+  const count = new Set(dois.map((doi) => doi.toLowerCase().replace(/[.,;)\]]+$/, ''))).size
+  return count >= 2 ? count : 0
+}
 
 export function SearchControls({
   onStart,
@@ -43,8 +51,8 @@ export function SearchControls({
   error,
 }: {
   onStart: (args: SearchRunCreate) => void
-  /** M92: start a citation search from the workspace's own papers. */
-  onFromPapers?: () => void
+  /** M92: start a citation search from the workspace's own papers, or from the DOIs or .bib pasted in the box. */
+  onFromPapers?: (references?: string) => void
   onStop?: () => void
   isRunning: boolean
   /** Lets a sibling (Saved searches) prefill from what is typed here. */
@@ -71,6 +79,7 @@ export function SearchControls({
   const yearsReversed = Boolean(yearFrom && yearTo && Number(yearFrom) > Number(yearTo))
   const openalexOn = paperSources.data?.sources.some((source) => source.id === 'openalex' && source.enabled) ?? false
   const message = errorText(error)
+  const pasted = pastedDois(query)
 
   return (
     <div className="border-b">
@@ -110,8 +119,8 @@ export function SearchControls({
       ) : (
         <Button
           onClick={() => onStart({ query, filters, sources: enabledSources!, query_overrides: {} })}
-          disabled={readOnly || !query || !enabledSources || enabledSources.length === 0 || yearsReversed}
-          title={readOnly ? READ_ONLY_TEXT : undefined}
+          disabled={readOnly || !query || pasted > 0 || !enabledSources || enabledSources.length === 0 || yearsReversed}
+          title={readOnly ? READ_ONLY_TEXT : pasted ? 'These are DOIs, not search words: use the button beside it.' : undefined}
         >
           Start
         </Button>
@@ -119,13 +128,13 @@ export function SearchControls({
       {onFromPapers && !isRunning && (
         <Button
           variant="outline"
-          onClick={onFromPapers}
+          onClick={() => onFromPapers(pasted ? query : undefined)}
           // OpenAlex off: still clickable, so the server's "turn it on" answer shows (a disabled button's title doesn't)
           disabled={readOnly}
-          title={readOnly ? READ_ONLY_TEXT : openalexOn ? FROM_PAPERS_TITLE : OPENALEX_OFF_TITLE}
+          title={readOnly ? READ_ONLY_TEXT : !openalexOn ? OPENALEX_OFF_TITLE : pasted ? FROM_PASTED_TITLE : FROM_PAPERS_TITLE}
           className="shrink-0"
         >
-          From my papers
+          {pasted ? `From these ${pasted} papers` : 'From my papers'}
         </Button>
       )}
     </div>
