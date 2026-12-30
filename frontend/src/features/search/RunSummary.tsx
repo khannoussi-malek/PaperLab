@@ -55,7 +55,7 @@ export function RunSummary({
           OpenAlex couldn't help: {graphOf(run)?.error}.
         </p>
       )}
-      {open && <SourceDetails run={run}><KnownPapersCheck workspaceId={workspaceId} /></SourceDetails>}
+      {open && <SourceDetails run={run}><KnownPapersCheck key={run.status} workspaceId={workspaceId} /></SourceDetails>}
     </>
   )
 }
