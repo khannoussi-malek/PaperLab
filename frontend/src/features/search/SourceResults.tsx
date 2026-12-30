@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react'
 import { SOURCE_NAMES } from '@/entities/candidateMeta'
+import type { ReactNode } from 'react'
 import type { SearchRun } from '@/entities'
 import { plural } from '@/entities/chartMeta'
 import { Button } from '@/components/ui/button'
@@ -70,7 +71,7 @@ function Trouble({ text, fix }: { text: string; fix: boolean }) {
 }
 
 /** Everything else about a run, behind its Details button: when, how much before duplicates, and each source. */
-export function SourceDetails({ run }: { run: SearchRun }) {
+export function SourceDetails({ run, children }: { run: SearchRun; children?: ReactNode }) {
   const results = run.source_results ?? []
   const found = totalRawFound(run)
   return (
@@ -95,6 +96,7 @@ export function SourceDetails({ run }: { run: SearchRun }) {
           ))}
         </ul>
       )}
+      {children}
     </section>
   )
 }

@@ -97,6 +97,7 @@ export function SearchTab({
       {run.data && (
         <RunSummary
           key={run.data.id}
+          workspaceId={workspaceId}
           run={run.data}
           resultCount={runCount}
           onChangeRun={changeRun}

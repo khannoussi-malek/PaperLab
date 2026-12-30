@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { SearchRun } from '@/entities'
 import { Button } from '@/components/ui/button'
 import { pausedText, runStatusText } from '@/features/search/continueText'
+import { KnownPapersCheck } from '@/features/search/KnownPapersCheck'
 import { SourceDetails, SourceTrouble } from '@/features/search/SourceResults'
 
 /** "Finished", "Paused", or while it searches "Searching · 7 new in last batch". */
@@ -20,12 +21,14 @@ function graphOf(run: SearchRun): { error?: string } | undefined {
 /** The open run on one line (what was searched, its state, what it added), a second line only if something went
  * wrong, and the rest behind Details. */
 export function RunSummary({
+  workspaceId,
   run,
   resultCount,
   onChangeRun,
   icon,
   children,
 }: {
+  workspaceId: string
   run: SearchRun
   resultCount?: number
   onChangeRun: () => void
@@ -52,7 +55,7 @@ export function RunSummary({
           OpenAlex couldn't help: {graphOf(run)?.error}.
         </p>
       )}
-      {open && <SourceDetails run={run} />}
+      {open && <SourceDetails run={run}><KnownPapersCheck key={run.status} workspaceId={workspaceId} /></SourceDetails>}
     </>
   )
 }

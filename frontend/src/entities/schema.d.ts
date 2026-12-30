@@ -2229,6 +2229,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/search/known-papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Known Papers */
+        get: operations["get_known_papers_api_workspaces__workspace_id__search_known_papers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/search/screening": {
         parameters: {
             query?: never;
@@ -6688,6 +6705,28 @@ export interface components {
             papers: number;
             /** Works */
             works: number;
+        };
+        /** KnownPaper */
+        KnownPaper: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * KnownPapersOut
+         * @description The papers the owner added to the workspace themselves (not from its results): how many the results include.
+         */
+        KnownPapersOut: {
+            /** Total */
+            total: number;
+            /** Found */
+            found: number;
+            /** Missed */
+            missed: components["schemas"]["KnownPaper"][];
         };
         /** Latency */
         Latency: {
@@ -14671,6 +14710,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpotCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_known_papers_api_workspaces__workspace_id__search_known_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownPapersOut"];
                 };
             };
             /** @description Validation Error */
