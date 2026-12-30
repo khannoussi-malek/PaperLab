@@ -82,3 +82,13 @@ test('a rating that failed says so once, with nothing to accept', () => {
   expect(screen.queryByText(/model error/)).toBeNull()
   expect(screen.queryByText('Unsure')).toBeNull()
 })
+
+test('code or data links in the abstract stand above it, and a result without one says nothing', () => {
+  const rerender = mount({ ...hit, abstract: 'Our tool is at https://github.com/a/tool.' } as Hit)
+  const link = screen.getByRole('link', { name: 'github.com/a/tool' })
+  expect(link.getAttribute('href')).toBe('https://github.com/a/tool')
+  expect(link.getAttribute('rel')).toBe('noreferrer')
+  expect(link.closest('p')?.textContent).toBe('Code or datagithub.com/a/tool')
+  rerender({ ...hit, abstract: 'No links here.' } as Hit)
+  expect(screen.queryByText('Code or data')).toBeNull()
+})
