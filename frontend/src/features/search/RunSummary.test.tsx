@@ -17,7 +17,7 @@ test('a citation search shows its state without batch counts', () => {
 
 test('a failed citation search says why', () => {
   render(<RunSummary run={{ ...base, status: 'failed', stats_json: { graph: { seeds: 12, error: 'HTTP 503' } } }} onChangeRun={vi.fn()} />)
-  expect(screen.getByRole('alert')).toHaveTextContent("OpenAlex didn't answer: HTTP 503")
+  expect(screen.getByRole('alert')).toHaveTextContent("OpenAlex couldn't help: HTTP 503")
 })
 
 test('a keyword search still shows its last batch', () => {

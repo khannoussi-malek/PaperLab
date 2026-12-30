@@ -294,7 +294,7 @@ async def test_a_failing_graph_run_is_marked_failed(job_session):
     failing = httpx.MockTransport(lambda request: httpx.Response(503))
     await job_module.citation_graph_search({"transport": failing}, str(run.id))
     await session.refresh(run)
-    assert (run.status, run.stats_json["graph"]["error"]) == ("failed", "it answered HTTP 503")
+    assert (run.status, run.stats_json["graph"]["error"]) == ("failed", "it answered HTTP 503, try again later")
 
 
 async def test_the_api_starts_a_graph_run_and_queues_it(client, session, arq):
@@ -320,3 +320,77 @@ async def test_mcp_find_through_citations_starts_and_queues(session, monkeypatch
     workspace = await _workspace_with_seeds(session)
     run = await pipeline_search.find_through_citations(session, workspace.name)
     assert run.status == "running" and pool.jobs == [("citation_graph_search", str(run.id))]
+
+
+BIB = """@article{a, title={One}, doi = {10.1/One}},
+@inproceedings{b, title={Two}, doi={https://doi.org/10.1/two}, url={https://doi.org/10.1/two}}
+@misc{c, title={No identifier}}"""
+
+
+@pytest.mark.parametrize(
+    ("text", "dois"),
+    [
+        (BIB, ["10.1000/one", "10.1000/two"]),
+        ("10.1000/a,10.1000/b; https://doi.org/10.1000/C.", ["10.1000/a", "10.1000/b", "10.1000/c"]),
+        ("code review 2024", []),
+        ("10.1016/s0140-6736(20)30367-6 10.1000/x|y", ["10.1016/s0140-6736(20)30367-6", "10.1000/x"]),
+    ],
+)
+def test_dois_are_read_from_a_bib_or_a_pasted_list(text, dois):
+    assert citation_graph.pasted_dois(text.replace("10.1/", "10.1000/")) == dois
+
+
+def _pasted_transport(known: dict[str, str]):
+    """_graph_transport that also answers `doi:` lookups for the DOIs it knows."""
+    meta = {w: _meta(w, f"Paper {w}") for w in ("S1", "S2", "S3", "A", "B", "C", "C1", "C2")}
+    graph = _graph_transport([], meta).handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        filter_ = parse_qs(request.url.query.decode())["filter"][0]
+        if not filter_.startswith("doi:"):
+            return graph(request)
+        found = [{"id": OA + known[d]} for d in filter_.removeprefix("doi:").split("|") if d in known]
+        return httpx.Response(200, content=json.dumps({"results": found, "meta": {"count": len(found)}}))
+
+    return httpx.MockTransport(handler)
+
+
+async def test_a_pasted_list_becomes_results_with_its_neighbours_and_claims_no_links_to_own_papers(job_session):
+    session = job_session
+    workspace = await _workspace_with_seeds(session, 0)
+    run = await citation_graph.start(session, workspace.id, "10.1000/s1 10.1000/s2 10.1000/unknown")
+    assert run.query_text == "Through citations from 3 pasted papers"
+    transport = _pasted_transport({"10.1000/s1": "S1", "10.1000/s2": "S2"})
+    await job_module.citation_graph_search({"transport": transport}, str(run.id))
+    await session.refresh(run)
+    assert (run.status, run.query_text) == ("exhausted", "Through citations from 2 of 3 pasted papers")
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    titles = [i["title"] for i in items]
+    assert set(titles[:2]) == {"Paper S1", "Paper S2"} and {"Paper A", "Paper C1"} <= set(titles)
+    assert {i["graph_links"] for i in items} == {None}
+
+
+async def test_a_pasted_list_never_lowers_a_paper_linked_to_the_owners_own(job_session):
+    session = job_session
+    workspace = await _workspace_with_seeds(session)
+    own = await citation_graph.start(session, workspace.id)
+    await job_module.citation_graph_search({"transport": _pasted_transport({})}, str(own.id))
+    pasted = await citation_graph.start(session, workspace.id, "10.1000/s1 10.1000/s3")
+    transport = _pasted_transport({"10.1000/s1": "S1", "10.1000/s3": "S3"})
+    await job_module.citation_graph_search({"transport": transport}, str(pasted.id))
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    a = next(i for i in items if i["title"] == "Paper A")
+    hit = await session.get(WorkspaceSearchHit, a["id"], populate_existing=True)
+    assert (hit.graph_links, hit.graph_rank) == (2, 200)
+
+
+async def test_too_few_pasted_papers_is_said_in_words(job_session, client):
+    session = job_session
+    workspace = await _workspace_with_seeds(session, 0)
+    refused = await client.post(f"/api/workspaces/{workspace.id}/search/graph", json={"references": "10.1000/s1"})
+    assert refused.status_code == 409 and "at least two DOIs" in refused.text
+    run = await citation_graph.start(session, workspace.id, "10.1000/s1 10.1000/x")
+    await job_module.citation_graph_search({"transport": _pasted_transport({"10.1000/s1": "S1"})}, str(run.id))
+    await session.refresh(run)
+    assert run.status == "failed"
+    assert run.stats_json["graph"]["error"] == "it knows 1 of the 2 pasted papers, and at least two are needed"

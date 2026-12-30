@@ -14,19 +14,21 @@ All from OpenAlex (CC0), keyless: page paging only, ~40 list calls ($0.0001 each
 """
 
 import math
+import re
 import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import paper_sources
 from app.core.search.batch_fetch import HitOrigin, _store_candidates_as_hits
 from app.core.search.from_indexes import from_work
 from app.core.workspaces import workspaces
+from app.domain.doi import normalize_doi
 from app.domain.errors import Conflict
 from app.models import Paper, workspace_papers
 from app.models.references import ExternalRef
@@ -46,6 +48,12 @@ FAMOUS = 300  # citations up to which a paper keeps its full rank
 MAX_CITER_REFS = 300
 SELECT = "id,referenced_works"
 SOURCE_METHOD = "citation_graph"
+PASTED_RANK = 300  # a paper on the pasted list itself counts like three links
+_PASTED_DOI = re.compile(r"10\.\d{4,9}/[^\s{}\"<>|]+")
+
+
+class UnknownPapers(ValueError):
+    """OpenAlex doesn't know enough of the pasted papers; the message says how many, in words for the run."""
 
 
 def short_id(url: str) -> str:
@@ -159,20 +167,35 @@ async def seed_ids(session: AsyncSession, workspace_id: uuid.UUID) -> list[str]:
     return list(dict.fromkeys(short_id(i) for i in [*relevant_ids, *library_ids] if i))[:SEED_CAP]
 
 
-async def start(session: AsyncSession, workspace_id: uuid.UUID) -> WorkspaceSearchRun:
-    """A running graph run for the worker to fill; Conflict when there is nothing to start from."""
+def pasted_dois(text: str) -> list[str]:
+    """The distinct DOIs in a pasted list or .bib, in order, at most SEED_CAP. One holding a comma can't be asked for
+    (OpenAlex reads it as the next filter) and is left out."""
+    found = (normalize_doi(m.group()) for m in _PASTED_DOI.finditer(text.replace(",10.", " 10.")))
+    return [doi for doi in dict.fromkeys(found) if doi and "," not in doi][:SEED_CAP]
+
+
+async def start(session: AsyncSession, workspace_id: uuid.UUID, references: str | None = None) -> WorkspaceSearchRun:
+    """A running graph run for the worker to fill, from the workspace's own papers or from pasted `references`;
+    Conflict when there is nothing to start from."""
     await workspaces.require_writable(session, workspace_id)
-    seeds = await seed_ids(session, workspace_id)
-    if len(seeds) < MIN_SEEDS:
-        raise Conflict(
-            "Find through citations needs at least two papers in this workspace, or results marked relevant."
-        )
+    if references is not None:
+        dois = pasted_dois(references)
+        if len(dois) < MIN_SEEDS:
+            raise Conflict("Paste at least two DOIs, or a .bib whose entries have them.")
+        name, graph = f"Through citations from {len(dois)} pasted papers", {"seeds": len(dois), "dois": dois}
+    else:
+        seeds = await seed_ids(session, workspace_id)
+        if len(seeds) < MIN_SEEDS:
+            raise Conflict(
+                "Find through citations needs at least two papers in this workspace, or results marked relevant."
+            )
+        name, graph = f"Through citations from {len(seeds)} of your papers", {"seeds": len(seeds)}
     if not (await paper_sources.get(session)).enabled["openalex"]:
         raise Conflict("OpenAlex is off. Turn it on in Settings → Paper sources to find through citations.")
     run = WorkspaceSearchRun(
-        workspace_id=workspace_id, query_text=f"Through citations from {len(seeds)} of your papers", filters_json={},
-        query_overrides_json={}, sources_json=["openalex"], status="running",
-        started_at=datetime.now(timezone.utc), stats_json={"graph": {"seeds": len(seeds)}},
+        workspace_id=workspace_id, query_text=name, filters_json={}, query_overrides_json={},
+        sources_json=["openalex"], status="running", started_at=datetime.now(timezone.utc),
+        stats_json={"graph": graph},
     )  # fmt: skip
     session.add(run)
     await session.commit()
@@ -191,20 +214,53 @@ async def _mark_links(session: AsyncSession, workspace_id: uuid.UUID, hits: list
         )
 
 
+async def _raise_ranks(session: AsyncSession, workspace_id: uuid.UUID, ranks: dict[str, int]) -> None:
+    """Pasted papers and their neighbours move up, but gain no link count: they are not linked to the owner's own."""
+    held = func.coalesce(WorkspaceSearchHit.graph_rank, WorkspaceSearchHit.graph_links * 100, 0)
+    for work_id, rank in ranks.items():
+        ref_ids = select(ExternalRef.id).where(ExternalRef.external_ids["openalex"].astext == work_id)
+        await session.execute(
+            update(WorkspaceSearchHit)
+            .where(WorkspaceSearchHit.workspace_id == workspace_id, WorkspaceSearchHit.external_ref_id.in_(ref_ids))
+            .values(graph_rank=func.greatest(held, rank))
+        )
+
+
+async def _pasted_ids(http: httpx.AsyncClient, dois: list[str]) -> tuple[list[str], int]:
+    """(OpenAlex ids of the pasted DOIs it knows, list calls made). ValueError when it knows too few to go on."""
+    ids: dict[str, None] = {}
+    calls = 0
+    for batch in _batches(dois):
+        works, n = await _works(http, f"doi:{batch}", PAGE)
+        ids |= dict.fromkeys(short_id(w["id"]) for w in works)
+        calls += n
+    if len(ids) < MIN_SEEDS:
+        raise UnknownPapers(f"it knows {len(ids)} of the {len(dois)} pasted papers, and at least two are needed")
+    return list(ids), calls
+
+
 async def fill(session: AsyncSession, http: httpx.AsyncClient, run: WorkspaceSearchRun) -> dict:
-    """Gathers, scores and stores the run's results, strongest first so found order follows strength. Its stats."""
-    seeds = await seed_ids(session, run.workspace_id)
+    """Gathers, scores and stores the run's results, strongest first so found order follows strength. Its stats.
+    A run from pasted DOIs stores those papers too: whoever listed them chose them."""
+    dois = run.stats_json.get("graph", {}).get("dois")
+    seeds, calls = await _pasted_ids(http, dois) if dois else (await seed_ids(session, run.workspace_id), 0)
     gathered = await gather(http, seeds)
     hits = score(gathered.seed_refs, gathered.citers)[:CONSIDERED]
-    works = {short_id(w["id"]): w for w in await openalex.works_by_ids(http, [h.work_id for h in hits])}
+    asked = [*(seeds if dois else []), *(h.work_id for h in hits)]
+    works = {short_id(w["id"]): w for w in await openalex.works_by_ids(http, asked)}
     ranked = [(h, rank_of(h.links, works[h.work_id].get("cited_by_count"))) for h in hits if h.work_id in works]
     kept = sorted(ranked, key=lambda pair: -pair[1])[:KEEP]  # stable: equal ranks keep score()'s order
+    chosen = dict.fromkeys((i for i in seeds if i in works), PASTED_RANK) if dois else {}
+    ranks = chosen | {h.work_id: rank for h, rank in kept}
     origin = HitOrigin(source_method=SOURCE_METHOD, kind="search")
-    stored = await _store_candidates_as_hits(
-        session, run, {"openalex": [from_work(works[h.work_id]) for h, _ in kept]}, origin
-    )
-    await _mark_links(session, run.workspace_id, kept)
+    stored = await _store_candidates_as_hits(session, run, {"openalex": [from_work(works[i]) for i in ranks]}, origin)
+    if dois:
+        await _raise_ranks(session, run.workspace_id, ranks)
+        run.query_text = f"Through citations from {len(seeds)} of {len(dois)} pasted papers"
+    else:
+        await _mark_links(session, run.workspace_id, kept)
     return {
-        "seeds": len(seeds), "citers": len(gathered.citers), "linked": len(hits), "stored": len(kept),
-        "new_hits": stored.new_hits, "calls": gathered.calls + math.ceil(len(hits) / openalex.AUTHOR_BATCH),
+        "seeds": len(seeds), "citers": len(gathered.citers), "linked": len(hits), "stored": len(ranks),
+        "new_hits": stored.new_hits,
+        "calls": calls + gathered.calls + math.ceil(len(asked) / openalex.AUTHOR_BATCH),
     }  # fmt: skip

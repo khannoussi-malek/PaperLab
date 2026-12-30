@@ -49,7 +49,7 @@ export function RunSummary({
       <SourceTrouble run={run} />
       {run.status === 'failed' && graphOf(run)?.error && (
         <p role="alert" className="border-b px-3 py-1 text-sm text-destructive">
-          OpenAlex didn't answer: {graphOf(run)?.error}. Try again later.
+          OpenAlex couldn't help: {graphOf(run)?.error}.
         </p>
       )}
       {open && <SourceDetails run={run} />}

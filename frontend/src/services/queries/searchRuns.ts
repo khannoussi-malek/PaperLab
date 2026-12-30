@@ -18,11 +18,11 @@ export function useStartSearchRun(workspaceId: string) {
   })
 }
 
-/** M92: a citation search from the workspace's own papers; it shows up as a run like any other. */
+/** M92: a citation search from the workspace's own papers or from pasted references; it shows up as a run like any other. */
 export function useFindThroughCitations(workspaceId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () => api.findThroughCitations(workspaceId),
+    mutationFn: (references?: string) => api.findThroughCitations(workspaceId, references),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.searchRuns(workspaceId) }),
   })
 }
