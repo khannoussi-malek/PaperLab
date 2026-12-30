@@ -1,5 +1,5 @@
 import { request, sendJson } from '../http'
-import type { AcceptSuggestionsOut, BranchIn, BranchOut, BulkHitReviewUpdate, BulkUpdateOut, ClearHitsOut, EligibilityOut, EligibilityUpdate, Hit, HitListOut, HitReviewUpdate, ImportHitsOut, NextItem, PrismaExportOut, ProvenanceOut, ProvLink, RankedHits, ReadingContextList, ReadingQueue, SavedSearch, SavedSearchCreate, SavedSearchUpdate, ScreeningState, ScreeningUpdate, SearchRun, SearchRunCreate, SearchRunSummary, SnowballNextOut, SnowballOut, SnowballRequest, SpotCheck } from '@/entities'
+import type { AcceptSuggestionsOut, BranchIn, BranchOut, BulkHitReviewUpdate, BulkUpdateOut, ClearHitsOut, EligibilityOut, EligibilityUpdate, Hit, HitListOut, HitReviewUpdate, ImportHitsOut, KnownPapers, NextItem, PrismaExportOut, ProvenanceOut, ProvLink, RankedHits, ReadingContextList, ReadingQueue, SavedSearch, SavedSearchCreate, SavedSearchUpdate, ScreeningState, ScreeningUpdate, SearchRun, SearchRunCreate, SearchRunSummary, SnowballNextOut, SnowballOut, SnowballRequest, SpotCheck } from '@/entities'
 
 export const searchApi = {
   startSearchRun: (workspaceId: string, body: SearchRunCreate) =>
@@ -51,6 +51,8 @@ export const searchApi = {
     request<SpotCheck>(
       `/api/workspaces/${workspaceId}/search/hits/spot-check${since ? `?${new URLSearchParams({ since })}` : ''}`,
     ),
+  knownPapers: (workspaceId: string) =>
+    request<KnownPapers>(`/api/workspaces/${workspaceId}/search/known-papers`),
   /** `hitIds` omitted imports every hit still pending acquisition. */
   importSearchHits: (workspaceId: string, hitIds?: string[]) =>
     request<ImportHitsOut>(

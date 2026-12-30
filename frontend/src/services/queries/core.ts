@@ -52,6 +52,7 @@ export const keys = {
   packageRecord: (id: string) => ['workspaces', id, 'package-record'] as const,
   packageCheck: (id: string, pdfs: boolean, answers: boolean) =>
     ['workspaces', id, 'package-check', pdfs, answers] as const,
+  knownPapers: (workspaceId: string) => ['workspaces', workspaceId, 'search', 'known-papers'] as const,
   searchRuns: (workspaceId: string) => ['workspaces', workspaceId, 'search', 'runs'] as const,
   evidenceCards: (workspaceId: string) => ['workspaces', workspaceId, 'evidence-cards'] as const,
   evidenceCard: (paperId: string) => ['papers', paperId, 'evidence-card'] as const,

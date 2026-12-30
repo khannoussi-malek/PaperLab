@@ -13,6 +13,7 @@ from app.core.search import (
     hit_import,
     hit_ranking,
     hit_suggest,
+    known_papers,
     screening,
     search_hits,
     snowball_next,
@@ -50,6 +51,7 @@ from app.schemas.workspace_search import (
     HitReviewUpdate,
     ImportHitsOut,
     ImportHitsRequest,
+    KnownPapersOut,
     RankedHitsOut,
     ScreeningCriteriaUpdate,
     ScreeningStateOut,
@@ -161,6 +163,11 @@ async def spot_check_hits(
     workspace_id: uuid.UUID, session: SessionDep, since: AwareDatetime | None = None
 ) -> SpotCheckOut:
     return await spot_check.spot_check(session, workspace_id, since)
+
+
+@router.get("/known-papers")
+async def get_known_papers(workspace_id: uuid.UUID, session: SessionDep) -> KnownPapersOut:
+    return await known_papers.known_papers(session, workspace_id)
 
 
 @router.get("/screening")

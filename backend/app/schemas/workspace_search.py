@@ -227,6 +227,19 @@ class SpotCheckOut(BaseModel):
     as_of: datetime  # send it back as `since` to get the same hits again
 
 
+class KnownPaper(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
+class KnownPapersOut(BaseModel):
+    """The papers the owner added to the workspace themselves (not from its results): how many the results include."""
+
+    total: int
+    found: int
+    missed: list[KnownPaper]
+
+
 class ScreeningStateOut(BaseModel):
     criteria: str | None  # = inclusion_criteria, for the old UI
     research_question: str | None = None

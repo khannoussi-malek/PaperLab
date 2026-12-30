@@ -11,16 +11,16 @@ const base = {
 } as unknown as SearchRun
 
 test('a citation search shows its state without batch counts', () => {
-  render(<RunSummary run={{ ...base, stats_json: { graph: { seeds: 12 } } }} onChangeRun={vi.fn()} />)
+  render(<RunSummary workspaceId="w1" run={{ ...base, stats_json: { graph: { seeds: 12 } } }} onChangeRun={vi.fn()} />)
   expect(screen.getByText(/Through citations from 12 of your papers/).parentElement?.textContent).not.toMatch(/batch/)
 })
 
 test('a failed citation search says why', () => {
-  render(<RunSummary run={{ ...base, status: 'failed', stats_json: { graph: { seeds: 12, error: 'HTTP 503' } } }} onChangeRun={vi.fn()} />)
+  render(<RunSummary workspaceId="w1" run={{ ...base, status: 'failed', stats_json: { graph: { seeds: 12, error: 'HTTP 503' } } }} onChangeRun={vi.fn()} />)
   expect(screen.getByRole('alert')).toHaveTextContent("OpenAlex couldn't help: HTTP 503")
 })
 
 test('a keyword search still shows its last batch', () => {
-  render(<RunSummary run={{ ...base, query_text: 'bert', stats_json: { last_batch_new_hits: 4 } }} onChangeRun={vi.fn()} />)
+  render(<RunSummary workspaceId="w1" run={{ ...base, query_text: 'bert', stats_json: { last_batch_new_hits: 4 } }} onChangeRun={vi.fn()} />)
   expect(screen.getByText(/4 new in last batch/)).toBeInTheDocument()
 })

@@ -91,6 +91,10 @@ export function useSpotCheck(workspaceId: string) {
   return { check, start, starting, leave }
 }
 
+/** How many of the papers the owner added themselves the results include; asked again each time it is opened. */
+export const useKnownPapers = (workspaceId: string) =>
+  useQuery({ queryKey: keys.knownPapers(workspaceId), queryFn: () => api.knownPapers(workspaceId), staleTime: 0 })
+
 /** The one-time, explicit refresh `useNewHitsAvailable`'s banner triggers on click. */
 export function useRefreshHits(workspaceId: string) {
   const client = useQueryClient()
