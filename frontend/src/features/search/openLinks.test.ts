@@ -20,6 +20,7 @@ test.each([
   'https://doi.org/10.5281/zenodo.13893935 Abstract: Teaching English', // a journal depositing the paper itself
   'Preprint at https://osf.io/preprints/psyarxiv/abc12',
   'https://notgithub.com/a/b and https://github.com.evil.example/a',
+  'Code at github.com/org/my-\nrepo', // broken across lines: github.com/org/my is another repository
   'javascript:alert(1)//github.community/x',
 ])('finds none in %j', (abstract) => {
   expect(openLinks(abstract)).toEqual([])
