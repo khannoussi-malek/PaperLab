@@ -394,3 +394,34 @@ async def test_too_few_pasted_papers_is_said_in_words(job_session, client):
     await session.refresh(run)
     assert run.status == "failed"
     assert run.stats_json["graph"]["error"] == "it knows 1 of the 2 pasted papers, and at least two are needed"
+
+
+async def test_a_search_from_own_papers_never_lowers_a_pasted_one(job_session):
+    session = job_session
+    workspace = await _workspace_with_seeds(session)
+    pasted = await citation_graph.start(session, workspace.id, "10.1000/a 10.1000/s3")
+    transport = _pasted_transport({"10.1000/a": "A", "10.1000/s3": "S3"})
+    await job_module.citation_graph_search({"transport": transport}, str(pasted.id))
+    own = await citation_graph.start(session, workspace.id)
+    await job_module.citation_graph_search({"transport": _pasted_transport({})}, str(own.id))
+    items, _ = await search_hits.list_hits(session, workspace.id, sort="best")
+    a = next(i for i in items if i["title"] == "Paper A")
+    hit = await session.get(WorkspaceSearchHit, a["id"], populate_existing=True)
+    assert (hit.graph_links, hit.graph_rank) == (2, citation_graph.PASTED_RANK)
+
+
+async def test_a_dropped_answer_for_the_papers_details_is_asked_again(job_session):
+    session = job_session
+    workspace = await _workspace_with_seeds(session)
+    answers, dropped = _pasted_transport({}), []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "abstract_inverted_index" in str(request.url) and not dropped:
+            dropped.append(request)
+            raise httpx.ReadTimeout("slow", request=request)
+        return answers.handler(request)
+
+    run = await citation_graph.start(session, workspace.id)
+    await job_module.citation_graph_search({"transport": httpx.MockTransport(handler)}, str(run.id))
+    await session.refresh(run)
+    assert dropped and run.status == "exhausted"

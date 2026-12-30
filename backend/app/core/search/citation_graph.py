@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import paper_sources
@@ -110,12 +110,14 @@ def score(seed_refs: dict[str, list[str]], citers: list[dict]) -> list[GraphHit]
     return sorted(hits, key=lambda h: (-h.links, -h.cocited, h.work_id))
 
 
-async def _works(http: httpx.AsyncClient, filter_: str, cap: int, sort: str | None = None) -> tuple[list[dict], int]:
+async def _works(
+    http: httpx.AsyncClient, filter_: str, cap: int, sort: str | None = None, fields: str = SELECT
+) -> tuple[list[dict], int]:
     """Up to `cap` works for one filter, paged; (works, list calls made)."""
     works: list[dict] = []
     calls = 0
     for page in range(1, math.ceil(min(cap, openalex.PAGED_MAX) / PAGE) + 1):
-        params = {"filter": filter_, "per_page": PAGE, "page": page, "select": SELECT}
+        params = {"filter": filter_, "per_page": PAGE, "page": page, "select": fields}
         body = await openalex.get_json_retrying(http, "/works", {**params, **({"sort": sort} if sort else {})})
         calls += 1
         works.extend(body["results"])
@@ -203,14 +205,21 @@ async def start(session: AsyncSession, workspace_id: uuid.UUID, references: str 
 
 
 async def _mark_links(session: AsyncSession, workspace_id: uuid.UUID, hits: list[tuple[GraphHit, int]]) -> None:
-    """Every pool hit for these works keeps its strongest link count, whichever run found it first."""
+    """Every pool hit for these works keeps its strongest link count, whichever run found it first. One without a
+    count may hold a rank from a pasted list, which these links don't lower."""
     for hit, rank in hits:
         ref_ids = select(ExternalRef.id).where(ExternalRef.external_ids["openalex"].astext == hit.work_id)
         await session.execute(
             update(WorkspaceSearchHit)
             .where(WorkspaceSearchHit.workspace_id == workspace_id, WorkspaceSearchHit.external_ref_id.in_(ref_ids))
             .where((WorkspaceSearchHit.graph_links <= hit.links) | WorkspaceSearchHit.graph_links.is_(None))
-            .values(graph_links=hit.links, graph_rank=rank)
+            .values(
+                graph_links=hit.links,
+                graph_rank=case(
+                    (WorkspaceSearchHit.graph_links.is_(None), func.greatest(WorkspaceSearchHit.graph_rank, rank)),
+                    else_=rank,
+                ),
+            )
         )
 
 
@@ -247,7 +256,11 @@ async def fill(session: AsyncSession, http: httpx.AsyncClient, run: WorkspaceSea
     gathered = await gather(http, seeds)
     hits = score(gathered.seed_refs, gathered.citers)[:CONSIDERED]
     asked = [*(seeds if dois else []), *(h.work_id for h in hits)]
-    works = {short_id(w["id"]): w for w in await openalex.works_by_ids(http, asked)}
+    works: dict[str, dict] = {}
+    for batch in _batches(asked):
+        found, n = await _works(http, f"openalex_id:{batch}", OR_BATCH, fields=openalex.WORK_FIELDS)
+        works |= {short_id(w["id"]): w for w in found}
+        calls += n
     ranked = [(h, rank_of(h.links, works[h.work_id].get("cited_by_count"))) for h in hits if h.work_id in works]
     kept = sorted(ranked, key=lambda pair: -pair[1])[:KEEP]  # stable: equal ranks keep score()'s order
     chosen = dict.fromkeys((i for i in seeds if i in works), PASTED_RANK) if dois else {}
@@ -262,5 +275,5 @@ async def fill(session: AsyncSession, http: httpx.AsyncClient, run: WorkspaceSea
     return {
         "seeds": len(seeds), "citers": len(gathered.citers), "linked": len(hits), "stored": len(ranks),
         "new_hits": stored.new_hits,
-        "calls": calls + gathered.calls + math.ceil(len(asked) / openalex.AUTHOR_BATCH),
+        "calls": calls + gathered.calls,
     }  # fmt: skip
