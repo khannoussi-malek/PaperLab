@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { EXCLUDE_REASONS, RATING_FAILED, canAccept, failedRating, reasonLabel, sourceLabel } from '@/features/search/hitReview'
 import { WhyTrail } from '@/features/snowball-tree/WhyTrail'
 import { HitSnowball } from '@/features/search/HitSnowball'
+import { openLinks } from '@/features/search/openLinks'
 import { SuggestionChip, SuggestionWhy } from '@/features/search/SuggestionChip'
 
 type ExcludeReason = (typeof EXCLUDE_REASONS)[number]
@@ -55,6 +56,7 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
   // ManualAcquisitionTab, just fed less to work with.
   const openPage = pageLink({ doi: hit.doi ?? null, external_ids: {} })
   const fileInput = useRef<HTMLInputElement>(null)
+  const codeAndData = openLinks(hit.abstract)
   const needsAcquisition = hit.acquisition_status !== 'imported' && hit.acquisition_status !== 'manual'
 
   const markNotRelevant = () => {
@@ -172,6 +174,14 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
       )}
       {!list && foundVia}
       {wide && extra}
+      {codeAndData.length > 0 && (
+        <p className="flex flex-wrap gap-x-2 text-sm">
+          <span className="text-muted-foreground">Code or data</span>
+          {codeAndData.map((link) => (
+            <a key={link.href} href={link.href} target="_blank" rel="noreferrer" className="text-primary wrap-anywhere hover:underline">{link.label}</a>
+          ))}
+        </p>
+      )}
       {hit.abstract ? (
         <p className="mt-2 text-sm whitespace-pre-line">{hit.abstract}</p>
       ) : (
