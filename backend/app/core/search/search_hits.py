@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history.decision_changes import decision_of, first_decisions
 from app.core.search import ai_sort, batch_fetch, best_sort
 from app.core.search.branches import default_branch_on_decision
 from app.core.workspaces import workspaces
@@ -197,12 +198,14 @@ async def review_hit(session: AsyncSession, hit_id, workspace_id, update: "HitRe
     if new_status == "not_relevant" and not new_reason:
         raise InvalidInput("stage1_exclude_reason is required when stage1_status is not_relevant")
 
+    before = decision_of(hit)
     for field_name, value in update.model_dump(exclude_unset=True).items():
         setattr(hit, field_name, value)
     if "stage1_status" in fields:
         # The stop hint's streak reads decisions by this time (M31 spec §3.2); an undone decision has none.
         hit.stage1_decided_at = batch_fetch._now() if hit.stage1_status is not None else None
         await default_branch_on_decision(session, workspace_id, [hit.id], hit.stage1_status)
+    await first_decisions(session, [hit], {hit.id: before})
     await session.commit()
     ref = await session.get(ExternalRef, hit.external_ref_id) if hit.external_ref_id else None
     return _hit_out_dict(hit, ref)
@@ -223,6 +226,7 @@ async def bulk_review_hits(
     )
     hits = result.scalars().all()
     decided_at = batch_fetch._now()  # one time for the whole batch
+    before = {hit.id: decision_of(hit) for hit in hits}
     for hit in hits:
         hit.stage1_status = stage1_status
         hit.stage1_decided_at = decided_at
@@ -231,6 +235,7 @@ async def bulk_review_hits(
         if priority is not None:
             hit.priority = priority
     await default_branch_on_decision(session, workspace_id, [h.id for h in hits], stage1_status)
+    await first_decisions(session, hits, before)
     await session.commit()
     return len(hits)
 

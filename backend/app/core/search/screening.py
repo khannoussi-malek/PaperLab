@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history.decision_changes import decision_of, first_decisions
 from app.core.platform import llm_connections
 from app.core.search.branches import default_branch_on_decision
 from app.core.search.hit_ranking import Pool, hit_text, load_pool, ranked_order
@@ -226,6 +227,7 @@ async def accept_suggestions(session: AsyncSession, workspace_id: uuid.UUID, hit
         )
     )).all()
     now = datetime.now(timezone.utc)
+    before = {hit.id: decision_of(hit) for hit in hits}
     accepted = set()
     for hit in hits:
         if hit.stage1_status is not None:
@@ -242,6 +244,7 @@ async def accept_suggestions(session: AsyncSession, workspace_id: uuid.UUID, hit
         await default_branch_on_decision(
             session, workspace_id, [h.id for h in hits if h.id in accepted and h.stage1_status == status], status
         )
+    await first_decisions(session, hits, before, accepted_ai=True)
     await session.commit()
     return AcceptResult(len(accepted), [i for i in dict.fromkeys(hit_ids) if i not in accepted])
 

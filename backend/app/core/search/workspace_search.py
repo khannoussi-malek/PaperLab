@@ -13,6 +13,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history.decision_changes import NOTHING, Decision, full_text_decisions
 from app.core.papers import paper_sources
 from app.core.search import search_run_results, year_range
 from app.core.search.source_registry import STARTING_CURSOR_VALUE as _STARTING_CURSOR_VALUE
@@ -236,6 +237,14 @@ async def set_eligibility(
     if not (await papers.get_paper(session, paper_id)).has_pdf:  # R9: no full text, nothing to assess
         raise Conflict("needs_full_text", detail=NEEDS_FULL_TEXT)
 
+    # Read the old verdict first, locked: its values are copied out before the upsert refreshes the same object.
+    old = (await session.execute(
+        select(SearchRunEligibility)
+        .where(SearchRunEligibility.paper_id == paper_id, SearchRunEligibility.search_run_id == run_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )).scalar_one_or_none()  # fmt: skip
+    before = {(paper_id, run_id): Decision(old.stage2_status, old.stage2_exclude_reason, None) if old else NOTHING}
     assessed_at = datetime.now(timezone.utc)
     stmt = (
         pg_insert(SearchRunEligibility)
@@ -254,6 +263,7 @@ async def set_eligibility(
         .execution_options(populate_existing=True)
     )
     row = (await session.execute(stmt)).scalar_one()
+    await full_text_decisions(session, workspace_id, [row], before)
     await session.commit()
     return row
 

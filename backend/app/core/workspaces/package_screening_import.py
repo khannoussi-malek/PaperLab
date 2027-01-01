@@ -5,9 +5,10 @@ import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.history.decision_changes import first_decisions, full_text_decisions
 from app.core.search import prisma_export
 from app.core.search.batch_fetch import _find_or_create_external_ref
 from app.core.search.candidates import normal_title
@@ -286,7 +287,25 @@ async def rebuild(session, doc: dict, workspace, paper_ids: dict[str, uuid.UUID]
     await _insert_rows(session, SearchRunEligibility, _eligibility_rows(doc, keys))
     await _insert_rows(session, WorkspaceHitLink, _link_rows(doc, workspace.id, keys, placed))
     await _insert_rows(session, WorkspaceBranchState, _branch_rows(doc, workspace.id, keys, placed))
+    await _record_decisions(session, workspace.id, list(keys.runs.values()))
     return len(placed)
+
+
+async def _record_decisions(session, workspace_id: uuid.UUID, run_ids: list[uuid.UUID]) -> None:
+    """The imported decisions, read back from the rows just written, each marked as imported (M42.1)."""
+    decided = or_(
+        WorkspaceSearchHit.stage1_status.is_not(None),
+        WorkspaceSearchHit.stage1_exclude_reason.is_not(None),
+        WorkspaceSearchHit.stage1_note.is_not(None),
+    )
+    hits = (await session.scalars(
+        select(WorkspaceSearchHit).where(WorkspaceSearchHit.workspace_id == workspace_id, decided)
+    )).all()  # fmt: skip
+    rows = (await session.scalars(
+        select(SearchRunEligibility).where(SearchRunEligibility.search_run_id.in_(run_ids))
+    )).all()  # fmt: skip
+    await first_decisions(session, hits, {}, source="package")
+    await full_text_decisions(session, workspace_id, rows, {}, source="package")
 
 
 async def _insert_rows(session, model, rows: list[dict]) -> None:
