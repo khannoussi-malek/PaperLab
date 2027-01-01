@@ -22,18 +22,23 @@ def _among(column, note_ids: Sequence[uuid.UUID]):
     return column == func.any(cast(list(note_ids), ARRAY(UUID)))
 
 
+async def _papers(session: AsyncSession, note_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+    papers: dict[uuid.UUID, list[str]] = {}
+    for note_id, paper_id in await session.execute(
+        select(note_papers.c.note_id, note_papers.c.paper_id).where(_among(note_papers.c.note_id, note_ids))
+    ):
+        papers.setdefault(note_id, []).append(str(paper_id))
+    return papers
+
+
 async def _changes(session: AsyncSession, kind: str, note_ids: Sequence[uuid.UUID], source: str | None = None):
-    """One change per note, in the order given: its body and quotes (the words kept beside the entry), and its papers
-    (in the entry's content). Each note is read in one query, whatever the number."""
+    """One change per note, in the order given: its body and quotes (the words kept beside the entry), and the
+    facts around them (in the entry's content). Each note is read in one query, whatever the number."""
     await session.flush()
     ids = list(dict.fromkeys(note_ids))
     loaded = await session.scalars(select(Note).where(_among(Note.id, ids)).execution_options(populate_existing=True))
     by_id = {note.id: note for note in loaded}
-    papers: dict[uuid.UUID, list[str]] = {}
-    for note_id, paper_id in await session.execute(
-        select(note_papers.c.note_id, note_papers.c.paper_id).where(_among(note_papers.c.note_id, ids))
-    ):
-        papers.setdefault(note_id, []).append(str(paper_id))
+    papers = await _papers(session, ids)
     quotes: dict[uuid.UUID, list[str]] = {}
     for note_id, quoted in await session.execute(
         select(note_anchors.c.note_id, note_anchors.c.quoted_text)
@@ -45,11 +50,17 @@ async def _changes(session: AsyncSession, kind: str, note_ids: Sequence[uuid.UUI
     return [
         Change(
             kind,
-            {"papers": sorted(papers.get(note_id, []))} | ({"source": source} if source else {}),
-            note_id=note_id,
-            text=json.dumps({"body": by_id[note_id].body, "quotes": quotes.get(note_id, [])}, ensure_ascii=False),
+            {
+                "papers": sorted(papers.get(note.id, [])),
+                "kind": note.kind,
+                "color": note.color,
+                "provenance": note.provenance,
+                **({"source": source} if source else {}),
+            },
+            note_id=note.id,
+            text=json.dumps({"body": note.body, "quotes": quotes.get(note.id, [])}, ensure_ascii=False),
         )
-        for note_id in ids
+        for note in (by_id[i] for i in ids if i in by_id)
     ]
 
 
@@ -73,6 +84,8 @@ async def deleted(session: AsyncSession, note_ids: Sequence[uuid.UUID]) -> None:
     """Call before the notes' rows go. Records `note.deleted`, then erases the words every entry of these notes kept,
     whoever wrote them."""
     ids = list(dict.fromkeys(note_ids))
-    await record(session, [Change("note.deleted", {}, note_id=note_id) for note_id in ids])
+    papers = await _papers(session, ids)
+    changes = [Change("note.deleted", {"papers": sorted(papers.get(i, []))}, note_id=i) for i in ids]
+    await record(session, changes)
     entries = select(HistoryEntry.id).where(_among(HistoryEntry.note_id, ids))
     await session.execute(delete(HistoryText).where(HistoryText.entry_id.in_(entries)))

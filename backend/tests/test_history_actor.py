@@ -31,7 +31,6 @@ async def test_a_decision_made_through_claude_says_claude(session):
     assert body["made_by"] == "claude"
 
 
-@pytest.mark.xfail(strict=True, reason="notes do not write history entries yet (M42.1 notes task)")
 async def test_a_note_made_through_claude_says_claude(session, tmp_path):
     paper, _, _ = await chunked_paper(session, tmp_path)
     result(await call("create_note", body="n", paper_id=str(paper.id), quoted_text=TWO_LINE_QUOTE))

@@ -7,7 +7,7 @@ import json
 import uuid
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from test_chart_notes import REGION, bar, make_paper, two_columns
 from test_citations_import_apply import doi, entry, held
 from test_five_cs_draft import draft as draft_five
@@ -41,8 +41,9 @@ from app.core.notes import (
     open_problems,
     quiz_notes,
 )
+from app.core.papers import papers
 from app.domain.errors import Conflict
-from app.models import HistoryEntry, HistorySeries, HistoryText, Note, Paper, Provenance
+from app.models import HistoryEntry, HistorySeries, HistoryText, Note, Paper, Provenance, note_papers
 
 pytestmark = pytest.mark.anyio
 ANCHOR_BOX = [(72.0, 100.0, 300.0, 120.0)]
@@ -287,3 +288,26 @@ async def test_a_discarded_import_leaves_no_words_behind(session, pdf_dir):
     dump = await every_text(session, ["history_entries", "history_texts", "notes", "note_anchors"])
     assert "Secret discarded words" not in dump
     assert "Secret" not in await every_text(session, ["history_texts"])
+
+
+async def test_an_entry_says_what_the_note_was_and_where(session):
+    """The facts around the words: enough to show a colour change, and a deletion on the right paper."""
+    paper = await papers.create_metadata_paper(session, {"title": "Facts"}, "crossref")
+    note = Note(body="old", provenance="human", color="#facc15")  # from before history was kept
+    session.add(note)
+    await session.flush()
+    await session.execute(insert(note_papers).values(note_id=note.id, paper_id=paper.id))
+    await session.commit()
+
+    await notes.update_note(session, note.id, color="#60a5fa", kind="summary")
+    await notes.delete_note(session, note.id)
+
+    entries = await session.scalars(
+        select(HistoryEntry).where(HistoryEntry.note_id == note.id).order_by(HistoryEntry.number)
+    )
+    on_paper = {"papers": [str(paper.id)]}
+    assert [(e.kind, json.loads(e.signed)["content"]) for e in entries] == [
+        ("note.before", {**on_paper, "kind": None, "color": "#facc15", "provenance": "human"}),
+        ("note.edited", {**on_paper, "kind": "summary", "color": "#60a5fa", "provenance": "human"}),
+        ("note.deleted", on_paper),
+    ]

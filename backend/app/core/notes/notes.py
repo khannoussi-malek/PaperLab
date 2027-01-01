@@ -374,13 +374,3 @@ async def _view(session: AsyncSession, note: Note) -> NoteView:
 def fold(text: str) -> str:
     """Text as a quote is matched: NFKC, plain quotes and dashes, no soft hyphens, collapsed whitespace, casefolded."""
     return " ".join(unicodedata.normalize("NFKC", text).translate(_PLAIN).split()).casefold()
-
-
-def __getattr__(name: str):
-    """create_figure_note moved to figure_notes, which imports this module: a lazy lookup keeps the old name working
-    without an import cycle."""
-    if name == "create_figure_note":
-        from app.core.notes.figure_notes import create_figure_note
-
-        return create_figure_note
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
