@@ -3,6 +3,7 @@ import { type InfiniteData, QueryClient, useInfiniteQuery, useMutation, useQuery
 import type { BulkHitReviewUpdate, EligibilityUpdate, Hit, HitListOut, HitReviewUpdate, SavedSearchInbox } from '@/entities'
 import { api } from '@/services/api'
 import { keys } from './core'
+import { refreshHitHistories, refreshPaperHistories } from './history'
 import { refreshTree } from './snowball'
 
 /** One hit for the tree's side panel. Nested under the provenance key so every tree refresh re-reads it. */
@@ -148,6 +149,8 @@ function patchMatchingHits(
   client.invalidateQueries({ queryKey: keys.prismaRoot(workspaceId) })
   client.invalidateQueries({ queryKey: keys.readingQueueRoot(workspaceId) })
   client.invalidateQueries({ queryKey: keys.snowballNext(workspaceId) }) // a decision changes the branch default
+  refreshHitHistories(client, workspaceId) // the decision's own history, and its paper's
+  refreshPaperHistories(client)
 }
 
 function patchHitFields(client: QueryClient, workspaceId: string, hitId: string, fields: Partial<Hit>) {
@@ -209,6 +212,8 @@ export function useAcceptSuggestions(workspaceId: string) {
         client.invalidateQueries({ queryKey: keys.prismaRoot(workspaceId) }),
         client.invalidateQueries({ queryKey: keys.readingQueueRoot(workspaceId) }),
         client.invalidateQueries({ queryKey: keys.snowballNext(workspaceId) }),
+        refreshHitHistories(client, workspaceId),
+        refreshPaperHistories(client),
       ]),
   })
 }

@@ -108,9 +108,6 @@ export function useFindPaperPdf(paperId: string) {
   return useMutation({ mutationFn: () => api.findPaperPdf(paperId), ...pdfArrivedOptions(client, paperId) })
 }
 
-export const usePaperEvents = (paperId: string) =>
-  useQuery({ queryKey: keys.paperEvents(paperId), queryFn: () => api.paperEvents(paperId) })
-
 const FOUND_PDFS_POLL_MS = 60_000
 
 /** Finds from the weekly re-check not yet dismissed; polled while the Library is open. */

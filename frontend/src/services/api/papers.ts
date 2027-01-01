@@ -1,5 +1,5 @@
 import { request, sendJson } from '../http'
-import type { Brief, Chunk, EmbeddingProgress, FoundPdf, LensId, Paper, PaperEvent, PaperSections, PaperUpdate, SectionRoleIn } from '@/entities'
+import type { Brief, Chunk, EmbeddingProgress, FoundPdf, LensId, Paper, PaperSections, PaperUpdate, SectionRoleIn } from '@/entities'
 
 export const paperFileUrl = (id: string) => `/api/papers/${id}/file`
 
@@ -41,7 +41,6 @@ export const papersApi = {
       method: 'POST',
       signal,
     }),
-  paperEvents: (paperId: string) => request<PaperEvent[]>(`/api/papers/${paperId}/events`),
   foundPdfs: () => request<FoundPdf[]>('/api/papers/found-pdfs'),
   markFoundPdfsSeen: (ids: string[]) => request<void>('/api/papers/found-pdfs/seen', sendJson('POST', { ids })),
 }

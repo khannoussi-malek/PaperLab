@@ -8,8 +8,8 @@ import { PaperProvenance } from './PaperProvenance'
 
 afterEach(() => vi.restoreAllMocks())
 
-const show = (over: Partial<Paper>, events: unknown[] = []) => {
-  vi.spyOn(api, 'paperEvents').mockResolvedValue(events as never)
+const show = (over: Partial<Paper>, history: unknown[] = []) => {
+  vi.spyOn(api, 'paperHistory').mockResolvedValue(history as never)
   const paper = { id: 'p1', has_pdf: false, field_sources: {}, manual_fields: [], ...over } as unknown as Paper
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -44,24 +44,22 @@ it('has no last-checked line for a paper with a PDF', () => {
 })
 
 it('lists the history, newest first as served, with how each PDF came in words', async () => {
-  // the backend's own values (retrieved_hits.ARRIVALS): manual is an upload, imported a found free copy
+  // the backend's own values: manual is an upload, imported a found free copy
   show({}, [
-    { id: 'e2', kind: 'pdf_attached', detail: { how: 'imported' }, created_at: '2026-10-15T12:00:00Z' },
-    { id: 'e1', kind: 'pdf_found', detail: { url: null, how: 'imported' }, created_at: '2026-10-14T12:00:00Z' },
-    { id: 'e0', kind: 'pdf_attached', detail: { how: 'manual' }, created_at: '2026-10-13T12:00:00Z' },
+    { id: 'e2', kind: 'pdf.added', source: 'imported', at: '2026-10-15T12:00:00Z', before_history: false },
+    { id: 'e0', kind: 'pdf.added', source: 'manual', at: '2026-10-13T12:00:00Z', before_history: false },
   ])
   const items = await screen.findAllByRole('listitem')
-  // pdf_found feeds the library notice; the arrival itself is the pdf_attached line, so a find isn't listed twice
   expect(items.map((li) => li.textContent)).toEqual([
-    expect.stringMatching(/^PDF added .+ \(found\)$/),
-    expect.stringMatching(/^PDF added .+ \(uploaded\)$/),
+    expect.stringMatching(/PDF added \(found\)$/),
+    expect.stringMatching(/PDF added \(uploaded\)$/),
   ])
 })
 
-it('hides History when there are no events', async () => {
+it('hides History when there is no history', async () => {
   show({})
-  await vi.waitFor(() => expect(api.paperEvents).toHaveBeenCalled())
-  expect(screen.queryByText('History')).toBeNull()
+  await vi.waitFor(() => expect(api.paperHistory).toHaveBeenCalled())
+  expect(screen.queryByRole('heading', { name: 'History' })).toBeNull()
 })
 
 it('a check that met a busy source says it will be tried again', () => {

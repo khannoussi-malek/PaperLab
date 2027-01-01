@@ -89,7 +89,11 @@ export const keys = {
   voiceStatus: ['voice', 'status'] as const,
   voiceLatency: ['voice', 'latency'] as const,
   paperSources: ['paper-sources'] as const,
-  paperEvents: (id: string) => ['papers', id, 'events'] as const,
+  // Under ['papers', id], so a paper's own refresh covers it; a decision, note or membership refreshes it below.
+  paperHistory: (id: string) => ['papers', id, 'history'] as const,
+  // A prefix of every hitHistory key (whatever hit), so one decision refreshes them all.
+  hitHistoryRoot: (workspaceId: string) => ['workspaces', workspaceId, 'search', 'hit-history'] as const,
+  hitHistory: (workspaceId: string, hitId: string) => [...keys.hitHistoryRoot(workspaceId), hitId] as const,
   foundPdfs: ['papers', 'found-pdfs'] as const,
   // Outside the papers key on purpose: refreshing the library must not re-ask the paper sources.
   discovery: ['discovery'] as const,
@@ -105,6 +109,10 @@ export const keys = {
   mcpActivity: ['mcp', 'activity'] as const,
   mcpSettings: ['mcp', 'settings'] as const,
   setup: ['setup'] as const,
+  // The ID card's data: the profile, its photo (keyed by updated_at, so a new photo shows) and its QR code.
+  profile: ['profile'] as const,
+  profilePhoto: (updatedAt: string) => ['profile', 'photo', updatedAt] as const,
+  profileQr: (personId: string) => ['profile', 'qr', personId] as const,
   // Its own key: the graph is one payload, refetched when the owner's own links change, not when the library polls.
   graph: ['graph'] as const,
   libraryGraph: (workspaceId: string | null) => ['graph', workspaceId ?? 'library'] as const,
