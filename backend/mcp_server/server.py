@@ -30,6 +30,7 @@ from pydantic import Field
 
 from app.core.chat import claims_batch
 from app.core.citations import citations_import_run
+from app.core.history import actor
 from app.core.manuscripts import (
     manuscript_agent,
     manuscript_agent_checks,
@@ -179,7 +180,8 @@ class PaperLabMCP(MCPServer):
             )
         started = time.perf_counter()
         try:
-            response = await super().call_tool(name, arguments, context)
+            with actor.acting_as("claude"):  # the history says Claude made these changes (M42.1)
+                response = await super().call_tool(name, arguments, context)
         except Exception:
             await _log(name, arguments, "failed", int((time.perf_counter() - started) * 1000), is_write)
             raise

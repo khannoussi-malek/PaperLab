@@ -7,6 +7,7 @@ from arq.cron import cron
 
 from app.config import settings
 from app.core.chat.answer_check_run import ANSWER_CHECK_JOB_TIMEOUT
+from app.core.history import actor
 from app.core.notes.evidence_cards import JOB_TIMEOUT as EVIDENCE_CARDS_JOB_TIMEOUT
 from app.core.platform.queue import INGEST_QUEUE
 from app.workers.answer_check import check_answer
@@ -64,9 +65,15 @@ def _to_ingest_queue(job: str):
     return func(forward, name=job)
 
 
+async def _label_job(ctx: dict) -> None:
+    """arq runs this in the job's own task, before the job: what the job changes is labelled as automatic (M42.1)."""
+    actor.set_actor("automatic")
+
+
 class WorkerSettings:
     """Everything but a paper's ingest and re-embed, up to arq's default ten jobs at once."""
 
+    on_job_start = _label_job
     # No on_startup: the search model loads on the first job that needs it, once it is downloaded (D136).
     functions = [
         _to_ingest_queue("ingest_paper"),
@@ -174,6 +181,7 @@ class IngestWorkerSettings:
     (2026-10-13). The next queued paper starts as soon as one finishes, while search runs keep the other worker."""
 
     on_startup = _start_ingest_worker
+    on_job_start = _label_job
     queue_name = INGEST_QUEUE
     max_jobs = 1
     max_tries = MAX_TRIES
