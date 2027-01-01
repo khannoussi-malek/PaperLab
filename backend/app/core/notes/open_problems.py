@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chat.chat import Prepared
+from app.core.history import note_changes
 from app.core.notes.checks import list_checks
 from app.core.notes.notes import DEFAULT_COLOR, NoteView, _link, _with_anchors, queue_embed
 from app.core.notes.open_problem_rules import ProblemFilter, ProblemLine
@@ -254,6 +255,7 @@ async def keep_problem(session: AsyncSession, paper_id: uuid.UUID, output_id: uu
     await _link(session, note.id, [paper_id])
     if spots := await _spots(session, paper_id, inputs, line["cites"]):
         await session.execute(insert(note_anchors), [{"note_id": note.id, **spot} for spot in spots])
+    await note_changes.created(session, [note.id])
     await session.commit()
     await session.refresh(note)
     await queue_embed(note.id)

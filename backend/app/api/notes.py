@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Response, UploadFile
 
 from app.api.deps import LLMByModelIdDep, SessionDep
 from app.core.chat import answer_provenance
-from app.core.notes import ai_notes, note_suggestions, notes, notes_markdown
+from app.core.notes import ai_notes, figure_notes, note_suggestions, notes, notes_markdown
 from app.domain.errors import InvalidInput
 from app.providers.base import LLMError, LLMUnavailable
 from app.schemas.chat import AnswerProvenanceOut, McpNoteOut, PromoteRequest, to_provenance
@@ -97,7 +97,7 @@ async def create_note(payload: NoteCreate, session: SessionDep) -> NoteOut:
 
 @router.post("/api/notes/figure", status_code=201)
 async def create_figure_note(payload: FigureNoteCreate, session: SessionDep) -> NoteOut:
-    return await notes.create_figure_note(
+    return await figure_notes.create_figure_note(
         session, payload.paper_id, payload.page, payload.region, payload.body, payload.color
     )
 

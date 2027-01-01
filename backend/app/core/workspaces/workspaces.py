@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history.record import Change, record
 from app.core.notes.notes import NoteView, _with_anchors, reading_position
 from app.core.papers.papers import get_paper
 from app.core.search import retrieved_hits
@@ -155,13 +156,15 @@ async def add_paper(session: AsyncSession, workspace_id: uuid.UUID, paper_id: uu
         # A savepoint: a paper or workspace deleted since the check above (M78) fails only this insert, never the
         # caller's earlier work in the same session.
         async with session.begin_nested():
-            await session.execute(
+            result = await session.execute(
                 insert(workspace_papers).values(workspace_id=workspace_id, paper_id=paper_id).on_conflict_do_nothing()
             )
     except IntegrityError as exc:
         gone = f"paper {paper_id}" if "paper_id" in str(exc.orig) else f"workspace {workspace_id}"
         raise NotFound(f"{gone} not found") from exc
     await retrieved_hits.link(session, workspace_id)
+    if result.rowcount:  # a paper already in the workspace is not added again
+        await record(session, [Change("paper.added", {}, workspace_id=workspace_id, paper_id=paper_id)])
     await session.commit()
     await session.refresh(paper, ["workspace_ids"])  # the session may already hold this paper
 
@@ -170,11 +173,13 @@ async def remove_paper(session: AsyncSession, workspace_id: uuid.UUID, paper_id:
     """Idempotent: removing a paper that isn't a member is not an error."""
     await require_writable(session, workspace_id)
     paper = await _membership(session, workspace_id, paper_id)
-    await session.execute(
+    result = await session.execute(
         delete_rows(workspace_papers).where(
             workspace_papers.c.workspace_id == workspace_id, workspace_papers.c.paper_id == paper_id
         )
     )
+    if result.rowcount:
+        await record(session, [Change("paper.removed", {}, workspace_id=workspace_id, paper_id=paper_id)])
     await session.commit()
     await session.refresh(paper, ["workspace_ids"])
 

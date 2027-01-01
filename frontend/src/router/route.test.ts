@@ -215,6 +215,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#/settings/sources')).toEqual({ name: 'settings', section: 'sources' })
     expect(parseRoute(settingsSectionHref('desktop'))).toEqual({ name: 'settings', section: 'desktop' })
     expect(parseRoute('#/settings/voice')).toEqual({ name: 'settings', section: 'voice' })
+    expect(parseRoute(settingsSectionHref('profile'))).toEqual({ name: 'settings', section: 'profile' })
     expect(parseRoute('#/settings/skills')).toEqual({ name: 'settings', section: 'skills' })
     // An unknown or misspelt section still opens Settings, on its first section.
     expect(parseRoute('#/settings/nonsense')).toEqual({ name: 'settings', section: 'models' })

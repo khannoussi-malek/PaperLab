@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history import note_changes
 from app.core.notes import ai_notes
 from app.core.notes.notes import DEFAULT_COLOR, NoteView, _link, _with_anchors, queue_embed
 from app.core.papers import sections
@@ -149,6 +150,7 @@ async def save_section_note(session: AsyncSession, paper_id: uuid.UUID, chunk_id
         await session.execute(insert(note_anchors), [{**row, "note_id": note.id} for row in anchors])
     for round_ in rows:
         round_.note_id = note.id
+    await note_changes.created(session, [note.id])
     await session.commit()
     await session.refresh(note)
     await queue_embed(note.id)

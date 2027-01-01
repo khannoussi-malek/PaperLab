@@ -111,5 +111,5 @@ test('the details dialog says where details came from, then "edited by you", the
 
   dialog = await openDetails(page)
   await expect(dialog.getByRole('heading', { name: 'History' })).toBeVisible()
-  await expect(dialog.getByText(/^PDF added .* \(uploaded\)$/)).toBeVisible()
+  await expect(dialog.getByText(/^PDF added \(uploaded\)$/)).toBeVisible()
 })

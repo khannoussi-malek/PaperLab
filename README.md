@@ -180,6 +180,8 @@ on the Notes page to choose its papers; untick one and the note's highlight ther
 - The **Notes** page lists every note, and filters them by paper or by "No paper".
 - Each note shows who wrote it: **You**, **AI**, or **AI · edited**.
 - Filter the notes list to show only your notes, only AI notes, or both.
+- Each paper and search result has a **History**: who decided what, and every earlier version of a note, with a mark on
+what Claude or a background job did. Deleting a note erases its words from the history too.
 - Test yourself after each reading pass: write the five Cs, a summary or a reconstruction, and the model points out what's missing or unsupported, with links to the passages. It never writes the answer for you.
 
 **Ask a paper questions**
@@ -471,6 +473,10 @@ data folder, replacing the previous copy. The data folder is:
 
 Without the app, back up by hand in the PaperLab folder:
 `docker compose exec -T db pg_dump -U paperlab paperlab | gzip > paperlab-backup.sql.gz`.
+
+**Settings → Profile** holds your ID card, with your name and photo if you want them; nothing there is required or sent
+anywhere. **Download backup** saves your ID in a file locked with a passphrase. Without that file, a lost computer means
+a new ID.
 
 Going back to an older version on a library a newer one has used isn't supported: it doesn't start, and says why.
 

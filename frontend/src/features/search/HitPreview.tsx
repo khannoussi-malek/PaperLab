@@ -11,6 +11,7 @@ import { WhyTrail } from '@/features/snowball-tree/WhyTrail'
 import { HitSnowball } from '@/features/search/HitSnowball'
 import { openLinks } from '@/features/search/openLinks'
 import { SuggestionChip, SuggestionWhy } from '@/features/search/SuggestionChip'
+import { HitHistory } from '@/features/search/HitHistory'
 
 type ExcludeReason = (typeof EXCLUDE_REASONS)[number]
 
@@ -248,6 +249,7 @@ export function HitPreview({ hit, workspaceId, inTree, wide, extra, onReview, on
           )}
         </div>
       )}
+      {workspaceId && <HitHistory workspaceId={workspaceId} hitId={hit.id} />}
     </aside>
   )
 }

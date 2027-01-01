@@ -22,13 +22,22 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, fields, replace
 
-from sqlalchemy import case, delete, func, literal, or_, select, update
+from sqlalchemy import case, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.citations.citations_bundle_read import Bundle
 from app.core.citations.citations_import import CitationsImportError, ImportEntry
+from app.core.citations.citations_import_notes import (  # the limits: tests read them here
+    NOTE_CUT,  # noqa: F401
+    NOTE_MAX_CHARS,  # noqa: F401
+    _add_note,
+    _capped,
+    _discard,
+    _zotero_note,
+)
+from app.core.history import note_changes
 from app.core.notes import notes
 from app.core.papers import papers, provenance
 from app.core.platform import queue
@@ -38,7 +47,7 @@ from app.core.workspaces import tags, workspaces
 from app.domain.candidates import Candidate
 from app.domain.errors import Conflict, DomainError, InvalidInput
 from app.domain.source_types import peer_reviewed_of
-from app.models import Note, Paper, Provenance, note_papers
+from app.models import Note, Paper, note_papers
 from app.providers import pmc_opendata
 
 logger = logging.getLogger(__name__)
@@ -51,11 +60,7 @@ STOPPED = (
     "This import ran out of time, so PaperLab stopped after {done} of {total} references. Import the same file again "
     "to add the rest: references already in your library are skipped."
 )
-FROM_ZOTERO = "From Zotero — "
 EXTRA_FIELDS = ("volume", "issue", "pages", "issn", "pmid", "pmcid")
-# The notes API's own body limit (schemas/notes.py, NoteCreate/NoteUpdate max_length; no shared constant there).
-NOTE_MAX_CHARS = 50_000
-NOTE_CUT = "… (cut at 50,000 characters)"
 # What a needs_pdf item keeps of its entry: the whole reference, so it can later be saved as a metadata-only paper.
 ENTRY_RECORD = tuple(f.name for f in fields(ImportEntry) if f.name != "files")
 
@@ -135,26 +140,6 @@ def _prefill(entry: ImportEntry) -> dict:
     return fields | {"field_sources": provenance.sources_of(fields, "zotero")}
 
 
-async def _add_note(session: AsyncSession, paper_id: uuid.UUID, body: str) -> uuid.UUID:
-    """An unanchored note by You on the paper, as notes_markdown.import_files makes one. Returns its id."""
-    note = Note(body=body, provenance=Provenance.HUMAN)
-    session.add(note)
-    await session.flush()
-    await notes._link(session, note.id, [paper_id])
-    return note.id
-
-
-def _capped(body: str | None) -> str | None:
-    """A note longer than the notes API takes is cut (and says so), so it can still be read and edited in the app."""
-    return body[: NOTE_MAX_CHARS - len(NOTE_CUT)] + NOTE_CUT if body and len(body) > NOTE_MAX_CHARS else body
-
-
-def _zotero_note(entry: ImportEntry, note_tags: list[str]) -> str | None:
-    parts = [f"tags: {', '.join(note_tags)}" if note_tags else None,
-             f"collection: {entry.collection}" if entry.collection else None]  # fmt: skip
-    return FROM_ZOTERO + "; ".join(p for p in parts if p) if any(parts) else None
-
-
 async def _file(session: AsyncSession, paper_id: uuid.UUID, entry: ImportEntry, workspace_id: uuid.UUID | None) -> int:
     """The entry's workspace, tags and notes on the paper. Returns how many notes were added."""
     note_tags = list(entry.tags)
@@ -173,6 +158,7 @@ async def _file(session: AsyncSession, paper_id: uuid.UUID, entry: ImportEntry, 
             saved.append(await _add_note(session, paper_id, body))
             have.add(body)
             added += 1
+    await note_changes.created(session, saved, source="zotero")
     await session.commit()
     await notes.queue_embed(*saved)
     return added
@@ -234,14 +220,6 @@ async def _fill_from_entry(session: AsyncSession, paper_id: uuid.UUID, entry: Im
         stamped = values | provenance.stamp_filled(values, "zotero")
         await session.execute(update(Paper).where(Paper.id == paper_id).values(**stamped))
         await session.commit()
-
-
-async def _discard(session: AsyncSession, paper_id: uuid.UUID) -> None:
-    """A paper this import just created, with the notes linked to it (all this import's)."""
-    await session.rollback()
-    linked = select(note_papers.c.note_id).where(note_papers.c.paper_id == paper_id)
-    await session.execute(delete(Note).where(Note.id.in_(linked)))
-    await papers.delete_paper(session, paper_id)
 
 
 NO_PDF = {"tried": [], "free_copies": []}

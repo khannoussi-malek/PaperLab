@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.citations.citations_export import filename_slug
 from app.core.citations.csl_items import bibtex_keys, csl_item
+from app.core.history import note_changes
 from app.core.notes import notes
 from app.core.workspaces import workspaces
 from app.domain.errors import InvalidInput
@@ -226,6 +227,7 @@ async def import_files(session: AsyncSession, files: list[tuple[str, bytes]]) ->
         saved.append(note.id)
         created += 1
         linked += bool(found)
+    await note_changes.created(session, saved)
     await session.commit()
     await notes.queue_embed(*saved)
     return ImportResult(created, linked, created - linked, skipped)

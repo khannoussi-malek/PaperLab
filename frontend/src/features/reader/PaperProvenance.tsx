@@ -1,5 +1,6 @@
+import { HistoryList } from '@/components/history/HistoryList'
 import type { Paper } from '@/entities'
-import { usePaperEvents } from '@/services/queries'
+import { usePaperHistory } from '@/services/queries'
 import { provenanceLines } from './detailsSource'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
@@ -10,16 +11,12 @@ const CHECK_RESULT = {
   temporary: 'a source was busy, so it will be tried again',
   error: 'the check failed',
 } as const
-/** How a PDF came in, from the backend's own words (retrieved_hits.ARRIVALS). */
-const HOW: Record<string, string> = { manual: 'uploaded', imported: 'found' }
-
 /** The Details dialog's read-only part: where each group of details came from, the last free-copy check, the history. */
 export function PaperProvenance({ paper }: { paper: Paper }) {
-  const events = usePaperEvents(paper.id)
+  const history = usePaperHistory(paper.id)
   const lines = provenanceLines(paper)
   const checked = !paper.has_pdf && paper.pdf_checked_at && paper.pdf_check_result
-  // pdf_found feeds the library's Found PDFs notice; the arrival itself is its pdf_attached, so a find shows once
-  const arrivals = (events.data ?? []).filter((e) => e.kind === 'pdf_attached')
+  const items = history.data ?? []
   return (
     <div className="grid gap-3 text-sm text-muted-foreground">
       {lines.length > 0 && (
@@ -33,18 +30,11 @@ export function PaperProvenance({ paper }: { paper: Paper }) {
           Last checked for a free copy: {day(paper.pdf_checked_at!)}, {CHECK_RESULT[paper.pdf_check_result!]}
         </p>
       )}
-      {arrivals.length > 0 && (
-        <section aria-labelledby="history-heading">
-          <h3 id="history-heading" className="font-medium text-foreground">History</h3>
-          <ul>
-            {arrivals.map((e) => (
-              <li key={e.id}>
-                PDF added {day(e.created_at)}
-                {HOW[String(e.detail.how)] ? ` (${HOW[String(e.detail.how)]})` : ''}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {(items.length > 0 || history.isError) && (
+        <div>
+          <h3 className="font-medium text-foreground">History</h3>
+          <HistoryList items={items} error={history.isError} onRetry={() => void history.refetch()} />
+        </div>
       )}
     </div>
   )

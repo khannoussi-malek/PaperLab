@@ -4,10 +4,12 @@ import { datasetsApi } from './datasets'
 import { discoveryApi } from './discovery'
 import { evidenceApi } from './evidence'
 import { graphApi } from './graph'
+import { historyApi } from './history'
 import { llmApi } from './llm'
 import { manuscriptsApi } from './manuscripts'
 import { notesApi } from './notes'
 import { papersApi } from './papers'
+import { profileApi } from './profile'
 import { quizApi } from './quiz'
 import { referencesApi } from './references'
 import { searchApi } from './search'
@@ -24,10 +26,12 @@ export const api = {
   ...discoveryApi,
   ...evidenceApi,
   ...graphApi,
+  ...historyApi,
   ...llmApi,
   ...manuscriptsApi,
   ...notesApi,
   ...papersApi,
+  ...profileApi,
   ...quizApi,
   ...referencesApi,
   ...searchApi,
