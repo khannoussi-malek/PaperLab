@@ -1,6 +1,7 @@
 """Reading the history of a paper or a search result (M42.1 Task 8): what the timeline holds, and in what order."""
 
 import json
+import time
 import uuid
 
 import pytest
@@ -9,6 +10,7 @@ from test_chart_notes import make_paper
 
 from app.core.history import timeline
 from app.core.history.record import Change, record
+from app.core.notes import notes
 from app.core.papers import paper_events
 from app.core.search import search_hits
 from app.domain.errors import NotFound
@@ -156,3 +158,38 @@ async def test_another_workspaces_result_is_not_found(session):
     other, _ = await make_pool(session, [])
     with pytest.raises(NotFound):
         await timeline.of_hit(session, other.id, hit.id)
+
+
+async def test_a_decision_from_before_history_still_shows_after_it_is_changed(session):
+    workspace, [hit] = await make_pool(session, [("a", "relevant")])  # decided, with no entry
+    change = HitReviewUpdate(stage1_status="not_relevant", stage1_exclude_reason="wrong_topic")
+    await search_hits.review_hit(session, hit.id, workspace.id, change)
+    await search_hits.review_hit(session, hit.id, workspace.id, HitReviewUpdate(stage1_status="maybe"))
+    items = await timeline.of_hit(session, workspace.id, hit.id)
+    assert [(i.status, i.before_history) for i in items] == [("maybe", False), ("not_relevant", False), ("relevant", True)]
+    assert items[-1].at is None
+
+
+async def test_an_old_notes_first_words_are_listed_as_before_history(session):
+    paper = await make_paper(session)
+    note = await make_note(session, paper)
+    await notes.update_note(session, note.id, body="new words")
+    items = await timeline.of_paper(session, paper.id)
+    assert [(i.kind, i.text, i.before_history) for i in items] == [
+        ("note.edited", "new words", False), ("note.before", "a note", True)
+    ]
+
+
+async def test_a_long_history_reads_quickly(session):
+    """One paper among 20,000 decisions: the whole record is never parsed to find it."""
+    workspace, _ = await make_pool(session, [])
+    paper = await make_paper(session)
+    many = [
+        Change("decision.first", {"status": "relevant", "before": {"status": None}}, workspace_id=workspace.id,
+               hit_id=uuid.uuid4())
+        for _ in range(20_000)
+    ]  # fmt: skip
+    await record(session, [*many, Change("paper.added", {}, workspace_id=workspace.id, paper_id=paper.id)])
+    start = time.monotonic()
+    assert [i.kind for i in await timeline.of_paper(session, paper.id)] == ["paper.added"]
+    assert time.monotonic() - start < 1  # 0.07 s on 2027-01-01

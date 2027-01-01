@@ -6,7 +6,7 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class Item:
-    id: str  # the entry's number for the history; "before-<kind>-<row id>" for what came before history was kept
+    id: str  # the entry's id; "before-<kind>-<row id>" for what came before history was kept
     at: datetime | None  # None for "before history was kept"
     who: str | None  # the person's name
     is_me: bool

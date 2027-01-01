@@ -4,6 +4,7 @@ before history was kept, newest first. Everything about an entry is read from it
 
 import json
 import uuid
+from dataclasses import replace
 from datetime import datetime
 
 from sqlalchemy import ARRAY, String, cast, literal, or_, select
@@ -24,8 +25,8 @@ async def of_paper(session: AsyncSession, paper_id: uuid.UUID) -> list[Item]:
     copies = await _copies(session, paper_id)
     me = await people.me(session)
     dated = await _entry_items(session, await _paper_entries(session, copies), me)
-    dated += await _pdf_items(session, copies)
-    return _timeline(dated, await before_history.for_paper(session, copies, me))
+    pdfs = await _pdf_items(session, copies)
+    return _timeline(dated + pdfs, await before_history.for_paper(session, copies, me))
 
 
 async def of_hit(session: AsyncSession, workspace_id: uuid.UUID, hit_id: uuid.UUID) -> list[Item]:
@@ -58,14 +59,13 @@ async def _paper_entries(session: AsyncSession, copies: set[uuid.UUID]) -> list[
     the paper or the note is linked to it now."""
     hits = select(WorkspaceSearchHit.id).where(WorkspaceSearchHit.paper_id.in_(copies))
     linked = select(note_papers.c.note_id).where(note_papers.c.paper_id.in_(copies))
-    listed = select(HistoryEntry.note_id).where(_lists_copies(copies), HistoryEntry.note_id.is_not(None))
+    listed = select(HistoryEntry.note_id).where(HistoryEntry.note_id.is_not(None), _lists_copies(copies))
     query = select(HistoryEntry).where(
         or_(
             HistoryEntry.paper_id.in_(copies),
             HistoryEntry.hit_id.in_(hits),
             HistoryEntry.note_id.in_(linked),
             HistoryEntry.note_id.in_(listed),
-            _lists_copies(copies),
         )
     )
     return list(await session.scalars(query))
@@ -81,13 +81,32 @@ async def _entry_items(session: AsyncSession, entries: list[HistoryEntry], me: P
     names = {str(w.id): w.name for w in workspaces}
     texts_rows = await session.scalars(select(HistoryText).where(HistoryText.entry_id.in_([e.id for e in entries])))
     texts = {str(t.entry_id): t.text for t in texts_rows}
-    return [
-        (
-            (datetime.fromisoformat(body["at"]), body["number"]),
-            _entry_item(body, by_id.get(body["author"]), me, names, texts),
-        )
-        for body in bodies
-    ]
+    items, begun = [], set()
+    for body in sorted(bodies, key=_when):
+        item = _entry_item(body, by_id.get(body["author"]), me, names, texts)
+        if body["kind"] == "note.before":  # written at the first edit, about the words until then
+            item = replace(item, at=None, before_history=True)
+        subject = (body["kind"], body["hit"] or (body["paper"], body["content"].get("run")))
+        if body["kind"].startswith("decision.") and subject not in begun:
+            begun.add(subject)
+            items += [(_when(body), old) for old in _earlier_decision(body, item)]
+        items.append((_when(body), item))
+    return items
+
+
+def _when(body: dict) -> tuple[datetime, int]:
+    return datetime.fromisoformat(body["at"]), body["number"]
+
+
+def _earlier_decision(body: dict, item: Item) -> list[Item]:
+    """The first entry about a result names the decision it replaced: one made before history was kept."""
+    before = body["content"].get("before") or {}
+    if before.get("status") is None:
+        return []
+    return [replace(
+        item, id=f"before-{item.id}", at=None, made_by="person", accepted_ai=None, source=None, before_history=True,
+        status=before["status"], reason=before.get("reason"), note=before.get("note"),
+    )]  # fmt: skip
 
 
 def _entry_item(body: dict, person: Person | None, me: Person, names: dict, texts: dict) -> Item:
@@ -130,4 +149,5 @@ async def _pdf_items(session: AsyncSession, copies: set[uuid.UUID]) -> list[tupl
 def _timeline(dated: list[tuple], before: list[Item]) -> list[Item]:
     """Newest first, then by entry number; what came before history was kept goes last."""
     ordered = sorted(dated, key=lambda pair: pair[0], reverse=True)
-    return [item for _, item in ordered] + before
+    kept = [item for _, item in ordered if not item.before_history]
+    return kept + [item for _, item in ordered if item.before_history] + before
