@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chat.chat import Prepared
+from app.core.history import note_changes
 from app.core.notes.five_cs_rules import CS, LABELS, MIN_KEPT, DraftFilter, DraftLine, pick_marks
 from app.core.notes.notes import DEFAULT_COLOR, NoteView, _link, _with_anchors
 from app.core.papers.mark_rules import MARK_SET
@@ -185,6 +186,7 @@ async def save_draft_note(
     session.add(note)
     await session.flush()
     await _link(session, note.id, [paper_id])
+    await note_changes.created(session, [note.id])
     await session.commit()
     await session.refresh(note)
     return (await _with_anchors(session, [note]))[0]

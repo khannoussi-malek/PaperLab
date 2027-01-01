@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, insert, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history import note_changes
 from app.core.notes.notes import Anchor, NoteView, _get_note, _link, _view
 from app.domain.errors import InvalidInput, NotFound
 from app.models import Chart, Note, Provenance, note_anchors, note_charts
@@ -58,5 +59,6 @@ async def create_chart_note(session: AsyncSession, chart_id: uuid.UUID, anchors:
     await _link(session, note.id, [row["paper_id"] for row in rows.values()])
     await session.execute(insert(note_anchors), list(rows.values()))
     await session.execute(insert(note_charts).values(note_id=note.id, chart_id=chart_id))
+    await note_changes.created(session, [note.id])
     await session.commit()
     return await _view(session, note)

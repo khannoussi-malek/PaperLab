@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.citations.citations_import import ImportEntry
+from app.core.history import note_changes
 from app.core.notes import notes
 from app.core.papers import papers
 from app.models import Note, Provenance, note_papers
@@ -41,5 +42,6 @@ async def _discard(session: AsyncSession, paper_id: uuid.UUID) -> None:
     """A paper this import just created, with the notes linked to it (all this import's)."""
     await session.rollback()
     linked = select(note_papers.c.note_id).where(note_papers.c.paper_id == paper_id)
+    await note_changes.deleted(session, list(await session.scalars(linked)))
     await session.execute(delete(Note).where(Note.id.in_(linked)))
     await papers.delete_paper(session, paper_id)

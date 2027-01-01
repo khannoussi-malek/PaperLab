@@ -37,6 +37,7 @@ from app.core.citations.citations_import_notes import (  # the limits: tests rea
     _discard,
     _zotero_note,
 )
+from app.core.history import note_changes
 from app.core.notes import notes
 from app.core.papers import papers, provenance
 from app.core.platform import queue
@@ -157,6 +158,7 @@ async def _file(session: AsyncSession, paper_id: uuid.UUID, entry: ImportEntry, 
             saved.append(await _add_note(session, paper_id, body))
             have.add(body)
             added += 1
+    await note_changes.created(session, saved, source="zotero")
     await session.commit()
     await notes.queue_embed(*saved)
     return added

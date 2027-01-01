@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.dialects.postgresql import insert
 
+from app.core.history import note_changes
 from app.core.notes import ai_notes, notes
 from app.core.papers import papers
 from app.models import Note, note_anchors
@@ -32,6 +33,7 @@ def _moment(value: str | None, default: datetime) -> datetime:
 
 
 async def _notes_into(session, rows: list[dict], ids: dict) -> int:
+    made: list[uuid.UUID] = []
     for row in rows:
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         note = Note(
@@ -41,6 +43,7 @@ async def _notes_into(session, rows: list[dict], ids: dict) -> int:
         )  # fmt: skip
         session.add(note)
         await session.flush()
+        made.append(note.id)
         await notes._link(session, note.id, [ids[k] for k in row.get("papers") or []])
         for hl in row.get("highlights") or []:
             paper_id = ids[hl["paper"]]
@@ -56,4 +59,5 @@ async def _notes_into(session, rows: list[dict], ids: dict) -> int:
                 )
                 .on_conflict_do_nothing()
             )
+    await note_changes.created(session, made, source="package")
     return len(rows)

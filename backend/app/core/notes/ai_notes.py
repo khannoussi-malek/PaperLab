@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chat import quotes
+from app.core.history import note_changes
 from app.core.notes.notes import (
     Anchor,
     NoteView,
@@ -112,6 +113,7 @@ async def promote_llm_fragment(
     await _link(session, note.id, paper_ids)
     if rows:
         await session.execute(insert(note_anchors), [{**row, "note_id": note.id} for row in rows])
+    await note_changes.created(session, [note.id])
     await session.commit()
     await session.refresh(note)
     await queue_embed(note.id)
@@ -154,6 +156,7 @@ async def save_suggestion(session: AsyncSession, output_id: uuid.UUID, index: in
     await _link(session, note.id, papers)
     if rows:
         await session.execute(insert(note_anchors), [{**row, "note_id": note.id} for row in rows])
+    await note_changes.created(session, [note.id])
     await session.commit()
     await queue_embed(note.id)
     return await _view(session, note)
@@ -301,6 +304,7 @@ async def _add_llm_note(
                 quoted_text=anchor.quoted_text,
             )
         )
+    await note_changes.created(session, [note.id])
     await session.commit()
     await queue_embed(note.id)
     return await _view(session, note)

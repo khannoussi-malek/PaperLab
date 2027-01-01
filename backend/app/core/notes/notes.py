@@ -27,6 +27,7 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.history import note_changes
 from app.core.papers.papers import get_paper
 from app.core.platform import queue
 from app.domain.chunking import join_lines
@@ -230,6 +231,7 @@ async def create_human_note(
             quoted_text=quote,
         )
     )
+    await note_changes.created(session, [note.id])
     await session.commit()
     await session.refresh(note)
     await queue_embed(note.id)
@@ -277,6 +279,7 @@ async def create_paper_note(
     session.add(note)
     await session.flush()
     await _link(session, note.id, [paper_id])
+    await note_changes.created(session, [note.id])
     await session.commit()
     await queue_embed(note.id)
     return await _view(session, note)
@@ -344,7 +347,9 @@ async def update_note(
     if kind is not UNSET and kind != note.kind:
         changes["kind"] = None if kind is None else str(kind)
     if changes:
+        await note_changes.before_edit(session, note_id)  # the words as they were, if history has none yet
         await session.execute(update(Note).where(Note.id == note_id).values(**changes, updated_at=func.now()))
+        await note_changes.edited(session, note_id)
         await session.commit()
         await session.refresh(note)
     if "body" in changes:  # a colour or kind change keeps the vector
@@ -356,6 +361,7 @@ async def delete_note(session: AsyncSession, note_id: uuid.UUID) -> None:
     await _get_note(session, note_id)
     # a check lives beside its note (no FK on the array): it goes with it, in the same transaction
     await session.execute(delete(LLMOutput).where(LLMOutput.kind == "check", LLMOutput.source_notes.any(note_id)))
+    await note_changes.deleted(session, [note_id])
     await session.execute(delete(Note).where(Note.id == note_id))
     await session.commit()
 

@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chat.chat import Prepared
+from app.core.history import note_changes
 from app.core.notes.five_cs_draft import MARK_LABELS
 from app.core.notes.five_cs_rules import MIN_KEPT, pick_marks
 from app.core.notes.notes import DEFAULT_COLOR, NoteView, _link, _with_anchors, queue_embed
@@ -269,6 +270,7 @@ async def keep_nugget(session: AsyncSession, paper_id: uuid.UUID, output_id: uui
             "note_id": note.id, "paper_id": paper_id, "page": mark.page, "bbox": mark.bbox, "quoted_text": mark.quote,
         })  # fmt: skip
     await session.execute(insert(note_anchors), list(spots.values()))
+    await note_changes.created(session, [note.id])
     await session.commit()
     await session.refresh(note)
     await queue_embed(note.id)
