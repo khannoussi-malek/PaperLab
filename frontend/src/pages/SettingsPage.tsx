@@ -1,4 +1,4 @@
-import { Bot, BookOpen, GlassWater, Mic, MonitorCog, Plug, Search, Sparkles, type LucideIcon } from 'lucide-react'
+import { Bot, BookOpen, GlassWater, Mic, MonitorCog, Plug, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 import { AppShell } from '@/layout/AppShell'
 import { railItem } from '@/components/nav'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { ModelsSettings } from '@/features/settings/ModelsSettings'
 import { SkillsSettings } from '@/features/settings/SkillsSettings'
 import { PaperSourcesSettings } from '@/features/settings/PaperSourcesSettings'
 import { VoiceSettings } from '@/features/settings/VoiceSettings'
+import { ProfileSettings } from '@/features/profile/ProfileSettings'
 
 type Section = { id: SettingsSection; label: string; icon: LucideIcon }
 
@@ -22,6 +23,7 @@ const SECTIONS: Section[] = [
   { id: 'search', label: 'Search', icon: Search },
   { id: 'glass', label: 'Glass', icon: GlassWater },
   { id: 'voice', label: 'Voice', icon: Mic },
+  { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'desktop', label: 'Desktop app', icon: MonitorCog },
   { id: 'claude', label: 'Connect Claude', icon: Plug },
 ]
@@ -106,6 +108,7 @@ export function SettingsPage() {
           {current === 'search' && <EmbeddingSettings />}
           {current === 'glass' && <GlassSettings />}
           {current === 'voice' && <VoiceSettings />}
+          {current === 'profile' && <ProfileSettings />}
           {current === 'desktop' && <DesktopSettings />}
           {current === 'claude' && <ConnectClaudeSection />}
         </div>
