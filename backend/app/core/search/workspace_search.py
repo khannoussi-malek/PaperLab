@@ -213,6 +213,17 @@ async def list_runs(
 NEEDS_FULL_TEXT = "This paper has no PDF yet, so its full text can't be assessed."
 
 
+async def _verdict_before(session: AsyncSession, paper_id: uuid.UUID, run_id: uuid.UUID) -> Decision:
+    """The full-text verdict as it stands, locked and copied out: the upsert refreshes the same object."""
+    old = (await session.execute(
+        select(SearchRunEligibility)
+        .where(SearchRunEligibility.paper_id == paper_id, SearchRunEligibility.search_run_id == run_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )).scalar_one_or_none()  # fmt: skip
+    return Decision(old.stage2_status, old.stage2_exclude_reason, None) if old else NOTHING
+
+
 async def set_eligibility(
     session: AsyncSession, workspace_id: uuid.UUID, paper_id: uuid.UUID, run_id: uuid.UUID,
     status: str, exclude_reason: str | None,
@@ -237,14 +248,7 @@ async def set_eligibility(
     if not (await papers.get_paper(session, paper_id)).has_pdf:  # R9: no full text, nothing to assess
         raise Conflict("needs_full_text", detail=NEEDS_FULL_TEXT)
 
-    # Read the old verdict first, locked: its values are copied out before the upsert refreshes the same object.
-    old = (await session.execute(
-        select(SearchRunEligibility)
-        .where(SearchRunEligibility.paper_id == paper_id, SearchRunEligibility.search_run_id == run_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )).scalar_one_or_none()  # fmt: skip
-    before = {(paper_id, run_id): Decision(old.stage2_status, old.stage2_exclude_reason, None) if old else NOTHING}
+    before = {(paper_id, run_id): await _verdict_before(session, paper_id, run_id)}
     assessed_at = datetime.now(timezone.utc)
     stmt = (
         pg_insert(SearchRunEligibility)
