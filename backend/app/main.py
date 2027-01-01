@@ -55,6 +55,7 @@ from app.api import nugget_touch as nugget_touch_api
 from app.api import nuggets as nuggets_api
 from app.api import open_problems as open_problems_api
 from app.api import paper_sources as paper_sources_api
+from app.api import profile as profile_api
 from app.api import reading_bridge as reading_bridge_api
 from app.api import reading_plan as reading_plan_api
 from app.api import reading_tally as reading_tally_api
@@ -174,6 +175,7 @@ ROUTERS = (
     setup_api.router,
     voice.router,
     skills_api.router,
+    profile_api.router,
 )
 
 

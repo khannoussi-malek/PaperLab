@@ -63,13 +63,35 @@ def _checked(field: str, value: str | None) -> str | None:
     return plain
 
 
-async def update_profile(session: AsyncSession, changes: dict) -> Person:
-    """Changes only the fields given. One bad value changes nothing."""
-    checked = {field: _checked(field, value) for field, value in changes.items()}
-    person = await me(session)
-    for field, value in checked.items():
+def checked(changes: dict) -> dict:
+    return {field: _checked(field, value) for field, value in changes.items()}
+
+
+async def save(session: AsyncSession, person: Person, **values) -> None:
+    """Writes these columns and the time of the change, and commits."""
+    for field, value in values.items():
         setattr(person, field, value)
     person.updated_at = func.now()
     await session.commit()
     await session.refresh(person, ["updated_at"])
+
+
+async def update_profile(session: AsyncSession, changes: dict) -> Person:
+    """Changes only the fields given. One bad value changes nothing."""
+    values = checked(changes)
+    person = await me(session)
+    await save(session, person, **values)
     return person
+
+
+async def my_photo(session: AsyncSession) -> bytes | None:
+    return await session.scalar(select(Person.photo).where(Person.id == (await me(session)).id))
+
+
+async def set_photo(session: AsyncSession, jpeg: bytes | None) -> None:
+    await save(session, await me(session), photo=jpeg)
+
+
+def is_me(person: Person, me: Person) -> bool:
+    """Whether a history entry by `person` is the owner's: also when they restored another ID here since."""
+    return person.id == me.id or person.replaced_by is not None
