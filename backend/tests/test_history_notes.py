@@ -247,8 +247,9 @@ async def test_deleting_a_note_erases_its_words_everywhere(session):
     await notes.delete_note(session, note.id)
 
     assert await kinds(session, note.id) == ["note.created", "note.edited", "note.deleted"]
-    dump = await every_text(session, ["history_entries", "history_texts", "notes", "note_anchors"])
-    assert "ZEBRA" not in dump
+    tables = list(await session.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")))
+    assert {"history_texts", "notes", "llm_outputs"} <= set(tables)
+    assert "ZEBRA" not in await every_text(session, tables)
     entries = await my_entries(session)
     check_series((await people.me(session)).person_id, entries, await my_texts(session, entries))
 
