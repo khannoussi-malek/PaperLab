@@ -11,7 +11,7 @@ from app.core.history.keys import Keys
 from app.domain.errors import InvalidInput
 from app.models import Person, PersonKeys
 
-CARD_STYLES = ("index_card", "reading_pattern", "first_page")
+CARD_STYLES = ("index_card", "reading_pattern", "first_page", "blueprint", "book_cover", "citation_graph")
 MAX_LENGTH = {"name": 120, "affiliation": 160, "field": 120}
 _ORCID = re.compile(r"(\d{4})-(\d{4})-(\d{4})-(\d{3}[\dX])")
 

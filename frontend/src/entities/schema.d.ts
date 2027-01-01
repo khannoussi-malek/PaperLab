@@ -8428,7 +8428,7 @@ export interface components {
              * Card Style
              * @enum {string}
              */
-            card_style: "index_card" | "reading_pattern" | "first_page";
+            card_style: "index_card" | "reading_pattern" | "first_page" | "blueprint" | "book_cover" | "citation_graph";
             /**
              * Updated At
              * Format: date-time
@@ -8452,7 +8452,7 @@ export interface components {
              * Card Style
              * @enum {string}
              */
-            card_style?: "index_card" | "reading_pattern" | "first_page";
+            card_style?: "index_card" | "reading_pattern" | "first_page" | "blueprint" | "book_cover" | "citation_graph";
         };
         /** PromoteRequest */
         PromoteRequest: {

@@ -22,7 +22,8 @@ TABLES = [
         name text, affiliation text, field text, orcid text,
         photo bytea,
         card_style text NOT NULL DEFAULT 'index_card'
-            CHECK (card_style IN ('index_card', 'reading_pattern', 'first_page')),
+            CHECK (card_style IN ('index_card', 'reading_pattern', 'first_page',
+                                  'blueprint', 'book_cover', 'citation_graph')),
         is_self boolean NOT NULL DEFAULT false,
         replaced_by uuid REFERENCES persons(id),
         created_at timestamptz NOT NULL DEFAULT now(),

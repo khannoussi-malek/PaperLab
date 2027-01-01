@@ -1,9 +1,12 @@
 """The local person's profile (M42.1)."""
 
+from typing import get_args
+
 import pytest
 
 from app.core.history import people
 from app.domain.errors import InvalidInput
+from app.schemas.profile import CardStyle
 
 pytestmark = pytest.mark.anyio
 
@@ -47,3 +50,14 @@ async def test_a_bad_profile_is_refused_and_nothing_changes(session, bad):
 
 async def test_my_keys_are_the_ones_behind_my_id(session):
     assert (await people.my_keys(session)).person_id == (await people.me(session)).person_id
+
+
+@pytest.mark.parametrize(
+    "style", ["index_card", "reading_pattern", "first_page", "blueprint", "book_cover", "citation_graph"]
+)
+async def test_every_card_style_can_be_saved(session, style):
+    assert (await people.update_profile(session, {"card_style": style})).card_style == style
+
+
+def test_the_api_offers_the_styles_the_library_accepts():
+    assert get_args(CardStyle) == people.CARD_STYLES

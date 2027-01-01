@@ -16,10 +16,15 @@ function seedOf(personId: string): number {
   return s
 }
 
+/** Random numbers from 0 to 1 that are always the same for the same person. */
+export function seededRandom(personId: string): () => number {
+  let s = seedOf(personId)
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296
+}
+
 /** Rows of rounded bars in a width x height box, the way the reading-pattern card draws them. */
 export function patternBars(personId: string, width: number, height: number, rows: number): Bar[] {
-  let s = seedOf(personId)
-  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296
+  const rnd = seededRandom(personId)
   const step = height / rows
   const barHeight = step * 0.45
   const bars: Bar[] = []

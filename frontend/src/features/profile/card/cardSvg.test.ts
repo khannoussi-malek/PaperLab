@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { cardSvg, type CardData, type CardStyle, type Measure } from './cardSvg'
 import { estimateWidth, type MeasureFace } from './fitText'
 
-const STYLES: CardStyle[] = ['index_card', 'reading_pattern', 'first_page']
+const STYLES: CardStyle[] = ['index_card', 'reading_pattern', 'first_page', 'blueprint', 'book_cover', 'citation_graph']
+const CENTRED: CardStyle[] = ['first_page', 'book_cover'] // these centre the name
 const QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#000"/></svg>'
 const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
 const SHORT_ID = 'PL-VCDX-2DWC-V5VD-ZADI'
@@ -183,7 +184,7 @@ describe('names and long fields that must fit', () => {
 })
 
 describe('name and body sizes', () => {
-  it.each(['index_card', 'first_page'] as CardStyle[])('%s sets "Malek Khannoussi" on one line without a photo', (style) => {
+  it.each(['index_card', 'first_page', 'blueprint'] as CardStyle[])('%s sets "Malek Khannoussi" on one line without a photo', (style) => {
     const lines = textsOf(cardSvg(card(), style)).filter((t) => t.text.startsWith('Malek') || t.text.startsWith('Khannoussi'))
     expect(lines.map((t) => t.text)).toEqual(['Malek Khannoussi'])
   })
@@ -249,12 +250,12 @@ describe('long names, ORCID and right-to-left placement', () => {
     expect(svg).not.toContain('(not verified)…')
   })
 
-  it.each(['index_card', 'reading_pattern', 'first_page'] as CardStyle[])('%s anchors Arabic at its left edge', (style) => {
+  it.each(STYLES)('%s anchors Arabic at its left edge', (style) => {
     const svg = cardSvg(card({ name: 'مالك خنوسي', affiliation: 'باحث مستقل', field: null, orcid: null }), style)
     const rtl = textsOf(svg).filter((t) => t.rtl)
     expect(rtl.length).toBeGreaterThan(0)
     for (const t of rtl) {
-      if (style === 'first_page') expect(t.anchor).toBe('middle')
+      if (CENTRED.includes(style)) expect(t.anchor).toBe('middle')
       else {
         expect(t.anchor).toBe('end')
         expect(Math.abs(t.x - cq(6))).toBeLessThan(0.1)
@@ -267,6 +268,25 @@ describe('long names, ORCID and right-to-left placement', () => {
     const photoX = Number(parse(svg).getElementsByTagName('image')[0].getAttribute('x'))
     for (const t of textsOf(svg).filter((x) => x.text === 'Malek Khannoussi' || x.text.startsWith('Malek'))) {
       expect(boxOf(t).right).toBeLessThanOrEqual(photoX - cq(2) + 0.2)
+    }
+  })
+})
+
+describe('citation graph', () => {
+  const dots = (personId: string) => cardSvg(card({ personId }), 'citation_graph').match(/<circle[^>]*>/g)!
+
+  it('draws the same graph for the same person and another one for someone else', () => {
+    expect(dots('PL-A')).toEqual(dots('PL-A'))
+    expect(dots('PL-A')).not.toEqual(dots('PL-B'))
+  })
+
+  it('keeps every dot on the card and right of the text', () => {
+    for (const dot of dots(FULL_ID)) {
+      const at = (name: string) => Number(dot.match(new RegExp(`${name}="([^"]+)"`))![1])
+      expect(at('cx') - at('r')).toBeGreaterThanOrEqual(W * 0.62)
+      expect(at('cx') + at('r')).toBeLessThanOrEqual(W)
+      expect(at('cy') - at('r')).toBeGreaterThanOrEqual(0)
+      expect(at('cy') + at('r')).toBeLessThanOrEqual(H)
     }
   })
 })

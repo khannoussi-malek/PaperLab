@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-CardStyle = Literal["index_card", "reading_pattern", "first_page"]
+CardStyle = Literal["index_card", "reading_pattern", "first_page", "blueprint", "book_cover", "citation_graph"]
 # SecretStr keeps it out of reprs, tracebacks and logs; the validation handler never echoes what was sent.
 NewPassphrase = Annotated[SecretStr, Field(min_length=12, max_length=200)]
 
