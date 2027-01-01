@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { cardSvg, type CardData, type CardStyle } from './cardSvg'
+import { cardSvg, type CardData, type CardStyle, type Measure } from './cardSvg'
 import { estimateWidth, type MeasureFace } from './fitText'
 
 const STYLES: CardStyle[] = ['index_card', 'reading_pattern', 'first_page']
@@ -39,6 +39,7 @@ const textsOf = (svg: string) =>
     rotated: t.hasAttribute('transform'),
     rtl: t.getAttribute('direction') === 'rtl',
     face: faceOf(t),
+    weight: Number(t.getAttribute('font-weight') ?? 400),
   }))
 
 /** The measuring face a text is drawn in, from its font attributes. */
@@ -51,7 +52,8 @@ function faceOf(t: Element): MeasureFace {
 /** The box each text takes, from its anchor and the default measure. */
 function boxOf(t: ReturnType<typeof textsOf>[number]) {
   const w = estimateWidth(t.text, t.size, t.face)
-  const left = t.anchor === 'middle' ? t.x - w / 2 : t.rtl ? t.x - w : t.x
+  // Right-to-left text ends at x, which is its left edge; the centred text is centred on x.
+  const left = t.anchor === 'middle' ? t.x - w / 2 : t.x
   return { left, right: left + w, top: t.y - 0.7 * t.size, bottom: t.y + 0.25 * t.size }
 }
 
@@ -219,5 +221,52 @@ describe('index card baselines sit on the ruled lines', () => {
     const first = bodyLines(svg)[0]
     expect(first.text).toBe('Software engineering, creativity')
     expect(first.y).toBeCloseTo(ruleYs(svg)[0] - cq(1.5) + 1, 0) // the rule itself is drawn 1 unit above its grid line
+  })
+})
+
+describe('long names, ORCID and right-to-left placement', () => {
+  const MARIA = 'María José de la Santísima Trinidad Fernández-Villaverde'
+
+  // The default estimate runs about 16% wide for Crimson, too wide to prove this name fits. This measure is the real
+  // Crimson 600 average (0.43 em a character, measured on the sample text); the browser check uses canvas itself.
+  const REAL_HEADING: Measure = (text, size) => Array.from(text).length * 0.43 * size
+
+  it.each(STYLES)('%s sets the long name whole, with and without a photo', (style) => {
+    for (const photo of [null, JPEG]) {
+      const svg = cardSvg(card({ name: MARIA, photo }), style, REAL_HEADING)
+      const names = textsOf(svg).filter((t) => t.face === 'heading' && t.weight === 600)
+      const joined = names.map((t) => t.text).join(' ')
+      expect(joined, `${style} photo=${photo !== null}`).toContain(MARIA)
+      expect(names.some((t) => t.text.endsWith('…'))).toBe(false)
+    }
+  })
+
+  it('never cuts the ORCID line, even when the affiliation and field are cut', () => {
+    const long = 'Institute of Computational Research and Applied Sciences, Department of Information Engineering '
+    const svg = cardSvg(card({ affiliation: long.slice(0, 160), field: long.slice(0, 120), name: 'Li' }), 'index_card')
+    const orcid = textsOf(svg).find((t) => t.text.startsWith('ORCID'))!
+    expect(orcid.text).toBe('ORCID 0009-0002-3023-0352 (not verified)')
+    expect(svg).not.toContain('(not verified)…')
+  })
+
+  it.each(['index_card', 'reading_pattern', 'first_page'] as CardStyle[])('%s anchors Arabic at its left edge', (style) => {
+    const svg = cardSvg(card({ name: 'مالك خنوسي', affiliation: 'باحث مستقل', field: null, orcid: null }), style)
+    const rtl = textsOf(svg).filter((t) => t.rtl)
+    expect(rtl.length).toBeGreaterThan(0)
+    for (const t of rtl) {
+      if (style === 'first_page') expect(t.anchor).toBe('middle')
+      else {
+        expect(t.anchor).toBe('end')
+        expect(Math.abs(t.x - cq(6))).toBeLessThan(0.1)
+      }
+    }
+  })
+
+  it('keeps the first-page name 2cqw clear of the photo', () => {
+    const svg = cardSvg(card({ photo: JPEG }), 'first_page')
+    const photoX = Number(parse(svg).getElementsByTagName('image')[0].getAttribute('x'))
+    for (const t of textsOf(svg).filter((x) => x.text === 'Malek Khannoussi' || x.text.startsWith('Malek'))) {
+      expect(boxOf(t).right).toBeLessThanOrEqual(photoX - cq(2) + 0.2)
+    }
   })
 })
