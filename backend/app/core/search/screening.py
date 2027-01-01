@@ -10,6 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.history.decision_changes import decision_of, first_decisions
+from app.core.history.record import Change, record
 from app.core.platform import llm_connections
 from app.core.search.branches import default_branch_on_decision
 from app.core.search.hit_ranking import Pool, hit_text, load_pool, ranked_order
@@ -125,6 +126,9 @@ async def set_criteria(
             update(WorkspaceSearchHit).where(WorkspaceSearchHit.workspace_id == workspace_id)
             .values(**_SUGGESTION_COLUMNS)
         )
+        content = {"question": workspace.research_question, "inclusion": workspace.inclusion_criteria,
+                   "exclusion": workspace.exclusion_criteria}  # fmt: skip
+        await record(session, [Change("criteria.changed", content, workspace_id=workspace_id)])
     await session.commit()
     return await get_state(session, workspace_id)
 

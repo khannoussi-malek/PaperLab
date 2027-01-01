@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.citations import citations_import_apply
+from app.core.history.record import Change, record
 from app.core.papers import papers, pipeline_upload
 from app.core.platform import queue
 from app.core.search import discovery, same_work, screening
@@ -239,6 +240,7 @@ async def _papers_into(session, pkg, workspace_id, known: _Known, written, queue
     ids: dict[str, uuid.UUID] = {}
     library: set[uuid.UUID] = set()
     added = skipped = 0
+    joined: list[uuid.UUID] = []  # the papers this import put in the workspace, for the history
     for rec in pkg.papers:
         key, member = rec["key"], rec.get("member", True)  # a non-member is a paper the screening names only
         if key in alias:
@@ -254,9 +256,13 @@ async def _papers_into(session, pkg, workspace_id, known: _Known, written, queue
                 added, skipped = added + 1, skipped + int(was_skipped)
         ids[key] = paper_id
         if member:
-            await session.execute(
+            result = await session.execute(
                 insert(workspace_papers).values(workspace_id=workspace_id, paper_id=paper_id).on_conflict_do_nothing()
             )
+            if result.rowcount:
+                joined.append(paper_id)
+    await record(session, [Change("paper.added", {"source": "package"}, workspace_id=workspace_id, paper_id=p)
+                           for p in joined])  # one call: an import can bring thousands  # fmt: skip
     return ids, added, len(library), skipped
 
 
@@ -286,6 +292,15 @@ async def _record_into(pkg: _Package, workspace_id: uuid.UUID, written: list[Pat
     written.append(path)
 
 
+async def _criteria_into(session, pkg: _Package, workspace_id: uuid.UUID) -> None:
+    """The package's question and criteria, as one change in the history, when it has any."""
+    meta = pkg.manifest["workspace"]
+    content = {"question": meta.get("research_question") or None, "inclusion": meta.get("inclusion_criteria") or None,
+               "exclusion": meta.get("exclusion_criteria") or None, "source": "package"}  # fmt: skip
+    if content["question"] or content["inclusion"] or content["exclusion"]:
+        await record(session, [Change("criteria.changed", content, workspace_id=workspace_id)])
+
+
 async def _write_package(session, pkg: _Package, name: str, held, alias) -> ImportReport:
     written: list[Path] = []
     queued: list[tuple[str, str]] = []
@@ -299,6 +314,7 @@ async def _write_package(session, pkg: _Package, name: str, held, alias) -> Impo
         note_count = await _notes_into(session, pkg.notes, ids)
         answer_count = await workspace_package_answers.write_rows(session, workspace.id, pkg.answers, ids)
         hit_count = 0
+        await _criteria_into(session, pkg, workspace.id)
         if package_screening_import.is_v2(pkg.screening):
             hit_count = await package_screening_import.rebuild(session, pkg.screening, workspace, ids)
             await session.flush()
