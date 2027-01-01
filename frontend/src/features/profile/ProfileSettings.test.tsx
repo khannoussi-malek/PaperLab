@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Profile } from '@/entities'
 import { api, ApiError } from '@/services/api'
+import { keys } from '@/services/queries'
 import { ProfileSettings } from './ProfileSettings'
 
 vi.mock('sileo', () => ({ sileo: { success: vi.fn(), error: vi.fn() } }))
@@ -31,11 +32,13 @@ function renderSettings(initial: Profile = profile()) {
   vi.spyOn(api, 'profile').mockResolvedValue(initial)
   vi.spyOn(api, 'photoDataUri').mockResolvedValue(null)
   vi.spyOn(api, 'qrSvg').mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><rect width="1" height="1"/></svg>')
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <ProfileSettings />
     </QueryClientProvider>,
   )
+  return client
 }
 
 test('there are six card styles to choose from', async () => {
@@ -96,4 +99,44 @@ test('the short ID is shown with the phone-comparison sentence', async () => {
 test('with no name the card reads "Your name"', async () => {
   renderSettings(profile({ name: null }))
   expect((await screen.findAllByRole('img', { name: /Your name/ })).length).toBeGreaterThan(0)
+})
+
+test('restoring an ID fills the form with the restored details, so Save cannot put the old ones back', async () => {
+  const client = renderSettings()
+  const restored = profile({ name: 'Ada Lovelace', orcid: '0000-0002-1825-0097' })
+  client.setQueryData(keys.hitHistory('w', 'h'), [])
+  vi.spyOn(api, 'restore').mockResolvedValue(restored)
+  vi.mocked(api.profile).mockResolvedValue(restored)
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore an ID…' }))
+  fireEvent.change(screen.getByLabelText('ID file'), { target: { files: [new File(['x'], 'id.paperlab-id')] } })
+  fireEvent.change(screen.getByLabelText('Backup passphrase'), { target: { value: 'correct horse battery' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Restore this ID' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByLabelText('Name')).toHaveValue('Ada Lovelace')
+  expect(screen.getByLabelText('ORCID iD')).toHaveValue('0000-0002-1825-0097')
+  expect(client.getQueryState(keys.hitHistory('w', 'h'))?.isInvalidated).toBe(true)
+})
+
+test('choosing a style keeps what is typed in the form but not saved', async () => {
+  renderSettings()
+  vi.spyOn(api, 'updateProfile').mockResolvedValue(profile({ card_style: 'blueprint', updated_at: '2027-01-01T11:00:00Z' }))
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Half typed' } })
+  fireEvent.click(screen.getByRole('radio', { name: 'Blueprint' }))
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Blueprint' })).toBeChecked())
+  expect(screen.getByLabelText('Name')).toHaveValue('Half typed')
+})
+
+test('the photo stays on the card while it is read again, and goes when it is removed', async () => {
+  const client = renderSettings(profile({ has_photo: true }))
+  const photo = 'data:image/jpeg;base64,AAAA'
+  const shown = () => document.querySelectorAll('image').length
+  vi.mocked(api.photoDataUri).mockResolvedValue(photo)
+  await client.refetchQueries({ queryKey: keys.profilePhoto('2027-01-01T10:00:00Z') })
+  await waitFor(() => expect(shown()).toBeGreaterThan(0))
+  const readAgain = vi.mocked(api.photoDataUri).mockClear().mockReturnValue(new Promise(() => {}))
+  act(() => void client.setQueryData(keys.profile, profile({ has_photo: true, updated_at: '2027-01-01T11:00:00Z' })))
+  await waitFor(() => expect(readAgain).toHaveBeenCalled())
+  expect(shown()).toBeGreaterThan(0)
+  act(() => void client.setQueryData(keys.profile, profile({ has_photo: false, updated_at: '2027-01-01T12:00:00Z' })))
+  await waitFor(() => expect(shown()).toBe(0))
 })

@@ -18,7 +18,7 @@ const STYLES: { value: CardStyle; label: string }[] = [
 
 type Props = { profile: Profile; photo: string | null; qrSvg: string | null }
 
-/** Three live previews of the person's own card. Choosing one saves it at once. */
+/** Live previews of the person's own card. Choosing one saves it at once. */
 export function StylePicker({ profile, photo, qrSvg }: Props) {
   const update = useUpdateProfile()
   return (

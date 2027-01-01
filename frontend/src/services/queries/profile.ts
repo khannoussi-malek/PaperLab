@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import type { Profile, ProfileUpdate } from '@/entities'
 import { keys } from './core'
@@ -17,12 +17,13 @@ export function useUpdateProfile() {
 /** The locked backup file for a passphrase. A plain call, like the restore: the passphrase is not kept by React Query. */
 export const useDownloadBackup = () => (passphrase: string) => api.backup(passphrase)
 
-/** Keyed by updated_at, so a new photo is fetched rather than the old one shown. */
+/** Keyed by updated_at, so a new photo is fetched. The last one stays until then, so changing the style doesn't blink. */
 export const useProfilePhoto = (profile: Profile | undefined) =>
   useQuery({
     queryKey: keys.profilePhoto(profile?.updated_at ?? ''),
     queryFn: api.photoDataUri,
     enabled: profile?.has_photo === true,
+    placeholderData: keepPreviousData,
   })
 
 export const useProfileQr = (personId: string | undefined) =>
@@ -46,7 +47,7 @@ export function useRestoreProfile() {
     // Every history query, whatever its key, names the person who made each entry, so all of them refetch.
     await Promise.all([
       client.invalidateQueries({ queryKey: keys.profile }),
-      client.invalidateQueries({ predicate: (query) => query.queryKey.includes('history') }),
+      client.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes('history') || queryKey.includes('hit-history') }),
     ])
     return profile
   }

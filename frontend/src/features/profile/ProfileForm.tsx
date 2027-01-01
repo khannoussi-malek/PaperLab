@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { sileo } from 'sileo'
 import type { Profile } from '@/entities'
 import { useUpdateProfile } from '@/services/queries'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -33,11 +34,19 @@ const patchOf = (values: Values) =>
 export function ProfileForm({ profile }: { profile: Profile }) {
   const update = useUpdateProfile()
   const [values, setValues] = useState<Values>(() => valuesOf(profile))
+  // When the saved details change (a save tidied them, or an ID was restored) the fields follow. Otherwise Save would
+  // put the old details over the restored ones. A new style or photo changes none of these, so typing is kept.
+  const saved = JSON.stringify(valuesOf(profile))
+  const [shown, setShown] = useState(saved)
+  if (saved !== shown) {
+    setShown(saved)
+    setValues(valuesOf(profile))
+  }
 
   function save(event: FormEvent) {
     event.preventDefault()
     // A failure shows from update.error; the typed values stay in the fields.
-    update.mutate(patchOf(values))
+    update.mutate(patchOf(values), { onSuccess: () => void sileo.success({ title: 'Profile saved' }) })
   }
 
   return (

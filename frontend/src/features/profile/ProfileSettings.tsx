@@ -22,7 +22,7 @@ export function ProfileSettings() {
   const qr = useProfileQr(profile.data?.person_id)
   const [error, setError] = useState<string | null>(null)
   const saved = profile.data
-  const photoUri = photo.data ?? null
+  const photoUri = (saved?.has_photo && photo.data) || null
   const qrText = qr.data ?? null
 
   async function copyId() {

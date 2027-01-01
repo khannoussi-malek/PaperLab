@@ -31,10 +31,10 @@ export function PaperProvenance({ paper }: { paper: Paper }) {
         </p>
       )}
       {(items.length > 0 || history.isError) && (
-        <section aria-labelledby="history-heading">
-          <h3 id="history-heading" className="font-medium text-foreground">History</h3>
+        <div>
+          <h3 className="font-medium text-foreground">History</h3>
           <HistoryList items={items} error={history.isError} onRetry={() => void history.refetch()} />
-        </section>
+        </div>
       )}
     </div>
   )
