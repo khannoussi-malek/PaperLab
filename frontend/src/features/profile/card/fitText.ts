@@ -1,5 +1,8 @@
-/** Width in units of `text` set at `size`. */
-export type Measure = (text: string, size: number) => number
+/** The four faces the card sets text in; a Measure uses the one that matches what is drawn. */
+export type MeasureFace = 'heading' | 'heading-italic' | 'body' | 'body-bold'
+
+/** Width in units of `text` set at `size` in `face`. */
+export type Measure = (text: string, size: number, face?: MeasureFace) => number
 
 export interface Fit {
   size: number
@@ -9,18 +12,50 @@ export interface Fit {
 const ELLIPSIS = '…'
 const STEP = 0.5 // size steps, in units
 
-// Per-character width in em. The wide Latin glyphs (measured up to 0.95 em in both fonts) get the full width, so the
-// estimate never underestimates them; everything else gets a closer average. Pass a real measure for exact fits.
-const WIDE = /[A-Z%@mw]/
-export const estimateWidth: Measure = (text, size) =>
-  Array.from(text).reduce((sum, ch) => sum + (WIDE.test(ch) ? 0.96 : 0.75) * size, 0)
+// Estimated width of one character, in em, per class. Each face has its own table, sized from the real font: a
+// class value is its widest glyph (the wide MW@ group, the narrow il.,' group) or about 10% over the class average.
+interface EmTable {
+  narrow: number
+  normal: number
+  digit: number
+  wide: number
+  cap: number
+}
+const TABLES: Record<MeasureFace, EmTable> = {
+  heading: { narrow: 0.37, normal: 0.5, digit: 0.55, wide: 0.9, cap: 0.64 },
+  'heading-italic': { narrow: 0.35, normal: 0.45, digit: 0.53, wide: 0.88, cap: 0.62 },
+  body: { narrow: 0.3, normal: 0.54, digit: 0.63, wide: 0.92, cap: 0.68 },
+  'body-bold': { narrow: 0.33, normal: 0.56, digit: 0.64, wide: 0.95, cap: 0.7 },
+}
+
+function emOf(ch: string, t: EmTable): number {
+  if (/[il.,'’:;!|() ]/.test(ch)) return t.narrow
+  if (/[mwMW@%…]/.test(ch)) return t.wide
+  if (/\d/.test(ch)) return t.digit
+  if (/\p{Lu}/u.test(ch)) return t.cap
+  if (/[\p{Ll}\-–]/u.test(ch)) return t.normal
+  return 1 // anything else, e.g. Arabic or CJK, gets a full em
+}
+
+/** Default measure without a canvas: per-character estimate from the tables above. */
+export const estimateWidth: Measure = (text, size, face = 'body') => {
+  const table = TABLES[face]
+  return Array.from(text).reduce((sum, ch) => sum + emOf(ch, table) * size, 0)
+}
 
 /**
  * The largest size, from maxSize down to minSize, that sets `text` in one line, else in two lines, else cut with an
  * ellipsis at minSize. Lines are split at a space, or inside a word when there is none, and cut by characters.
  */
-export function fitText(text: string, maxWidth: number, maxSize: number, minSize: number, measure: Measure): Fit {
-  const fits = (s: string, size: number) => measure(s, size) <= maxWidth
+export function fitText(
+  text: string,
+  maxWidth: number,
+  maxSize: number,
+  minSize: number,
+  measure: Measure,
+  face: MeasureFace = 'body',
+): Fit {
+  const fits = (s: string, size: number) => measure(s, size, face) <= maxWidth
   for (let size = maxSize; size >= minSize; size -= STEP) {
     if (fits(text, size)) return { size, lines: [text] }
   }

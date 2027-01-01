@@ -1,7 +1,7 @@
-import { estimateWidth, fitText, type Fit, type Measure } from './fitText'
+import { estimateWidth, fitText, type Fit, type Measure, type MeasureFace } from './fitText'
 import { patternBars } from './pattern'
 
-export type { Measure } from './fitText'
+export type { Measure, MeasureFace } from './fitText'
 
 export type CardStyle = 'index_card' | 'reading_pattern' | 'first_page'
 
@@ -20,36 +20,45 @@ const W = 1012
 const H = 638
 // One container-query unit (1cqw) of the mockup's card, as in the approved look.
 const cq = (n: number) => (n * W) / 100
+const ROW = cq(7.4) // index card: one text line per ruled line
 const SERIF = "'Crimson Pro Variable', Georgia, serif"
 const SANS = "'Atkinson Hyperlegible Next Variable', system-ui, sans-serif"
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/
 const PHOTO_PREFIX = 'data:image/jpeg;base64,'
+// The space inside the note is non-breaking, so the note never wraps across two lines.
+const NOTE = '(not\u00a0verified)'
+const ELLIPSIS = '…'
 
 interface TextStyle {
   font: string
+  face: MeasureFace
   fill: string
   weight?: number
   italic?: boolean
   leading: number // line height as a multiple of the font size
 }
-interface Part extends TextStyle {
+interface Part {
+  style: TextStyle
   text: string
   width: number
-  maxSize: number
-  minSize: number
+  maxLines: number
   rtl?: boolean
 }
-type Anchor = 'start' | 'middle'
 interface Fitted {
   part: Part
   fit: Fit
+}
+interface Box {
+  left: number
+  width: number
+  align: 'start' | 'middle'
 }
 interface Placed {
   text: string
   size: number
   x: number
   y: number
-  anchor: Anchor
+  anchor: 'start' | 'middle'
   style: TextStyle
   rtl: boolean
 }
@@ -64,44 +73,86 @@ const isRtl = (text: string): boolean => {
   return strong !== undefined && RTL_LETTER.test(strong)
 }
 const photoOf = (photo: string | null): string | null => (photo?.startsWith(PHOTO_PREFIX) ? photo : null)
+const orcidLine = (card: CardData): string | null => {
+  const orcid = clean(card.orcid)
+  return orcid ? `ORCID ${orcid} ${NOTE}` : null
+}
+/** The "Your name" fallback keeps the card readable before the owner has typed anything. */
+const nameOf = (card: CardData): string => clean(card.name) ?? 'Your name'
 
-function part(text: string, style: TextStyle, width: number, maxSize: number, minSize: number, rtl = false): Part {
-  return { ...style, text, width, maxSize, minSize, rtl }
+function part(style: TextStyle, text: string, width: number, maxLines = 2, rtl = false): Part {
+  return { style, text, width, maxLines, rtl }
 }
 
-function fitAll(parts: Part[], measure: Measure): Fitted[] {
-  return parts.map((p) => ({ part: p, fit: fitText(p.text, p.width, p.maxSize, p.minSize, measure) }))
+/** "(not verified)" is drawn smaller, so it is measured at 0.75 of the size it is set in. */
+const withNote =
+  (m: Measure): Measure =>
+  (text, size, face) => {
+    const at = text.endsWith(NOTE) ? text.length - NOTE.length : -1
+    return at < 0 ? m(text, size, face) : m(text.slice(0, at), size, face) + m(NOTE, size * 0.75, face)
+  }
+
+function fitOne(p: Part, maxSize: number, minSize: number, m: Measure): Fitted {
+  return { part: p, fit: fitText(p.text, p.width, maxSize, minSize, withNote(m), p.style.face) }
 }
 
-const heightOf = ({ part: p, fit }: Fitted) => fit.lines.length * fit.size * p.leading
+const isCut = (fit: Fit) => fit.lines.some((line) => line.endsWith(ELLIPSIS))
+
+/** The longest prefix that, with an ellipsis, fits on one line. */
+function cutOneLine(text: string, width: number, size: number, m: Measure, face: MeasureFace): string {
+  const chars = Array.from(text)
+  let k = 0
+  while (k < chars.length && m(chars.slice(0, k + 1).join('') + ELLIPSIS, size, face) <= width) k++
+  return chars.slice(0, k).join('') + ELLIPSIS
+}
 
 /**
- * Stacks fitted text from `top`, in the box whose left edge is `left` and whose width is each part's width. If it would
- * pass `limit`, every line gap shrinks evenly. Right-to-left text hangs from the box's right edge.
+ * One body size for every part of a card: the largest size, down to minSize, at which each part fits its line limit
+ * without a cut and the lines fit the height budget. Below that, every part is cut at minSize.
  */
-function flow(items: Fitted[], left: number, anchor: Anchor, top: number, limit: number): { texts: Placed[]; bottom: number } {
+function fitBody(parts: Part[], maxSize: number, minSize: number, m: Measure, budget = Infinity): Fitted[] {
+  const at = (size: number): Fitted[] => parts.map((p) => ({ part: p, fit: fitText(p.text, p.width, size, size, withNote(m), p.style.face) }))
+  for (let size = maxSize; size > minSize; size -= 0.5) {
+    const fitted = at(size)
+    const height = fitted.reduce((h, f) => h + heightOf(f), 0)
+    if (height <= budget && fitted.every(({ part: p, fit }) => fit.lines.length <= p.maxLines && !isCut(fit))) return fitted
+  }
+  return parts.map((p) => ({
+    part: p,
+    fit:
+      p.maxLines === 1
+        ? { size: minSize, lines: [cutOneLine(p.text, p.width, minSize, m, p.style.face)] }
+        : fitText(p.text, p.width, minSize, minSize, withNote(m), p.style.face),
+  }))
+}
+
+const heightOf = ({ part: p, fit }: Fitted) => fit.lines.length * fit.size * p.style.leading
+
+/** Baselines for the lines of `items` stacked from `top`; if they would pass `limit`, the gaps shrink evenly. */
+function stack(items: Fitted[], top: number, limit: number): { ys: number[]; bottom: number } {
   const need = items.reduce((h, f) => h + heightOf(f), 0)
   const scale = need > 0 ? Math.max(0, Math.min(1, (limit - top) / need)) : 1
-  const texts: Placed[] = []
+  const ys: number[] = []
   let y = top
   for (const { part: p, fit } of items) {
-    for (const line of fit.lines) {
-      const gap = p.leading * fit.size * scale
-      const rtl = p.rtl === true
-      const x = rtl ? left + p.width : anchor === 'middle' ? left + p.width / 2 : left
-      texts.push({
-        text: line,
-        size: fit.size,
-        x,
-        y: y + gap / 2 + 0.3 * fit.size, // baseline: centred in its line gap
-        anchor: rtl ? 'start' : anchor, // in right-to-left text, 'start' hangs from x to the left
-        style: p,
-        rtl,
-      })
+    for (let i = 0; i < fit.lines.length; i++) {
+      const gap = p.style.leading * fit.size * scale
+      ys.push(y + gap / 2 + 0.3 * fit.size) // baseline, centred in its line gap
       y += gap
     }
   }
-  return { texts, bottom: y }
+  return { ys, bottom: y }
+}
+
+/** Puts each line at its baseline. Right-to-left text starts at the box's left edge, in place. */
+function place(items: Fitted[], ys: number[], box: Box, m: Measure): Placed[] {
+  const lines = items.flatMap(({ part: p, fit }) => fit.lines.map((text) => ({ p, size: fit.size, text })))
+  return lines.map(({ p, size, text }, i) => {
+    const rtl = p.rtl === true
+    const centred = box.align === 'middle'
+    const x = centred ? box.left + box.width / 2 : rtl ? box.left + m(text, size, p.style.face) : box.left
+    return { text, size, x, y: ys[i], anchor: centred ? 'middle' : 'start', style: p.style, rtl }
+  })
 }
 
 function textSvg(p: Placed): string {
@@ -116,7 +167,12 @@ function textSvg(p: Placed): string {
     p.anchor === 'start' ? '' : `text-anchor="${p.anchor}"`,
     p.rtl ? 'direction="rtl"' : '',
   ]
-  return `<text ${attrs.filter(Boolean).join(' ')}>${esc(p.text)}</text>`
+  const at = p.text.endsWith(NOTE) ? p.text.length - NOTE.length : -1
+  const content =
+    at < 0
+      ? esc(p.text)
+      : `${esc(p.text.slice(0, at))}<tspan font-size="${(p.size * 0.75).toFixed(2)}">${NOTE}</tspan>`
+  return `<text ${attrs.filter(Boolean).join(' ')}>${content}</text>`
 }
 
 /** The QR from our server, nested at (x, y): its opening tag gets the position and keeps its own viewBox. */
@@ -128,22 +184,14 @@ function qrSvg(qr: string | null, x: number, y: number, size: number): string {
   return qr.replace(/<svg\b[^>]*>/, nested)
 }
 
+/** The QR on its box: a fill and optional border, padding inside the box. */
+function qrBox(x: number, y: number, size: number, pad: number, fill: string, stroke: string | null, qr: string | null): string {
+  const box = `<rect x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}" rx="${n(cq(1.5))}" fill="${fill}"${stroke ? ` stroke="${stroke}"` : ''}/>`
+  return box + qrSvg(qr, x + pad, y + pad, size - 2 * pad)
+}
+
 function photoSvg(src: string, x: number, y: number, size: number): string {
   return `<image href="${esc(src)}" x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}" preserveAspectRatio="xMidYMid slice"/>`
-}
-
-/** The "Your name" fallback keeps the card readable before the owner has typed anything. */
-const nameOf = (card: CardData): string => clean(card.name) ?? 'Your name'
-
-/** Affiliation, field and ORCID as parts; each is only there when filled in. */
-function infoParts(card: CardData, style: TextStyle, width: number, maxSize: number, minSize: number): Part[] {
-  const lines = [clean(card.affiliation), clean(card.field), orcidLine(card)]
-  return lines.filter((t): t is string => t !== null).map((t) => part(t, style, width, maxSize, minSize))
-}
-
-function orcidLine(card: CardData): string | null {
-  const orcid = clean(card.orcid)
-  return orcid ? `ORCID ${orcid} (not verified)` : null
 }
 
 function indexCard(card: CardData, m: Measure): string {
@@ -151,30 +199,35 @@ function indexCard(card: CardData, m: Measure): string {
   const photoX = W - cq(5) - cq(17)
   const left = cq(6)
   const rulesTop = cq(26)
-  const ink = '#0f172a'
+  const ink = { font: SERIF, face: 'heading' as const, fill: '#0f172a', weight: 600, leading: 1.05 }
   const name = nameOf(card)
-  const nameStyle = { font: SERIF, fill: ink, weight: 600, leading: 1.05 }
-  const nameParts = fitAll([part(name, nameStyle, (photo ? photoX - cq(2) : W - cq(5)) - left, cq(10), cq(5), isRtl(name))], m)
-  const nameBlock = flow(nameParts, left, 'start', cq(9.5), rulesTop - cq(1))
-
-  // The highlight is the mockup's yellow band behind each name line.
-  const highlights = nameBlock.texts.map((t) => {
-    const tw = m(t.text, t.size)
-    const start = t.rtl ? t.x - tw : t.anchor === 'middle' ? t.x - tw / 2 : t.x
+  const nameWidth = (photo ? photoX - cq(2) : W - cq(5)) - left
+  const nameFit = [fitOne(part(ink, name, nameWidth, 2, isRtl(name)), cq(10), cq(6), m)]
+  const nameStack = stack(nameFit, cq(9.5), rulesTop - cq(1))
+  const nameLines = place(nameFit, nameStack.ys, { left, width: nameWidth, align: 'start' }, m)
+  // The yellow band covers each name line and 1cqw past each side of it.
+  const highlights = nameLines.map((t) => {
+    const tw = m(t.text, t.size, t.style.face)
+    const start = t.rtl ? t.x - tw : t.x
     return `<rect x="${n(start - cq(1))}" y="${n(t.y - 0.28 * t.size)}" width="${n(tw + cq(2))}" height="${n(0.48 * t.size)}" fill="rgb(250 204 21 / 0.7)"/>`
   })
 
+  // Affiliation, field, ORCID and the ID, one per ruled line, with no gap for an empty field.
   const qrSize = cq(21)
   const qrX = W - cq(5) - qrSize
   const qrY = H - cq(4) - qrSize
   const infoWidth = qrX - cq(3) - left
-  const infoStyle = { font: SANS, fill: '#1e293b', leading: 1.644 }
-  const id = part(card.shortId, { ...infoStyle, weight: 600 }, infoWidth, cq(4.5), cq(2.5))
-  const info = flow(fitAll([...infoParts(card, infoStyle, infoWidth, cq(4.5), cq(2.5)), id], m), left, 'start', rulesTop + cq(0.3), H - cq(3))
-
+  const infoStyle: TextStyle = { font: SANS, face: 'body', fill: '#1e293b', leading: 1.644 }
+  const info = fitBodyFor(card, infoStyle, infoWidth, 1, cq(4.5), cq(3), m)
+  const idItem: Fitted = {
+    part: part({ ...infoStyle, face: 'body-bold', weight: 600 }, card.shortId, infoWidth, 1),
+    fit: fitText(card.shortId, infoWidth, cq(4.5), cq(2.5), m, 'body-bold'),
+  }
+  const rows = [...info, idItem]
+  const rowYs = rows.flatMap((f) => f.fit.lines).map((_, i) => rulesTop + ROW * (i + 1) - cq(1.5))
   const rules = [`<line x1="0" y1="${n(rulesTop)}" x2="${W}" y2="${n(rulesTop)}" stroke="#dc7f78" stroke-width="1.5"/>`]
   for (let k = 1; k <= 4; k++) {
-    const y = cq(26 + 7.4 * k) - 1
+    const y = rulesTop + ROW * k - 1
     rules.push(`<line x1="0" y1="${n(y)}" x2="${W}" y2="${n(y)}" stroke="#c3d5ea" stroke-width="1"/>`)
   }
   return [
@@ -182,39 +235,40 @@ function indexCard(card: CardData, m: Measure): string {
     ...rules,
     photo ? photoSvg(photo, photoX, cq(5), cq(17)) : '',
     ...highlights,
-    ...nameBlock.texts.map(textSvg),
-    ...info.texts.map(textSvg),
+    ...nameLines.map(textSvg),
+    ...place(rows, rowYs, { left, width: infoWidth, align: 'start' }, m).map(textSvg),
     qrBox(qrX, qrY, qrSize, cq(1.8), '#fff', '#e7dfcb', card.qrSvg),
   ].join('')
 }
 
-/** The QR on its white box: a border when given, padding inside the box. */
-function qrBox(x: number, y: number, size: number, pad: number, fill: string, stroke: string | null, qr: string | null): string {
-  const box = `<rect x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}" rx="${n(cq(1.5))}" fill="${fill}"${stroke ? ` stroke="${stroke}"` : ''}/>`
-  return box + qrSvg(qr, x + pad, y + pad, size - 2 * pad)
+/** The card's affiliation, field and ORCID, as body parts of one shared size. */
+function fitBodyFor(card: CardData, style: TextStyle, width: number, maxLines: number, maxSize: number, minSize: number, m: Measure, budget?: number): Fitted[] {
+  const texts = [clean(card.affiliation), clean(card.field), orcidLine(card)]
+  const parts = texts.filter((t): t is string => t !== null).map((t) => part(style, t, width, maxLines))
+  return fitBody(parts, maxSize, minSize, m, budget)
 }
 
 function readingCard(card: CardData, m: Measure): string {
-  const ink = '#f1f5f9'
   const patW = W * 0.38
   const patX = W - patW
   const left = cq(6)
   const photo = photoOf(card.photo)
   const photoSize = cq(11)
   const nameTop = photo ? cq(6) + photoSize + cq(2.5) : cq(6)
-  const name = nameOf(card)
-  const textWidth = patX - cq(3) - left // up to the pattern, so the ORCID line keeps its whole text
-  const nameStyle = { font: SERIF, fill: ink, weight: 600, leading: 1.05 }
-  const bodyStyle = { font: SANS, fill: '#cbd5e1', leading: 1.45 }
   const idTop = H - cq(5) - cq(4) // the ID's line sits on the bottom margin
-  const idFit = fitText(card.shortId, patX - cq(3) - left, cq(4), cq(2.5), m)
-  const items = fitAll(
-    [part(name, nameStyle, cq(50), cq(10), cq(5), isRtl(name)), ...infoParts(card, bodyStyle, textWidth, cq(4.2), cq(2.4))],
-    m,
-  )
-  const body = flow(items, left, 'start', nameTop, idTop - cq(2))
+  const textWidth = patX - cq(3) - left // up to the pattern, so the ORCID line keeps its whole text
+  const name = nameOf(card)
+  const nameStyle: TextStyle = { font: SERIF, face: 'heading', fill: '#f1f5f9', weight: 600, leading: 1.05 }
+  const nameFit = [fitOne(part(nameStyle, name, textWidth, 2, isRtl(name)), cq(10), cq(6), m)]
+  const nameStack = stack(nameFit, nameTop, idTop - cq(2))
+  const bodyStyle: TextStyle = { font: SANS, face: 'body', fill: '#cbd5e1', leading: 1.45 }
+  const bodyTop = nameStack.bottom + cq(2)
+  const bodyFit = fitBodyFor(card, bodyStyle, textWidth, 2, cq(4.2), cq(2.4), m, idTop - cq(2) - bodyTop)
+  const bodyStack = stack(bodyFit, bodyTop, idTop - cq(2))
+  const idStyle: TextStyle = { font: SANS, face: 'body-bold', fill: '#facc15', weight: 600, leading: 1 }
+  const idFit = [{ part: part(idStyle, card.shortId, textWidth, 1), fit: fitText(card.shortId, textWidth, cq(4), cq(2.5), m, 'body-bold') }]
+  const idLine = place(idFit, [H - cq(5)], { left, width: textWidth, align: 'start' }, m)
 
-  const id: Placed = { text: idFit.lines[0], size: idFit.size, x: left, y: H - cq(5), anchor: 'start', style: { font: SANS, fill: '#facc15', weight: 600, leading: 1 }, rtl: false }
   const qrSize = cq(19)
   const bars = patternBars(card.personId, patW, H, 14).map(
     (b) => `<rect x="${n(b.x + patX)}" y="${n(b.y)}" width="${n(b.width)}" height="${n(b.height)}" rx="${n(b.height / 2)}" fill="${b.color}"/>`,
@@ -223,14 +277,14 @@ function readingCard(card: CardData, m: Measure): string {
     `<rect width="${W}" height="${H}" rx="14" fill="#0f172a"/>`,
     ...bars,
     photo ? photoSvg(photo, left, cq(6), photoSize) : '',
-    ...body.texts.map(textSvg),
-    textSvg(id),
+    ...place(nameFit, nameStack.ys, { left, width: textWidth, align: 'start' }, m).map(textSvg),
+    ...place(bodyFit, bodyStack.ys, { left, width: textWidth, align: 'start' }, m).map(textSvg),
+    ...idLine.map(textSvg),
     qrBox(W - cq(5) - qrSize, H - cq(5) - qrSize, qrSize, cq(1.8), '#fff', null, card.qrSvg),
   ].join('')
 }
 
 function firstPage(card: CardData, m: Measure): string {
-  const ink = '#0f172a'
   const sideX = cq(2.6)
   const midLeft = cq(12)
   const photo = photoOf(card.photo)
@@ -242,47 +296,51 @@ function firstPage(card: CardData, m: Measure): string {
   const absWidth = W - cq(31) - absLeft
   const absBottom = H - cq(6.5)
 
+  // The affiliation (in the middle) and the keywords and ORCID (at the foot) share one body size.
+  const affiliation = clean(card.affiliation)
   const keywords = clean(card.field)
   const orcid = orcidLine(card)
-  const absTexts = [...(keywords ? [`Keywords: ${keywords}`] : []), ...(orcid ? [orcid] : [])]
-  const absStyle = { font: SERIF, fill: '#1e293b', leading: 1.35 }
-  const abs = fitAll(absTexts.map((t) => part(t, absStyle, absWidth, cq(4.3), cq(2.6))), m)
+  const affStyle: TextStyle = { font: SERIF, face: 'heading-italic', fill: '#334155', italic: true, leading: 1.3 }
+  const absStyle: TextStyle = { font: SERIF, face: 'heading', fill: '#1e293b', leading: 1.35 }
+  const bodyParts = [
+    ...(affiliation ? [part(affStyle, affiliation, midWidth)] : []),
+    ...(keywords ? [part(absStyle, `Keywords: ${keywords}`, absWidth)] : []),
+    ...(orcid ? [part(absStyle, orcid, absWidth)] : []),
+  ]
+  const fitted = fitBody(bodyParts, cq(4.6), cq(3), m)
+  const abs = fitted.filter((f) => !f.part.style.italic)
+  const aff = fitted.filter((f) => f.part.style.italic)
   const absHeight = abs.reduce((h, f) => h + heightOf(f), 0)
   const absTop = absBottom - absHeight
+  const absStack = stack(abs, absTop, absBottom)
   const absRule = abs.length
     ? `<line x1="${n(absLeft)}" y1="${n(absTop - cq(2.4))}" x2="${n(absLeft + absWidth)}" y2="${n(absTop - cq(2.4))}" stroke="#0f172a" stroke-width="1.5"/>`
     : ''
-  const absBlock = flow(abs, absLeft, 'start', absTop, absBottom)
+  // The middle column stops above the QR code's top edge, which is as wide as the column.
+  const qrSize = cq(22)
+  const qrTop = H - cq(5.5) - qrSize
+  const midLimit = Math.min(abs.length ? absTop - cq(2.4) : absBottom, qrTop) - cq(2)
 
+  // The name, then a gap, then the affiliation, centred in the middle column.
   const name = nameOf(card)
-  const affiliation = clean(card.affiliation)
-  const mid = flow(
-    fitAll(
-      [
-        part(name, { font: SERIF, fill: ink, weight: 600, leading: 1.05 }, midWidth, cq(9.4), cq(5), isRtl(name)),
-        ...(affiliation ? [part(affiliation, { font: SERIF, fill: '#334155', italic: true, leading: 1.3 }, midWidth, cq(5), cq(3))] : []),
-      ],
-      m,
-    ),
-    midLeft,
-    'middle',
-    cq(6.5),
-    (absRule ? absTop - cq(2.4) : absBottom) - cq(2),
-  )
+  const nameFit = [fitOne(part({ font: SERIF, face: 'heading', fill: '#0f172a', weight: 600, leading: 1.05 }, name, midWidth, 2, isRtl(name)), cq(9.4), cq(5.64), m)]
+  const nameStack = stack(nameFit, cq(6.5), midLimit)
+  const mid: Box = { left: midLeft, width: midWidth, align: 'middle' }
+  const affStack = stack(aff, nameStack.bottom + cq(2), midLimit)
 
   const sideFit = fitText(card.shortId, H - cq(12), cq(3.9), cq(2.5), m)
   const sideBaseline = sideX + cq(1.6) + 0.72 * sideFit.size
   const side = `<text x="${n(sideBaseline)}" y="${n(H / 2)}" transform="rotate(-90 ${n(sideBaseline)} ${n(H / 2)})" text-anchor="middle" font-family="${SANS}" font-size="${sideFit.size.toFixed(2)}" fill="#64748b">${esc(sideFit.lines[0])}</text>`
 
-  const qrSize = cq(22)
   return [
     `<rect x="0.75" y="0.75" width="${W - 1.5}" height="${H - 1.5}" rx="14" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>`,
     `<line x1="${n(sideX)}" y1="0" x2="${n(sideX)}" y2="${H}" stroke="#e2e8f0" stroke-width="1"/>`,
     side,
     photo ? photoSvg(photo, photoX, cq(5), photoSize) : '',
-    ...mid.texts.map(textSvg),
+    ...place(nameFit, nameStack.ys, mid, m).map(textSvg),
+    ...place(aff, affStack.ys, mid, m).map(textSvg),
     absRule,
-    ...absBlock.texts.map(textSvg),
+    ...place(abs, absStack.ys, { left: absLeft, width: absWidth, align: 'start' }, m).map(textSvg),
     qrBox(W - cq(5) - qrSize, H - cq(5.5) - qrSize, qrSize, 0, 'none', null, card.qrSvg),
   ].join('')
 }

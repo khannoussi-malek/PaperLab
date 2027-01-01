@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { cardSvg, type CardData, type CardStyle } from './cardSvg'
-import { estimateWidth } from './fitText'
+import { estimateWidth, type MeasureFace } from './fitText'
 
 const STYLES: CardStyle[] = ['index_card', 'reading_pattern', 'first_page']
 const QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#000"/></svg>'
@@ -31,19 +31,27 @@ const parse = (svg: string): Document => {
 }
 const textsOf = (svg: string) =>
   [...parse(svg).getElementsByTagName('text')].map((t) => ({
-    text: t.textContent ?? '',
+    text: (t.textContent ?? '').replace(/\u00a0/g, ' '), // the note's space is non-breaking in the SVG
     x: Number(t.getAttribute('x')),
     y: Number(t.getAttribute('y')),
     size: Number(t.getAttribute('font-size')),
     anchor: t.getAttribute('text-anchor') ?? 'start',
     rotated: t.hasAttribute('transform'),
     rtl: t.getAttribute('direction') === 'rtl',
+    face: faceOf(t),
   }))
+
+/** The measuring face a text is drawn in, from its font attributes. */
+function faceOf(t: Element): MeasureFace {
+  const serif = (t.getAttribute('font-family') ?? '').includes('Crimson')
+  if (serif) return t.getAttribute('font-style') === 'italic' ? 'heading-italic' : 'heading'
+  return (t.getAttribute('font-weight') ?? '') === '600' ? 'body-bold' : 'body'
+}
 
 /** The box each text takes, from its anchor and the default measure. */
 function boxOf(t: ReturnType<typeof textsOf>[number]) {
-  const w = estimateWidth(t.text, t.size)
-  const left = t.rtl ? t.x - w : t.anchor === 'middle' ? t.x - w / 2 : t.x
+  const w = estimateWidth(t.text, t.size, t.face)
+  const left = t.anchor === 'middle' ? t.x - w / 2 : t.rtl ? t.x - w : t.x
   return { left, right: left + w, top: t.y - 0.7 * t.size, bottom: t.y + 0.25 * t.size }
 }
 
@@ -169,5 +177,47 @@ describe('names and long fields that must fit', () => {
     expect(side.x).toBeLessThan(cq(12))
     expect(side.y).toBeGreaterThan(0)
     for (const t of textsOf(svg).filter((x) => !x.rotated)) expect(boxOf(t).left).toBeGreaterThanOrEqual(cq(12) - 0.5) // SVG coordinates round to 0.1
+  })
+})
+
+describe('name and body sizes', () => {
+  it.each(['index_card', 'first_page'] as CardStyle[])('%s sets "Malek Khannoussi" on one line without a photo', (style) => {
+    const lines = textsOf(cardSvg(card(), style)).filter((t) => t.text.startsWith('Malek') || t.text.startsWith('Khannoussi'))
+    expect(lines.map((t) => t.text)).toEqual(['Malek Khannoussi'])
+  })
+
+  it.each(STYLES)('%s uses one body size for affiliation, field and ORCID', (style) => {
+    const body = textsOf(cardSvg(card({ affiliation: 'Independent Researcher', field: 'Software engineering', orcid: '0009-0002-3023-0352' }), style))
+      .filter((t) => /^(Independent|Software|Keywords: Software|ORCID)/.test(t.text))
+    expect(body.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(body.map((t) => t.size)).size).toBe(1)
+  })
+})
+
+describe('index card baselines sit on the ruled lines', () => {
+  // The ruled lines are drawn in the SVG itself; each text line's baseline must sit just above one of them.
+  const ruleYs = (svg: string) =>
+    [...parse(svg).getElementsByTagName('line')].filter((l) => l.getAttribute('stroke') === '#c3d5ea').map((l) => Number(l.getAttribute('y1')))
+  // Coordinates are written to 0.1, so the left margin is matched with that tolerance.
+  const bodyLines = (svg: string) => textsOf(svg).filter((t) => Math.abs(t.x - cq(6)) < 0.1 && t.y > cq(26) && !t.rotated)
+
+  it('puts each body line one rule above its baseline, one line per rule', () => {
+    const svg = cardSvg(card(), 'index_card')
+    const rules = ruleYs(svg)
+    const lines = bodyLines(svg)
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.length).toBeLessThanOrEqual(rules.length)
+    for (const t of lines) {
+      const rule = rules.find((r) => r - t.y > cq(1.5) - 2 && r - t.y < cq(1.5) + 2)
+      expect(rule, `${t.text} at y=${t.y} sits on no rule`).toBeDefined()
+    }
+    expect(new Set(lines.map((t) => t.y)).size).toBe(lines.length)
+  })
+
+  it('leaves no gap when the affiliation is empty', () => {
+    const svg = cardSvg(card({ affiliation: null }), 'index_card')
+    const first = bodyLines(svg)[0]
+    expect(first.text).toBe('Software engineering, creativity')
+    expect(first.y).toBeCloseTo(ruleYs(svg)[0] - cq(1.5) + 1, 0) // the rule itself is drawn 1 unit above its grid line
   })
 })
