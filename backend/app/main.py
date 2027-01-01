@@ -24,6 +24,7 @@ from app.api import (
     embedding,
     graph,
     health,
+    history,
     lenses,
     links,
     llm,
@@ -176,6 +177,7 @@ ROUTERS = (
     voice.router,
     skills_api.router,
     profile_api.router,
+    history.router,
 )
 
 
