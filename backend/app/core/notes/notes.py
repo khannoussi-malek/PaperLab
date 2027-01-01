@@ -15,7 +15,6 @@
   chat answer.
 """
 
-import asyncio
 import logging
 import re
 import unicodedata
@@ -28,14 +27,12 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.papers.papers import get_paper, get_paper_file
+from app.core.papers.papers import get_paper
 from app.core.platform import queue
 from app.domain.chunking import join_lines
 from app.domain.constants import DEFAULT_COLOR
 from app.domain.errors import InvalidInput, NotFound
-from app.domain.table_grid import caption_name
 from app.models import Chart, LLMOutput, Note, Paper, Provenance, note_anchors, note_charts, note_papers
-from app.providers.extraction import read_region
 
 Rect = tuple[float, float, float, float]
 
@@ -239,30 +236,6 @@ async def create_human_note(
     return (await _with_anchors(session, [note]))[0]
 
 
-async def create_figure_note(
-    session: AsyncSession, paper_id: uuid.UUID, page: int, region: Rect, body: str, color: str = DEFAULT_COLOR
-) -> NoteView:
-    """A note on a box drawn round a figure, quoting the figure's caption. Raises InvalidInput("no_pdf") for a paper
-    saved without a PDF."""
-    paper = await get_paper(session, paper_id)
-    if paper.file_path is None:
-        raise InvalidInput("no_pdf")
-    if page < 1 or (paper.page_count is not None and page > paper.page_count):
-        raise InvalidInput(f"page {page} is outside 1..{paper.page_count}")
-    if not (region[0] < region[2] and region[1] < region[3]):
-        raise InvalidInput("a region needs x0 < x1 and y0 < y1")
-    quote = None
-    try:
-        path = await get_paper_file(session, paper_id)
-        text = await asyncio.to_thread(read_region, path, page, region)
-        quote = caption_name(text.blocks, region, label="figure")
-    except NotFound:
-        pass  # the file is not on this machine: the box alone anchors the note
-    # ponytail: the fallback quote is PaperLab's words, and shows only with no caption within CAPTION_GAP.
-    anchor = Anchor(paper_id, page, [region], quote or f"Figure on p. {page}")
-    return await create_human_note(session, body, anchor, color, kind="figure")
-
-
 def _abstract_quote(paper: Paper, quoted_text: str) -> str:
     """The quote, its whitespace collapsed, once it is found in the abstract of a paper saved without a PDF: matched as
     locate_quote matches a passage (fold). Raises InvalidInput("empty_quote" | "quote_not_found")."""
@@ -397,3 +370,11 @@ def fold(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).translate(_PLAIN).split()).casefold()
 
 
+def __getattr__(name: str):
+    """create_figure_note moved to figure_notes, which imports this module: a lazy lookup keeps the old name working
+    without an import cycle."""
+    if name == "create_figure_note":
+        from app.core.notes.figure_notes import create_figure_note
+
+        return create_figure_note
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

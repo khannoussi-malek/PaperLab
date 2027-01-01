@@ -9,7 +9,6 @@ import shutil
 import uuid
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Callable
 
@@ -19,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.citations import citations_import_apply
-from app.core.notes import ai_notes, notes
 from app.core.papers import papers, pipeline_upload
 from app.core.platform import queue
 from app.core.search import discovery, same_work, screening
@@ -29,13 +27,14 @@ from app.core.workspaces import (
     workspace_package_answers,
     workspaces,
 )
+from app.core.workspaces.package_notes_import import _notes_into
 from app.core.workspaces.package_read import _made_on, _open, _Package, _read, _vet
 from app.core.workspaces.workspace_package import INVALID, PAPER_FIELDS, _dump, record_path
 from app.domain.candidates import Candidate
 from app.domain.chunking import STRATEGY_VERSION
 from app.domain.errors import InvalidInput
 from app.domain.source_types import DETAILS_SOURCES
-from app.models import Chunk, Note, Paper, PaperStatus, Workspace, WorkspaceTag, note_anchors
+from app.models import Chunk, Paper, PaperStatus, Workspace, WorkspaceTag
 from app.models.tag import paper_tags
 from app.models.workspace import workspace_papers
 
@@ -275,54 +274,6 @@ async def _tags_into(session, workspace_id, rows: list[dict], ids: dict) -> None
         placed = [{"workspace_id": workspace_id, "paper_id": ids[k], "tag_id": tag.id} for k in row.get("papers") or []]
         if placed:
             await session.execute(insert(paper_tags).values(placed).on_conflict_do_nothing())
-
-
-async def _chunk_for(session, paper_id: uuid.UUID, page: int, quoted: str) -> uuid.UUID | None:
-    """The chunk on this page that holds the quote, when the paper has its text here; else None (the column is kept
-    for a later locate, never guessed)."""
-    needle = notes.fold(quoted or "")
-    if not needle:
-        return None
-    for chunk in await papers.list_chunks(session, paper_id, page):
-        if ai_notes.quote_hits(chunk.text, needle):
-            return chunk.id
-    return None
-
-
-def _moment(value: str | None, default: datetime) -> datetime:
-    """An exported timestamp as the notes table keeps it: naive, in UTC (its columns have no time zone)."""
-    if not value:
-        return default
-    moment = datetime.fromisoformat(value)
-    return moment.astimezone(timezone.utc).replace(tzinfo=None) if moment.tzinfo else moment
-
-
-async def _notes_into(session, rows: list[dict], ids: dict) -> int:
-    for row in rows:
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
-        note = Note(
-            body=row["body"], provenance=row["provenance"], kind=row.get("kind"),
-            color=notes.normalize_color(row.get("color") or notes.DEFAULT_COLOR),
-            created_at=_moment(row.get("created_at"), now), updated_at=_moment(row.get("updated_at"), now),
-        )  # fmt: skip
-        session.add(note)
-        await session.flush()
-        await notes._link(session, note.id, [ids[k] for k in row.get("papers") or []])
-        for hl in row.get("highlights") or []:
-            paper_id = ids[hl["paper"]]
-            await session.execute(
-                insert(note_anchors)
-                .values(
-                    note_id=note.id,
-                    paper_id=paper_id,
-                    page=hl["page"],
-                    bbox=[list(map(float, r)) for r in hl["rects"]],
-                    quoted_text=hl.get("quoted_text") or "",
-                    chunk_id=await _chunk_for(session, paper_id, hl["page"], hl.get("quoted_text") or ""),
-                )
-                .on_conflict_do_nothing()
-            )
-    return len(rows)
 
 
 def _write_bytes(path: Path, data: bytes) -> None:
