@@ -166,7 +166,8 @@ async def test_a_decision_from_before_history_still_shows_after_it_is_changed(se
     await search_hits.review_hit(session, hit.id, workspace.id, change)
     await search_hits.review_hit(session, hit.id, workspace.id, HitReviewUpdate(stage1_status="maybe"))
     items = await timeline.of_hit(session, workspace.id, hit.id)
-    assert [(i.status, i.before_history) for i in items] == [("maybe", False), ("not_relevant", False), ("relevant", True)]
+    shown = [(i.status, i.before_history) for i in items]
+    assert shown == [("maybe", False), ("not_relevant", False), ("relevant", True)]
     assert items[-1].at is None
 
 

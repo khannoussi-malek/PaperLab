@@ -32,8 +32,9 @@ async def test_the_paper_route_returns_items_with_exactly_the_documented_fields(
     )
     response = await client.get(f"/api/papers/{paper.id}/history")
     assert response.status_code == 200
-    [item] = response.json()
-    assert set(item) == ITEM_FIELDS
+    item, earlier = response.json()  # the new decision, and the one from before history was kept
+    assert set(item) == set(earlier) == ITEM_FIELDS
+    assert (earlier["status"], earlier["before_history"], earlier["at"]) == ("relevant", True, None)
     assert item["workspace"] == workspace.name and item["status"] == "not_relevant"
 
 
