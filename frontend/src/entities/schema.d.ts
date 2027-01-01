@@ -4522,6 +4522,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_api_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Profile */
+        patch: operations["update_profile_api_profile_patch"];
+        trace?: never;
+    };
+    "/api/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Photo */
+        get: operations["get_photo_api_profile_photo_get"];
+        /** Set Photo */
+        put: operations["set_photo_api_profile_photo_put"];
+        post?: never;
+        /** Delete Photo */
+        delete: operations["delete_photo_api_profile_photo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Qr */
+        get: operations["get_qr_api_profile_qr_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back Up */
+        post: operations["back_up_api_profile_backup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore */
+        post: operations["restore_api_profile_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/papers/{paper_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paper History */
+        get: operations["paper_history_api_papers__paper_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/search/hits/{hit_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hit History */
+        get: operations["hit_history_api_workspaces__workspace_id__search_hits__hit_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4742,6 +4864,14 @@ export interface components {
              */
             scale: "linear" | "log" | "symlog" | "category";
         };
+        /** BackupRequest */
+        BackupRequest: {
+            /**
+             * Passphrase
+             * Format: password
+             */
+            passphrase: string;
+        };
         /** Body_import_citations_api_citations_import_post */
         Body_import_citations_api_citations_import_post: {
             /** File */
@@ -4801,6 +4931,21 @@ export interface components {
              * @default false
              */
             save_without_pdf: boolean;
+        };
+        /** Body_restore_api_profile_restore_post */
+        Body_restore_api_profile_restore_post: {
+            /** File */
+            file: string;
+            /**
+             * Passphrase
+             * Format: password
+             */
+            passphrase: string;
+        };
+        /** Body_set_photo_api_profile_photo_put */
+        Body_set_photo_api_profile_photo_put: {
+            /** File */
+            file: string;
         };
         /** Body_upload_file_api_manuscripts__manuscript_id__uploads_post */
         Body_upload_file_api_manuscripts__manuscript_id__uploads_post: {
@@ -6400,6 +6545,43 @@ export interface components {
             row_labels: string;
             /** Columns */
             columns: string[];
+        };
+        /** HistoryItemOut */
+        HistoryItemOut: {
+            /** Id */
+            id: string;
+            /** At */
+            at: string | null;
+            /** Who */
+            who: string | null;
+            /** Is Me */
+            is_me: boolean;
+            /**
+             * Made By
+             * @enum {string}
+             */
+            made_by: "person" | "claude" | "automatic";
+            /** Accepted Ai */
+            accepted_ai: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "decision.first" | "decision.full_text" | "paper.added" | "paper.removed" | "note.created" | "note.edited" | "note.before" | "note.deleted" | "pdf.added";
+            /** Workspace */
+            workspace: string | null;
+            /** Status */
+            status: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Note */
+            note: string | null;
+            /** Text */
+            text: string | null;
+            /** Source */
+            source: string | null;
+            /** Before History */
+            before_history: boolean;
         };
         /** HitListOut */
         HitListOut: {
@@ -8222,6 +8404,55 @@ export interface components {
             created_at: string;
             /** Lines */
             lines: components["schemas"]["ProblemLineOut"][];
+        };
+        /**
+         * ProfileOut
+         * @description Only public facts: the private keys have no field here.
+         */
+        ProfileOut: {
+            /** Person Id */
+            person_id: string;
+            /** Short Id */
+            short_id: string;
+            /** Name */
+            name: string | null;
+            /** Affiliation */
+            affiliation: string | null;
+            /** Field */
+            field: string | null;
+            /** Orcid */
+            orcid: string | null;
+            /** Has Photo */
+            has_photo: boolean;
+            /**
+             * Card Style
+             * @enum {string}
+             */
+            card_style: "index_card" | "reading_pattern" | "first_page";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ProfileUpdate
+         * @description Only the fields sent change; null clears one.
+         */
+        ProfileUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Affiliation */
+            affiliation?: string | null;
+            /** Field */
+            field?: string | null;
+            /** Orcid */
+            orcid?: string | null;
+            /**
+             * Card Style
+             * @enum {string}
+             */
+            card_style?: "index_card" | "reading_pattern" | "first_page";
         };
         /** PromoteRequest */
         PromoteRequest: {
@@ -19746,6 +19977,281 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_api_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    update_profile_api_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_photo_api_profile_photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+        };
+    };
+    set_photo_api_profile_photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_set_photo_api_profile_photo_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_photo_api_profile_photo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    get_qr_api_profile_qr_svg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                };
+            };
+        };
+    };
+    back_up_api_profile_backup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_api_profile_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_restore_api_profile_restore_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paper_history_api_papers__paper_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hit_history_api_workspaces__workspace_id__search_hits__hit_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                hit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryItemOut"][];
                 };
             };
             /** @description Validation Error */
