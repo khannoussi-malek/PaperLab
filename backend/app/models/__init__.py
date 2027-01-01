@@ -5,6 +5,7 @@ from app.models.embedding_source import EmbeddingSource
 from app.models.evidence_card import EvidenceCard
 from app.models.graph import PaperLink
 from app.models.harvest import HarvestCursor
+from app.models.history import HistoryEntry, HistorySeries, HistoryText, Person, PersonKeys
 from app.models.llm_connection import LLMConnection, LLMModel
 from app.models.llm_output import LLMOutput
 from app.models.manuscript import (
@@ -24,8 +25,8 @@ from app.models.mcp_activity import McpActivity, McpSettings
 from app.models.note import Note, NoteKind, Provenance, note_anchors, note_papers
 from app.models.paper import Chunk, Paper, PaperStatus, section_role_overrides
 from app.models.paper_event import PaperEvent
-from app.models.paper_merge import PaperMerge
 from app.models.paper_mark import PaperMark
+from app.models.paper_merge import PaperMerge
 from app.models.paper_sources import PaperSources
 from app.models.provenance import WorkspaceBranchState, WorkspaceHitLink
 from app.models.quiz import QuizRound, SectionRead
@@ -52,6 +53,9 @@ __all__ = [
     "EvidenceCard",
     "ExternalRef",
     "HarvestCursor",
+    "HistoryEntry",
+    "HistorySeries",
+    "HistoryText",
     "LLMConnection",
     "LLMModel",
     "LLMOutput",
@@ -77,6 +81,8 @@ __all__ = [
     "PaperMerge",
     "PaperSources",
     "PaperStatus",
+    "Person",
+    "PersonKeys",
     "NoteKind",
     "Provenance",
     "QuizRound",

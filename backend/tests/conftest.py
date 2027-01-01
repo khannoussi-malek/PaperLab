@@ -3,6 +3,7 @@ import math
 import os
 import random
 import re
+import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -12,7 +13,8 @@ import httpx
 import pymupdf
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, or_, select, text, update
+from sqlalchemy import delete, insert, or_, select, text, update
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -20,11 +22,12 @@ from app.api import chat_stream
 from app.api.deps import get_transport, resolve_check_llm, resolve_llm, resolve_llm_by_model_id
 from app.config import settings
 from app.core.chat import voice_turn
+from app.core.history import keys, people
 from app.core.platform import queue
 from app.core.search import source_clients
 from app.db import get_session
 from app.main import create_app
-from app.models import Author, LLMConnection, LLMModel, Paper, PaperEvent, PaperSources
+from app.models import Author, LLMConnection, LLMModel, Paper, PaperEvent, PaperSources, Person, PersonKeys
 from app.providers import arxiv, core_ac, crossref, embedding, openalex, semantic_scholar, unpaywall
 from app.providers.base import LLMUnavailable
 from app.providers.llm_fake import FakeLLM
@@ -95,13 +98,29 @@ def database_url():
     return TEST_DATABASE_URL
 
 
+async def own_person(connection, monkeypatch) -> None:
+    """M42.1: this test's own local person. The library's real one is a single row in a shared database: every test
+    that records history would wait for the others' lock on its series. Another session (not this connection's) still
+    gets the real person."""
+    mine, real = keys.generate(), people.me
+    row = await connection.execute(insert(Person).values(person_id=mine.person_id).returning(Person.id))
+    own_id = row.scalar_one()
+    await connection.execute(insert(PersonKeys).values(person=own_id, signing=mine.signing, receiving=mine.receiving))
+
+    async def me(session):
+        return await session.get(Person, own_id) or await real(session)
+
+    monkeypatch.setattr(people, "me", me)
+
+
 @pytest.fixture
-async def session():
+async def session(monkeypatch):
     engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool, hide_parameters=True)
     async with engine.connect() as connection:
         transaction = await connection.begin()
         # On the connection, outside any savepoint: a service's rollback must never drop it.
         await connection.execute(SHADOW_SEARCH_SOURCE)
+        await own_person(connection, monkeypatch)
         # create_savepoint: a service's session.commit() only releases a savepoint.
         async with AsyncSession(
             bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
@@ -109,6 +128,22 @@ async def session():
             yield test_session
         await transaction.rollback()
     await engine.dispose()
+
+
+@pytest.fixture
+async def scratch_url(database_url):
+    """An empty database of the test's own, dropped afterwards: for migrations and for tests that really commit."""
+    url = make_url(database_url)
+    name = f"paperlab_scratch_{uuid.uuid4().hex[:8]}"
+    admin = create_async_engine(url, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text(f'CREATE DATABASE "{name}"'))
+    try:
+        yield url.set(database=name)
+    finally:
+        async with admin.connect() as conn:
+            await conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        await admin.dispose()
 
 
 @pytest.fixture
